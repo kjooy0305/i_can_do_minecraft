@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D9 자작: 상점·퀘스트가 있는 성장형 맵 &quot;작은 목재소&quot;</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="D8.html">← D8</a><a href="index.html">목차</a><a href="D10.html">D10 →</a></nav><h1>D9 자작: 상점·퀘스트가 있는 성장형 맵 &quot;작은 목재소&quot;</h1>
+<ul>
+<li>구간: D. 데이터팩 심화 + 리소스팩</li>
+<li>교재: 없음 (디멘션 컴프레서의 구조를 본떠 직접 만듭니다)</li>
+<li>이번에 새로 배우는 것: 없음 (D1~D8 복습과 조립)</li>
+<li>미리 알아야 하는 것: D1(구조, <code>#이름</code> 변수), D2(어드밴스먼트), D3(전리품 표, <code>if items</code>), D4(연산, <code>return</code>), D5(디스플레이, <code>interaction</code>), D6(아이템 모델), D7(소리, 글꼴, 글자 조각), D8(<code>trigger</code>, 보스바, <code>attribute</code>, <code>particle</code>)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 설계서</h3>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>목표</td>
+<td>코인 100개를 모으면 엔딩</td>
+</tr>
+<tr>
+<td>순환</td>
+<td>나무 캐기 → 판매대에서 팔기(나무 1 = 코인 2) → 상인에게서 강화 구입 → 더 빨리 캐기</td>
+</tr>
+<tr>
+<td>강화</td>
+<td>도끼(캘 때마다 +1개 더, 비용 = (단계+1)×10 코인), 신발(이동 속도 +20%, 20코인, 1회)</td>
+</tr>
+<tr>
+<td>퀘스트</td>
+<td>첫 나무 / 첫 판매 / 도끼 3단계 / 코인 100</td>
+</tr>
+<tr>
+<td>표시</td>
+<td>보스바(코인 목표), 액션바(나무·코인·도끼 단계), 머리 위 글자</td>
+</tr>
+<tr>
+<td>플레이 모드</td>
+<td>모험 모드(도구로만 나무를 부술 수 있음)</td>
+</tr>
+</tbody>
+</table>
+<h3>1-2. 세 부분으로 나누기 (D1의 관점)</h3>
+<ul>
+<li><strong>데이터팩 <code>mill</code></strong> (네임스페이스 <code>mill</code>): 규칙 전부.</li>
+<li><strong>리소스팩 <code>mill_rp</code></strong>: 아이콘 글꼴과 효과음.</li>
+<li><strong>명령 블록</strong>: 쓰지 않아도 완성됩니다. 4절 변형에서 &quot;문 열기&quot;에 써 봅니다.</li>
+</ul>
+<h3>1-3. 변수와 태그 목록</h3>
+<p>만들기 전에 표로 정해 두면 헷갈리지 않습니다.</p>
+<table>
+<thead>
+<tr>
+<th>목표</th>
+<th>이름</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mill.res</code></td>
+<td><code>#wood</code>, <code>#coin</code></td>
+<td>자원</td>
+</tr>
+<tr>
+<td><code>mill.up</code></td>
+<td><code>#axe</code>, <code>#boots</code></td>
+<td>강화 단계</td>
+</tr>
+<tr>
+<td><code>mill.gen</code></td>
+<td><code>#wood_wait</code></td>
+<td>나무 재생 대기(-1 = 대기 아님)</td>
+</tr>
+<tr>
+<td><code>mill.tmp</code></td>
+<td><code>#gain</code>, <code>#earn</code>, <code>#cost</code></td>
+<td>임시 계산</td>
+</tr>
+<tr>
+<td><code>mill.const</code></td>
+<td><code>#2</code>, <code>#10</code></td>
+<td>상수</td>
+</tr>
+<tr>
+<td><code>mill.adv</code></td>
+<td><code>#q1</code>~<code>#q4</code>, <code>#end</code></td>
+<td>퀘스트 깃발</td>
+</tr>
+<tr>
+<td><code>mill.btn</code> (trigger)</td>
+<td>각 플레이어</td>
+<td>버튼 번호(1 도끼, 2 신발)</td>
+</tr>
+</tbody>
+</table>
+<p>개체 태그: <code>mill_ent</code>(설치물 전부), <code>mill_click</code>(클릭 상자 전부), <code>mill_sell</code>(판매대), <code>mill_shop</code>(상인). 아이템 표식: <code>custom_data={mill_axe:{}}</code>.</p>
+<p>좌표(완전한 평지, 땅 위 y=-60): 나무 <code>0 -60 4</code>, 판매대 <code>4 -60 4</code>, 상인 <code>-3.5 -60 4.5</code>.</p>
+<h2>2. 원본 코드 풀이</h2>
+<p>이번 회는 자작 회라 새 인용이 없습니다. 대신 지금까지 본 디멘션 컴프레서의 구조가 우리 맵의 어디에 해당하는지 맞춰 봅니다.</p>
+<table>
+<thead>
+<tr>
+<th>디멘션 컴프레서</th>
+<th>배운 회</th>
+<th>작은 목재소</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tick.mcfunction</code> 이 일하는 함수들을 차례로 부름</td>
+<td>D1</td>
+<td><code>mill:tick</code></td>
+</tr>
+<tr>
+<td><code>product/overworld/wood/regen/</code> 의 <code>ticking</code>·<code>break</code>·<code>place</code></td>
+<td>D1</td>
+<td><code>mill:wood/...</code></td>
+</tr>
+<tr>
+<td><code>advancement/detect</code> → <code>apply</code> (깃발 점수 → 과제)</td>
+<td>D2</td>
+<td><code>mill:quest/detect</code> → <code>apply</code></td>
+</tr>
+<tr>
+<td>전리품 표로 표식 붙은 아이템 지급, <code>give_tool</code></td>
+<td>D3</td>
+<td><code>mill:axe</code> 표, <code>mill:tool/keep</code></td>
+</tr>
+<tr>
+<td><code>check_cost</code> 가 0/1을 돌려주고 강화 함수가 받음</td>
+<td>D4</td>
+<td><code>mill:calc/axe_cost</code>, 구매 함수의 비교</td>
+</tr>
+<tr>
+<td><code>interaction/detect</code> → 태그로 갈라 <code>on target</code></td>
+<td>D5</td>
+<td><code>mill:click/detect</code></td>
+</tr>
+<tr>
+<td><code>item_model</code> 로 종이를 다른 모습으로</td>
+<td>D6</td>
+<td>막대기를 나무 도끼 모습으로</td>
+</tr>
+<tr>
+<td>효과음, 저장소·점수를 넣은 글자</td>
+<td>D7</td>
+<td><code>mill:coin</code> 소리, 아이콘 글꼴</td>
+</tr>
+<tr>
+<td>트리거 버튼, 보스바 자원 표시, 보상 능력치</td>
+<td>D8</td>
+<td><code>mill.btn</code>, <code>mill:goal</code>, 신발</td>
+</tr>
+</tbody>
+</table>
+<p>원본과 다르게 한 점: 함수와 리소스를 <code>minecraft</code> 가 아닌 자기 네임스페이스(<code>mill</code>)에 둡니다.</p>
+<h2>3. 따라 만들기</h2>
+<p>새 세계(완전한 평지, 명령어 허용)를 만들거나 D1의 세계를 그대로 씁니다. 같은 세계를 쓴다면 실습 팩의 흔적이 같은 자리에 겹치지 않게 먼저 아래를 차례로 입력합니다. 먼저 팩을 끈 뒤 개체와 보스바, 속도 수정자를 지웁니다. D1 6단계의 명령 블록(철창 문)은 부수어도 되고 그대로 두어도 됩니다.</p>
+<pre><code>/datapack disable &quot;file/dclass&quot;
+/kill @e[tag=dc_disp]
+/kill @e[tag=dc_npc]
+/bossbar remove dc:res
+/attribute @s minecraft:movement_speed modifier remove dc:boots
+</code></pre>
+<p>팩을 먼저 끄는 까닭: 팩이 켜져 있으면 D8의 tick 함수가 속도 수정자를 다음 틱에 다시 붙이기 때문입니다. 지울 대상이 이미 없으면 그 줄은 빨간 글씨로 &quot;찾을 수 없다&quot;는 뜻의 실패가 나오는데, 무시하고 다음 줄로 넘어가면 됩니다.</p>
+<p><strong>1단계. 리소스팩 <code>mill_rp</code>.</strong> 게임의 <code>resourcepacks/mill_rp/</code> 에 세 파일을 만듭니다.</p>
+<p><code>pack.mcmeta</code>:</p>
+<pre><code class="language-json">{ &quot;pack&quot;: { &quot;description&quot;: &quot;작은 목재소 리소스팩&quot;, &quot;min_format&quot;: 104, &quot;max_format&quot;: 104 } }
+</code></pre>
+<p><code>assets/mill/sounds.json</code>:</p>
+<pre><code class="language-json">{ &quot;coin&quot;: { &quot;sounds&quot;: [ { &quot;name&quot;: &quot;minecraft:entity.experience_orb.pickup&quot;, &quot;type&quot;: &quot;event&quot; } ] } }
+</code></pre>
+<p><code>assets/mill/font/icons.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;providers&quot;: [
+    { &quot;type&quot;: &quot;bitmap&quot;, &quot;file&quot;: &quot;minecraft:block/oak_log.png&quot;, &quot;height&quot;: 9, &quot;ascent&quot;: 8, &quot;chars&quot;: [&quot;w&quot;] },
+    { &quot;type&quot;: &quot;bitmap&quot;, &quot;file&quot;: &quot;minecraft:item/gold_nugget.png&quot;, &quot;height&quot;: 9, &quot;ascent&quot;: 8, &quot;chars&quot;: [&quot;c&quot;] },
+    { &quot;type&quot;: &quot;space&quot;, &quot;advances&quot;: { &quot; &quot;: 4 } }
+  ]
+}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 리소스팩을 켠 뒤 <code>/playsound mill:coin master @s</code> 에서 소리가 나고, <code>/tellraw @s [&quot;&quot;,{text:&quot;w c&quot;,font:&quot;mill:icons&quot;}]</code> 에 그림 두 개가 나옵니다.</li>
+</ul>
+<p><strong>2단계. 데이터팩 뼈대.</strong> 세계의 <code>datapacks/mill/</code> 에 만듭니다.</p>
+<p><code>pack.mcmeta</code>:</p>
+<pre><code class="language-json">{ &quot;pack&quot;: { &quot;description&quot;: &quot;작은 목재소&quot;, &quot;min_format&quot;: 129, &quot;max_format&quot;: 129 } }
+</code></pre>
+<p><code>data/minecraft/tags/function/load.json</code> 은 <code>{ &quot;values&quot;: [&quot;mill:load&quot;] }</code>, <code>tick.json</code> 은 <code>{ &quot;values&quot;: [&quot;mill:tick&quot;] }</code>.</p>
+<p><code>data/mill/function/load.mcfunction</code>:</p>
+<pre><code>scoreboard objectives add mill.res dummy
+scoreboard objectives add mill.up dummy
+scoreboard objectives add mill.gen dummy
+scoreboard objectives add mill.tmp dummy
+scoreboard objectives add mill.const dummy
+scoreboard objectives add mill.adv dummy
+scoreboard objectives add mill.btn trigger
+scoreboard players set #2 mill.const 2
+scoreboard players set #10 mill.const 10
+scoreboard players add #wood mill.res 0
+scoreboard players add #coin mill.res 0
+scoreboard players add #axe mill.up 0
+scoreboard players add #boots mill.up 0
+scoreboard players set #wood_wait mill.gen -1
+setblock 0 -60 4 oak_log
+bossbar add mill:goal &quot;목표&quot;
+bossbar set mill:goal max 100
+bossbar set mill:goal color yellow
+</code></pre>
+<p><code>data/mill/function/tick.mcfunction</code>:</p>
+<pre><code>function mill:wood/ticking
+function mill:tool/keep
+function mill:click/detect
+function mill:shop/ticking
+function mill:quest/detect
+function mill:quest/apply
+function mill:hud/show
+</code></pre>
+<p>아래 단계에서 이 일곱 함수를 차례로 만듭니다. 아직 없는 함수를 부르는 줄은 <code>/reload</code> 때 오류가 나므로, 만들지 않은 줄 앞에 <code>#</code> 을 붙여 두었다가 만들 때마다 지웁니다.</p>
+<p>아래 <code>.mcfunction</code> 파일은 모두 <code>datapacks/mill/data/mill/function/</code> 아래에 둡니다(예: <code>wood/ticking.mcfunction</code> → <code>data/mill/function/wood/ticking.mcfunction</code>).</p>
+<p><strong>3단계. 나무 생산.</strong> <code>wood/ticking.mcfunction</code>:</p>
+<pre><code>execute if block 0 -60 4 air if score #wood_wait mill.gen matches -1 run function mill:wood/break
+execute if block 0 -60 4 air if score #wood_wait mill.gen matches 1.. run scoreboard players remove #wood_wait mill.gen 1
+execute if block 0 -60 4 air if score #wood_wait mill.gen matches 0 run function mill:wood/place
+</code></pre>
+<p><code>wood/break.mcfunction</code>:</p>
+<pre><code>scoreboard players set #gain mill.tmp 1
+scoreboard players operation #gain mill.tmp += #axe mill.up
+scoreboard players operation #wood mill.res += #gain mill.tmp
+scoreboard players set #wood_wait mill.gen 40
+kill @e[type=item,x=0,y=-60,z=4,distance=..3]
+playsound minecraft:entity.item.pickup master @a 0.5 -60 4.5 1 1.5
+</code></pre>
+<p><code>wood/place.mcfunction</code>:</p>
+<pre><code>setblock 0 -60 4 oak_log
+scoreboard players set #wood_wait mill.gen -1
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>/reload</code> 뒤 나무가 놓이고, 부수면 소리와 함께 <code>#wood mill.res</code> 가 오르고 2초 뒤 다시 생깁니다. 떨어진 원목 아이템은 사라집니다.</li>
+</ul>
+<p><strong>4단계. 도구.</strong> <code>data/mill/loot_table/axe.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:generic&quot;,
+  &quot;pools&quot;: [ { &quot;rolls&quot;: 1, &quot;entries&quot;: [ {
+    &quot;type&quot;: &quot;minecraft:item&quot;,
+    &quot;name&quot;: &quot;minecraft:stick&quot;,
+    &quot;modifier&quot;: [ {
+      &quot;type&quot;: &quot;minecraft:set_components&quot;,
+      &quot;components&quot;: {
+        &quot;minecraft:custom_name&quot;: { &quot;text&quot;: &quot;목재소 도끼&quot;, &quot;color&quot;: &quot;gold&quot;, &quot;italic&quot;: false },
+        &quot;minecraft:custom_data&quot;: { &quot;mill_axe&quot;: {} },
+        &quot;minecraft:item_model&quot;: &quot;minecraft:wooden_axe&quot;,
+        &quot;minecraft:tool&quot;: { &quot;rules&quot;: [ { &quot;blocks&quot;: &quot;minecraft:oak_log&quot;, &quot;speed&quot;: 10.0, &quot;correct_for_drops&quot;: true } ] },
+        &quot;minecraft:can_break&quot;: { &quot;blocks&quot;: [&quot;minecraft:oak_log&quot;] }
+      }
+    } ]
+  } ] } ]
+}
+</code></pre>
+<p><code>tool/keep.mcfunction</code>:</p>
+<pre><code>execute as @a[gamemode=adventure] unless items entity @s container.* *[custom_data~{mill_axe:{}}] unless items entity @s weapon.offhand *[custom_data~{mill_axe:{}}] unless items entity @s player.cursor *[custom_data~{mill_axe:{}}] run loot give @s loot mill:axe
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>/gamemode adventure</code> 로 바꾸면 나무 도끼처럼 보이는 &quot;목재소 도끼&quot;가 들어오고, 이것으로만 나무가 부서집니다. (전리품 표가 안 읽히면 D3의 2단계 점검 내용을 따릅니다.)</li>
+</ul>
+<p><strong>5단계. 설치물과 클릭.</strong> <code>setup.mcfunction</code>:</p>
+<pre><code>kill @e[tag=mill_ent]
+summon text_display 0.5 -58.2 4.5 {Tags:[&quot;mill_ent&quot;],billboard:&quot;center&quot;,text:{text:&quot;나무&quot;,color:&quot;green&quot;,bold:true}}
+summon block_display 4.0 -60 4.0 {Tags:[&quot;mill_ent&quot;],block_state:{Name:&quot;minecraft:barrel&quot;,Properties:{facing:&quot;up&quot;}}}
+summon text_display 4.5 -58.4 4.5 {Tags:[&quot;mill_ent&quot;],billboard:&quot;center&quot;,text:{text:&quot;판매대 (우클릭)&quot;,color:&quot;yellow&quot;}}
+summon interaction 4.5 -60 4.5 {Tags:[&quot;mill_ent&quot;,&quot;mill_click&quot;,&quot;mill_sell&quot;],width:1.4f,height:1.4f,response:true}
+summon villager -3.5 -60 4.5 {Tags:[&quot;mill_ent&quot;],NoAI:true,Invulnerable:true,Silent:true,PersistenceRequired:true,Rotation:[-90f,0f]}
+summon text_display -3.5 -57.6 4.5 {Tags:[&quot;mill_ent&quot;],billboard:&quot;center&quot;,text:{text:&quot;상인 (우클릭)&quot;,color:&quot;gold&quot;}}
+summon interaction -3.5 -60 4.5 {Tags:[&quot;mill_ent&quot;,&quot;mill_click&quot;,&quot;mill_shop&quot;],width:1.0f,height:2.1f,response:true}
+</code></pre>
+<p><code>click/detect.mcfunction</code>:</p>
+<pre><code>execute as @e[type=interaction,tag=mill_sell] if data entity @s interaction on target run function mill:sell
+execute as @e[type=interaction,tag=mill_shop] if data entity @s interaction on target run function mill:shop/open
+execute as @e[type=interaction,tag=mill_click] if data entity @s interaction run data remove entity @s interaction
+</code></pre>
+<p><code>sell.mcfunction</code>:</p>
+<pre><code>execute if score #wood mill.res matches ..0 run tellraw @s {text:&quot;팔 나무가 없습니다.&quot;,color:&quot;red&quot;}
+execute if score #wood mill.res matches ..0 run return 0
+scoreboard players operation #earn mill.tmp = #wood mill.res
+scoreboard players operation #earn mill.tmp *= #2 mill.const
+scoreboard players operation #coin mill.res += #earn mill.tmp
+scoreboard players set #wood mill.res 0
+scoreboard players set #q2 mill.adv 1
+tellraw @s [&quot;&quot;,{text:&quot;나무를 팔아 코인 &quot;},{score:{name:&quot;#earn&quot;,objective:&quot;mill.tmp&quot;},color:&quot;gold&quot;},{text:&quot;개를 받았습니다.&quot;}]
+execute at @s run playsound mill:coin master @s ~ ~ ~ 1 1
+return 1
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>/function mill:setup</code> 뒤 설치물이 보이고, 판매대를 우클릭하면 나무가 0이 되고 코인이 2배만큼 늘며 문장과 소리가 한 번 나옵니다.</li>
+</ul>
+<p><strong>6단계. 상점.</strong> <code>calc/axe_cost.mcfunction</code>:</p>
+<pre><code>scoreboard players operation #cost mill.tmp = #axe mill.up
+scoreboard players add #cost mill.tmp 1
+scoreboard players operation #cost mill.tmp *= #10 mill.const
+return run scoreboard players get #cost mill.tmp
+</code></pre>
+<p><code>shop/open.mcfunction</code>:</p>
+<pre><code>execute store result score #cost mill.tmp run function mill:calc/axe_cost
+tellraw @s [&quot;&quot;,{text:&quot;[ 상인 ]&quot;,color:&quot;gold&quot;,bold:true},&quot;\n도끼 강화 비용: 코인 &quot;,{score:{name:&quot;#cost&quot;,objective:&quot;mill.tmp&quot;},color:&quot;gold&quot;},&quot;\n&quot;,{text:&quot;[ 도끼 강화 ]&quot;,color:&quot;aqua&quot;,hover_event:{action:&quot;show_text&quot;,value:&quot;캘 때마다 나무 +1&quot;},click_event:{action:&quot;run_command&quot;,command:&quot;/trigger mill.btn set 1&quot;}},&quot;  &quot;,{text:&quot;[ 신발 - 코인 20 ]&quot;,color:&quot;green&quot;,hover_event:{action:&quot;show_text&quot;,value:&quot;이동 속도 +20%&quot;},click_event:{action:&quot;run_command&quot;,command:&quot;/trigger mill.btn set 2&quot;}}]
+</code></pre>
+<p><code>shop/buy_axe.mcfunction</code>:</p>
+<pre><code>execute store result score #cost mill.tmp run function mill:calc/axe_cost
+execute unless score #coin mill.res &gt;= #cost mill.tmp run tellraw @s {text:&quot;코인이 부족합니다.&quot;,color:&quot;red&quot;}
+execute unless score #coin mill.res &gt;= #cost mill.tmp run return 0
+scoreboard players operation #coin mill.res -= #cost mill.tmp
+scoreboard players add #axe mill.up 1
+execute at @s run particle minecraft:happy_villager ~ ~1 ~ 0.4 0.5 0.4 0 20
+execute at @s run playsound mill:coin master @s ~ ~ ~ 1 1.5
+tellraw @s {text:&quot;도끼를 강화했습니다.&quot;,color:&quot;aqua&quot;}
+return 1
+</code></pre>
+<p><code>shop/buy_boots.mcfunction</code> 은 D8의 <code>buy_boots</code> 와 같은 모양으로 직접 씁니다(이미 샀으면 안내 후 <code>return 0</code> → 코인 20 미만이면 안내 후 <code>return 0</code> → 코인 20 차감 → <code>#boots mill.up</code> 을 1로 → 입자·소리 → <code>return 1</code>).</p>
+<p><code>shop/ticking.mcfunction</code>:</p>
+<pre><code>scoreboard players enable @a mill.btn
+execute as @a if score @s mill.btn matches 1 run function mill:shop/buy_axe
+execute as @a if score @s mill.btn matches 2 run function mill:shop/buy_boots
+execute as @a if score @s mill.btn matches 1.. run scoreboard players set @s mill.btn 0
+execute if score #boots mill.up matches 1 as @a run attribute @s minecraft:movement_speed modifier add mill:boots 0.2 add_multiplied_total
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 상인을 우클릭하면 메뉴가 뜨고, 코인이 충분할 때 &quot;[ 도끼 강화 ]&quot;를 누르면 코인이 줄고 다음부터 나무가 2개씩 오릅니다. 메뉴를 다시 열면 비용이 20으로 올라 있습니다.</li>
+</ul>
+<p><strong>7단계. 퀘스트.</strong> <code>data/mill/advancement/quest/</code> 에 다섯 파일을 만듭니다. 모양은 D2와 같고 조건은 전부 <code>minecraft:impossible</code> 입니다.</p>
+<table>
+<thead>
+<tr>
+<th>파일</th>
+<th><code>parent</code></th>
+<th>제목 / 설명</th>
+<th>아이콘</th>
+<th><code>frame</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>root.json</code></td>
+<td>없음(<code>background</code>: <code>minecraft:block/oak_planks</code>, <code>show_toast</code>: false)</td>
+<td>작은 목재소 / 코인 100개를 모으세요.</td>
+<td><code>minecraft:oak_sapling</code></td>
+<td><code>task</code></td>
+</tr>
+<tr>
+<td><code>q1.json</code></td>
+<td><code>mill:quest/root</code></td>
+<td>첫 나무 / 나무를 캐세요.</td>
+<td><code>minecraft:oak_log</code></td>
+<td><code>task</code></td>
+</tr>
+<tr>
+<td><code>q2.json</code></td>
+<td><code>mill:quest/q1</code></td>
+<td>첫 거래 / 판매대에서 나무를 파세요.</td>
+<td><code>minecraft:gold_nugget</code></td>
+<td><code>task</code></td>
+</tr>
+<tr>
+<td><code>q3.json</code></td>
+<td><code>mill:quest/q2</code></td>
+<td>숙련공 / 도끼를 3단계로 강화하세요.</td>
+<td><code>minecraft:wooden_axe</code></td>
+<td><code>goal</code></td>
+</tr>
+<tr>
+<td><code>q4.json</code></td>
+<td><code>mill:quest/q3</code></td>
+<td>목재소 주인 / 코인 100개를 모으세요.</td>
+<td><code>minecraft:gold_block</code></td>
+<td><code>challenge</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>quest/detect.mcfunction</code>:</p>
+<pre><code>execute if score #wood mill.res matches 1.. run scoreboard players set #q1 mill.adv 1
+execute if score #axe mill.up matches 3.. run scoreboard players set #q3 mill.adv 1
+execute if score #coin mill.res matches 100.. run scoreboard players set #q4 mill.adv 1
+</code></pre>
+<p>(<code>#q2</code> 는 5단계의 <code>sell</code> 함수가 세웁니다.)</p>
+<p><code>quest/apply.mcfunction</code>:</p>
+<pre><code>advancement grant @a only mill:quest/root
+execute if score #q1 mill.adv matches 1 run advancement grant @a only mill:quest/q1
+execute if score #q2 mill.adv matches 1 run advancement grant @a only mill:quest/q2
+execute if score #q3 mill.adv matches 1 run advancement grant @a only mill:quest/q3
+execute if score #q4 mill.adv matches 1 run advancement grant @a only mill:quest/q4
+execute if score #q4 mill.adv matches 1 unless score #end mill.adv matches 1 run function mill:ending
+</code></pre>
+<p><code>ending.mcfunction</code>:</p>
+<pre><code>scoreboard players set #end mill.adv 1
+title @a subtitle {text:&quot;코인 100개를 모았습니다&quot;}
+title @a title {text:&quot;목재소 완성!&quot;,color:&quot;gold&quot;}
+execute as @a at @s run playsound minecraft:ui.toast.challenge_complete master @s ~ ~ ~ 1 1
+execute as @a at @s run particle minecraft:firework ~ ~1 ~ 0.5 0.5 0.5 0.1 60
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 진행에 따라 알림이 차례로 뜨고, L 키 화면에 다섯 과제가 한 줄로 이어집니다. 코인 100개가 되는 순간 제목·소리·불꽃 입자가 <strong>한 번만</strong> 나옵니다.</li>
+</ul>
+<p><strong>8단계. 표시창.</strong> <code>hud/show.mcfunction</code>:</p>
+<pre><code>bossbar set mill:goal players @a
+execute store result bossbar mill:goal value run scoreboard players get #coin mill.res
+bossbar set mill:goal name [&quot;&quot;,{text:&quot;목표: 코인 &quot;},{score:{name:&quot;#coin&quot;,objective:&quot;mill.res&quot;},color:&quot;gold&quot;},{text:&quot; / 100&quot;}]
+title @a actionbar [&quot;&quot;,{text:&quot;w&quot;,font:&quot;mill:icons&quot;},&quot; &quot;,{score:{name:&quot;#wood&quot;,objective:&quot;mill.res&quot;}},&quot;    &quot;,{text:&quot;c&quot;,font:&quot;mill:icons&quot;},&quot; &quot;,{score:{name:&quot;#coin&quot;,objective:&quot;mill.res&quot;}},&quot;    도끼 Lv.&quot;,{score:{name:&quot;#axe&quot;,objective:&quot;mill.up&quot;}}]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 화면 위에 노란 막대, 핫바 위에 &quot;(원목) 3    (금 조각) 12    도끼 Lv.1&quot; 이 계속 보입니다.</li>
+</ul>
+<p><strong>9단계. 처음부터 다시 하기.</strong> <code>reset.mcfunction</code> 을 만들어 테스트를 쉽게 합니다.</p>
+<pre><code>scoreboard players set #wood mill.res 0
+scoreboard players set #coin mill.res 0
+scoreboard players set #axe mill.up 0
+scoreboard players set #boots mill.up 0
+scoreboard players set #q1 mill.adv 0
+scoreboard players set #q2 mill.adv 0
+scoreboard players set #q3 mill.adv 0
+scoreboard players set #q4 mill.adv 0
+scoreboard players set #end mill.adv 0
+scoreboard players set #wood_wait mill.gen -1
+setblock 0 -60 4 oak_log
+execute as @a run attribute @s minecraft:movement_speed modifier remove mill:boots
+advancement revoke @a only mill:quest/root
+advancement revoke @a only mill:quest/q1
+advancement revoke @a only mill:quest/q2
+advancement revoke @a only mill:quest/q3
+advancement revoke @a only mill:quest/q4
+function mill:setup
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>/function mill:reset</code> 뒤 점수가 모두 0이고 과제 화면이 처음 상태(뿌리만 달성)로 돌아갑니다.</li>
+</ul>
+<h3>완성 점검표</h3>
+<ul>
+<li>[ ] <code>/reload</code> 때 채팅·로그에 빨간 오류가 없다.</li>
+<li>[ ] 모험 모드에서 도끼가 자동 지급되고, 도끼로만 나무가 부서진다. 버려도 다시 받는다.</li>
+<li>[ ] 나무를 부수면 점수가 오르고 2초 뒤 다시 생긴다. 원목 아이템이 바닥에 쌓이지 않는다.</li>
+<li>[ ] 판매대 우클릭 한 번에 판매가 한 번만 된다.</li>
+<li>[ ] 상인 메뉴의 두 버튼이 모두 동작하고, 코인이 모자라면 차감되지 않는다.</li>
+<li>[ ] 도끼 강화 비용이 10, 20, 30 … 으로 오른다.</li>
+<li>[ ] 신발은 한 번만 살 수 있고 걸음이 빨라진다.</li>
+<li>[ ] 퀘스트 네 개가 순서대로 달성되고, 판매로 나무가 0이 되어도 &quot;첫 나무&quot;가 취소되지 않는다.</li>
+<li>[ ] 엔딩 연출이 한 번만 나온다.</li>
+<li>[ ] 보스바와 액션바 숫자가 실제 점수와 같다.</li>
+<li>[ ] <code>/function mill:reset</code> 뒤 처음부터 다시 진행할 수 있다.</li>
+<li>[ ] 리소스팩을 끄고 해도 게임 진행이 된다(아이콘과 <code>mill:coin</code> 소리만 빠진다).</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li><strong>구역 해금(명령 블록).</strong> 목표 <code>mill.up</code> 에 <code>#gate</code> 를 추가하고 상인에게 &quot;창고 열기 - 코인 30&quot; 버튼(번호 3)을 넣습니다. D1의 6단계처럼 <code>execute if score #gate mill.up matches 1</code> 반복 블록 + 조건부 연쇄 <code>fill ... air</code> 로 철창을 엽니다. 창고 안에 두 번째 나무 자리를 만들면 생산이 두 배가 됩니다.</li>
+<li><strong>압축(환생).</strong> D4의 <code>compress</code> 처럼 &quot;코인 50개 이상일 때 코인²÷100 만큼 수정을 받고 나무·코인·도끼를 0으로&quot; 하는 함수를 만들고, 수정 1개당 판매가가 1씩 오르게 <code>sell</code> 의 곱하는 값을 <code>#2</code> 대신 <code>#price</code>(2 + 수정 수)로 바꿉니다. 목표를 코인 1000으로 올려 봅니다.</li>
+<li><strong>나만의 아이콘.</strong> D6의 5단계처럼 16×16 그림을 직접 그려 <code>mill_rp/assets/mill/textures/font/coin.png</code> 로 넣고 글꼴의 <code>c</code> 가 <code>mill:font/coin.png</code> 를 가리키게 합니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li><code>quest/detect</code> 에서 깃발 점수(<code>#q1</code>)를 거치지 않고 <code>apply</code> 에서 곧바로 <code>#wood</code> 를 보고 과제를 주면, 이 맵에서 달라지는 것이 있습니까?
+<ul>
+<li>정답: 과제 자체는 한 번 받으면 유지되므로 화면은 같습니다. 다만 &quot;달성했다&quot;는 기록이 점수에 남지 않아, 엔딩처럼 달성 여부를 다른 함수가 확인하거나 <code>reset</code> 으로 되돌리는 일을 점수로 할 수 없습니다.</li>
+</ul>
+</li>
+<li><code>ending</code> 함수 첫 줄의 <code>#end</code> 를 1로 만드는 줄이 없으면 어떻게 됩니까?
+<ul>
+<li>정답: 코인이 100 이상인 동안 매 틱 엔딩 연출(제목·소리·입자)이 반복됩니다.</li>
+</ul>
+</li>
+<li><code>click/detect</code> 에서 기록을 지우는 줄을 판매대·상인 각각이 아니라 <code>mill_click</code> 태그 한 줄로 처리할 수 있는 이유는 무엇입니까?
+<ul>
+<li>정답: 두 상자 모두에 <code>mill_click</code> 태그를 붙였고, 지우는 일은 어느 상자든 똑같기 때문입니다. 태그를 여러 개 붙이면 &quot;종류별 처리&quot;와 &quot;공통 처리&quot;를 나눌 수 있습니다.</li>
+</ul>
+</li>
+<li>리소스팩 없이 이 맵을 열면 무엇이 달라집니까?
+<ul>
+<li>정답: 액션바의 아이콘 자리에 <code>w</code>, <code>c</code> 글자가 그대로 보이고 <code>mill:coin</code> 소리가 나지 않습니다. 규칙(점수, 상점, 퀘스트)은 그대로 동작합니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li>이 회차의 모든 파일은 26.4 기준입니다: 데이터팩 형식 129, 리소스팩 형식 104, 전리품 표는 26.3부터의 키 이름(<code>modifier</code>, <code>type</code>).</li>
+<li>앞 회차에서 &quot;미확인&quot;으로 적은 것들이 이 맵에도 그대로 해당합니다: <code>player.cursor</code> 칸 이름(D3), 게임 기본 그림을 글꼴에 쓰기(D7), 소환 NBT의 26.4 동작(D8), 죽었을 때 수정자 유지 여부(D8). 막히면 해당 회차의 대안을 따릅니다.</li>
+<li>떨어진 아이템을 지우는 <code>kill @e[type=item,...]</code> 줄은 나무가 부서진 다음 틱에 실행되는 것을 전제로 합니다. 아이템이 남는다면 <code>distance</code> 를 넓히거나 <code>wood/ticking</code> 맨 위로 옮겨 매 틱 실행합니다. (미확인 — 직접 실행해 확인 필요)</li>
+<li>배포할 때는 <code>mill</code>(데이터팩)과 <code>mill_rp</code>(리소스팩) 두 폴더를 함께 전달해야 합니다.</li>
+</ul>
+<nav class="bottom"><a href="D8.html">← D8</a><a href="index.html">목차</a><a href="D10.html">D10 →</a></nav></main></body></html>

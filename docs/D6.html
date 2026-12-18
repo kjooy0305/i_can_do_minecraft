@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D6 리소스팩: 아이템 모델 정의와 겉모습 바꾸기</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="D5.html">← D5</a><a href="index.html">목차</a><a href="D7.html">D7 →</a></nav><h1>D6 리소스팩: 아이템 모델 정의와 겉모습 바꾸기</h1>
+<ul>
+<li>구간: D. 데이터팩 심화 + 리소스팩</li>
+<li>교재: 디멘션 컴프레서 (원본 26.2, 리소스팩)</li>
+<li>이번에 새로 배우는 것: 리소스팩 폴더 구조(<code>assets/&lt;네임스페이스&gt;/...</code>)와 리소스팩용 <code>pack.mcmeta</code>, 아이템 모델 정의 파일(<code>items/*.json</code>)의 <code>minecraft:model</code>·<code>minecraft:select</code>·<code>fallback</code>, 모델 파일(<code>models/item/*.json</code>, <code>parent</code>, <code>textures.layer0</code>), 텍스처(<code>textures/item/*.png</code>), 컴포넌트 <code>item_model</code> 과 <code>custom_model_data</code>(목록형), 리소스팩 켜기와 새로 고침(F3+T)</li>
+<li>미리 알아야 하는 것: D3(아이템 컴포넌트, 전리품 표), D5(<code>item_display</code>, <code>data modify entity</code>), C1(<code>pack.mcmeta</code>)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 데이터팩과 리소스팩</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>데이터팩</th>
+<th>리소스팩</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>바꾸는 것</td>
+<td>규칙(함수, 과제, 전리품 표)</td>
+<td>겉모습과 소리(모델, 그림, 소리, 글꼴)</td>
+</tr>
+<tr>
+<td>최상위 폴더</td>
+<td><code>data/</code></td>
+<td><code>assets/</code></td>
+</tr>
+<tr>
+<td>두는 곳</td>
+<td>세계 폴더의 <code>datapacks/</code></td>
+<td>게임 폴더의 <code>resourcepacks/</code></td>
+</tr>
+<tr>
+<td>다시 읽기</td>
+<td><code>/reload</code></td>
+<td>F3+T</td>
+</tr>
+<tr>
+<td>형식 번호(26.4)</td>
+<td>129</td>
+<td>104</td>
+</tr>
+</tbody>
+</table>
+<p>리소스팩은 각 플레이어의 컴퓨터에서 그림을 그리는 데 쓰입니다. 리소스팩이 꺼져 있어도 게임 규칙은 그대로 돌아가고 겉모습만 기본으로 보입니다.</p>
+<h3>1-2. 아이템이 그려지는 길</h3>
+<p>아이템 하나가 화면에 그려지기까지 파일 세 개를 거칩니다.</p>
+<pre><code>아이템의 item_model 컴포넌트      예: &quot;dc:coin&quot;
+        ↓
+assets/dc/items/coin.json          아이템 모델 정의: 어떤 모델을 쓸지 고름
+        ↓  &quot;model&quot;: &quot;dc:item/coin&quot;
+assets/dc/models/item/coin.json    모델: 모양과 쓸 그림
+        ↓  &quot;layer0&quot;: &quot;dc:item/coin&quot;
+assets/dc/textures/item/coin.png   텍스처: 실제 그림
+</code></pre>
+<ul>
+<li>모든 아이템은 <code>item_model</code> 컴포넌트를 가지고 있습니다. 종이의 기본값은 <code>minecraft:paper</code> 이고, 이것은 <code>assets/minecraft/items/paper.json</code> 을 가리킵니다.</li>
+<li><code>item_model</code> 을 다른 값으로 바꾸면 그 아이템만 다른 모습이 됩니다. 종이인데 별처럼 보이게 할 수 있습니다.</li>
+</ul>
+<h3>1-3. 아이템 모델 정의의 두 종류(이번 회)</h3>
+<p><strong>그냥 모델 하나:</strong></p>
+<pre><code class="language-json">{ &quot;model&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/amethyst_shard&quot; } }
+</code></pre>
+<p><strong>값에 따라 고르기:</strong> <code>custom_model_data</code> 컴포넌트에 적힌 글자를 보고 모델을 고릅니다.</p>
+<pre><code class="language-json">{
+  &quot;model&quot;: {
+    &quot;type&quot;: &quot;minecraft:select&quot;,
+    &quot;property&quot;: &quot;minecraft:custom_model_data&quot;,
+    &quot;index&quot;: 0,
+    &quot;cases&quot;: [
+      { &quot;when&quot;: &quot;gold&quot;, &quot;model&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/gold_ingot&quot; } }
+    ],
+    &quot;fallback&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/paper&quot; }
+  }
+}
+</code></pre>
+<ul>
+<li><code>custom_model_data</code> 컴포넌트는 목록 네 개(<code>floats</code>, <code>flags</code>, <code>strings</code>, <code>colors</code>)를 가진 묶음입니다. <code>select</code> 는 그중 <code>strings</code> 의 <code>index</code> 번째(0부터) 글자를 봅니다.</li>
+<li><code>cases</code> 에 맞는 것이 없으면 <code>fallback</code> 을 씁니다. <code>fallback</code> 도 없으면 &quot;모델 없음&quot; 표시(보라·검정 격자)가 나옵니다.</li>
+</ul>
+<h3>1-4. 모델 파일과 텍스처</h3>
+<p>납작한 아이템 모델은 이것이 전부입니다.</p>
+<pre><code class="language-json">{ &quot;parent&quot;: &quot;minecraft:item/generated&quot;, &quot;textures&quot;: { &quot;layer0&quot;: &quot;dc:item/coin&quot; } }
+</code></pre>
+<ul>
+<li><code>parent</code> 의 <code>minecraft:item/generated</code> 는 &quot;그림 한 장을 납작한 아이템으로 그리는&quot; 기본 틀입니다. 도구처럼 손에 비스듬히 쥐게 하려면 <code>minecraft:item/handheld</code> 를 씁니다.</li>
+<li><code>layer0</code> 은 그림 파일을 가리킵니다. <code>dc:item/coin</code> → <code>assets/dc/textures/item/coin.png</code>. 확장자는 쓰지 않습니다.</li>
+<li>그림은 <code>textures/item/</code> 또는 <code>textures/block/</code> 아래에 두어야 아이템·블록용으로 쓸 수 있습니다.</li>
+</ul>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 리소스팩 메타데이터</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — 리소스팩 <code>pack.mcmeta</code></p>
+<pre><code>    &quot;pack_format&quot;: 88,
+    &quot;supported_formats&quot;: { &quot;min_inclusive&quot;: 15, &quot;max_inclusive&quot;: 999 },
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>pack_format: 88</code> 은 26.2의 리소스팩 형식 번호입니다.</li>
+<li><code>supported_formats</code> 는 &quot;15부터 999까지 지원한다&quot;는 옛 방식 표기입니다. 같은 파일에 <code>&quot;min_format&quot;: 15</code>, <code>&quot;max_format&quot;: 999</code> 도 함께 적혀 있고, <code>overlays</code>(버전별 덮어쓰기 폴더) 항목도 있습니다. 옛 방식과 새 방식을 한 파일에 다 적어 어느 버전에서 열어도 &quot;호환되지 않음&quot; 경고가 뜨지 않게 한 것입니다. 도구가 만들어 준 메타데이터로 보입니다.</li>
+<li>실제로 형식 15(1.20 무렵)에서 이 팩이 동작한다는 뜻은 아닙니다. 아래 <code>items/</code> 파일은 1.21.4 이후에만 읽힙니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>1.21.9부터 <code>min_format</code>/<code>max_format</code> 이 정식 방식이고, 옛 버전을 지원하지 않는 팩이라면 <code>pack_format</code>·<code>supported_formats</code> 는 쓰지 않습니다. 옛 버전도 지원한다고 적은 팩에서는 함께 적는 것이 허용됩니다. (확인)</li>
+<li>26.4 실습 팩은 <code>&quot;min_format&quot;: 104, &quot;max_format&quot;: 104</code> 두 줄만 씁니다. (확인: 26.4.1의 리소스팩 형식 104)</li>
+</ul>
+<h3>2-2. 종이의 아이템 모델 정의를 바꿔 끼우기</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — 리소스팩 <code>assets/minecraft/items/paper.json</code> (앞부분과 둘째 경우)</p>
+<pre><code>  &quot;model&quot;: {
+    &quot;type&quot;: &quot;minecraft:select&quot;,
+    &quot;property&quot;: &quot;minecraft:custom_model_data&quot;,
+    &quot;index&quot;: 0,
+    &quot;cases&quot;: [
+</code></pre>
+<pre><code>        &quot;when&quot;: &quot;maze_reward&quot;,
+        &quot;model&quot;: {
+          &quot;type&quot;: &quot;minecraft:model&quot;,
+          &quot;model&quot;: &quot;minecraft:item/maze_reward&quot;
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>파일 위치가 <code>assets/minecraft/items/paper.json</code> 입니다. 게임 기본 파일과 같은 이름이므로 <strong>종이의 기본 정의를 덮어씁니다.</strong> 이제 모든 종이는 이 파일의 규칙으로 그려집니다.</li>
+<li><code>custom_model_data</code> 의 <code>strings</code> 첫 글자가 <code>maze_reward</code> 이면 <code>minecraft:item/maze_reward</code> 모델을 씁니다. 같은 모양의 경우가 모두 49개 이어지고(대부분 컷신 그림), 맨 끝에 <code>fallback</code> 으로 <code>minecraft:item/paper</code>(원래 종이)가 있습니다. 그래서 표식 없는 보통 종이는 평소처럼 보입니다.</li>
+<li>이 제작자는 리소스팩에서도 <code>minecraft</code> 네임스페이스에 자기 파일을 넣었습니다(D1에서 본 것과 같은 선택). 기본 아이템을 덮어쓰지 않으려면 <code>assets/내이름/items/...</code> 를 만들고 <code>item_model</code> 로 가리키는 방법이 있습니다. 3절은 그 방법을 씁니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>items/</code> 폴더의 아이템 모델 정의는 1.21.4부터입니다. 그 전에는 모델 파일 안의 <code>overrides</code> 와 숫자 하나짜리 <code>custom_model_data</code> 로 골랐습니다. 그 방식은 이제 쓰지 않습니다. (확인)</li>
+<li><code>select</code>, <code>cases</code>, <code>when</code>, <code>fallback</code> 형식은 26.4에서도 같습니다. (확인)</li>
+</ul>
+<h3>2-3. 모델 파일과 컴포넌트</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — 리소스팩 <code>assets/minecraft/models/item/maze_reward.json</code> (두 줄만 골랐습니다)</p>
+<pre><code>  &quot;parent&quot;: &quot;minecraft:item/generated&quot;,
+    &quot;layer0&quot;: &quot;minecraft:item/maze_reward&quot;
+</code></pre>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — 데이터팩 <code>data/minecraft/loot_table/maze_reward.json</code></p>
+<pre><code>                &quot;custom_model_data&quot;: { &quot;strings&quot;: [&quot;maze_reward&quot;] },
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>모델은 <code>generated</code> 틀에 그림 <code>textures/item/maze_reward.png</code> 한 장입니다. 이 그림은 400×400 픽셀입니다. 기본 아이템은 16×16이지만 더 큰 정사각형 그림도 쓸 수 있습니다.</li>
+<li>전리품 표가 종이에 <code>strings: [&quot;maze_reward&quot;]</code> 를 붙입니다. 데이터팩(표식 붙이기) → 리소스팩 <code>items/paper.json</code>(고르기) → 모델 → 그림으로 이어집니다.</li>
+<li>D3에서 본 <code>&quot;item_model&quot;: &quot;nether_star&quot;</code> 는 더 간단한 방법입니다. 기본 게임에 이미 있는 정의(<code>minecraft:nether_star</code>)를 가리키므로 리소스팩 없이도 겉모습이 바뀝니다.</li>
+<li>컷신 그림도 같은 원리입니다. 세계에 <code>item_display</code> 가 종이를 들고 있고, 함수 <code>scene/illust</code> 가 그 종이의 <code>custom_model_data</code> 글자를 <code>d_half_4</code> 같은 값으로 바꾸면 그림이 바뀝니다(D5의 <code>data</code> 로 디스플레이 내용 바꾸기).</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>custom_model_data</code> 가 목록 묶음(<code>floats</code>, <code>flags</code>, <code>strings</code>, <code>colors</code>)이 된 것은 1.21.4부터입니다. 그 전에는 숫자 하나였습니다. (확인)</li>
+<li><code>item_model</code> 컴포넌트는 1.21.2에 추가된 것으로 알고 있습니다. (미확인)</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>그림을 그리지 않고도 되는 것부터 하고, 마지막에 16×16 그림 한 장을 직접 그립니다. 그림은 그림판 같은 아무 편집기나 됩니다.</p>
+<p><strong>1단계. 리소스팩 폴더.</strong> 게임 폴더의 <code>resourcepacks/</code> 안에 <code>dclass_rp</code> 폴더를 만듭니다. (게임의 설정 → 리소스팩 → &quot;팩 폴더 열기&quot;로 그 폴더가 열립니다.) <code>dclass_rp/pack.mcmeta</code>:</p>
+<pre><code class="language-json">{
+  &quot;pack&quot;: {
+    &quot;description&quot;: &quot;D구간 실습 리소스팩&quot;,
+    &quot;min_format&quot;: 104,
+    &quot;max_format&quot;: 104
+  }
+}
+</code></pre>
+<p>설정 → 리소스팩에서 <code>dclass_rp</code> 를 오른쪽(사용 중)으로 옮기고 완료를 누릅니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 목록에 <code>dclass_rp</code> 가 설명과 함께 보이고, 빨간 &quot;호환되지 않음&quot; 표시가 없습니다.</li>
+</ul>
+<p><strong>2단계. 리소스팩 없이 겉모습 바꾸기.</strong> 채팅에 입력합니다.</p>
+<pre><code>/give @s paper[item_model=&quot;minecraft:nether_star&quot;,custom_name={text:&quot;별처럼 보이는 종이&quot;,italic:false}]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 네더의 별 모양 아이템이 들어오지만, F3+H(고급 툴팁)를 켜고 마우스를 올리면 <code>minecraft:paper</code> 로 나옵니다.</li>
+</ul>
+<p><strong>3단계. 내 아이템 모델 정의(기본 모델 재사용).</strong> <code>dclass_rp/assets/dc/items/crystal.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;model&quot;: {
+    &quot;type&quot;: &quot;minecraft:model&quot;,
+    &quot;model&quot;: &quot;minecraft:item/amethyst_shard&quot;
+  }
+}
+</code></pre>
+<p>게임에서 F3+T 를 눌러 리소스팩을 다시 읽고 입력합니다.</p>
+<pre><code>/give @s paper[item_model=&quot;dc:crystal&quot;,custom_name={text:&quot;압축 수정&quot;,color:&quot;light_purple&quot;,italic:false}]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 자수정 조각 모양의 &quot;압축 수정&quot;이 들어옵니다. 보라·검정 격자가 보이면 파일 위치(<code>assets/dc/items/crystal.json</code>)와 JSON을 확인하고 F3+T 를 다시 누릅니다.</li>
+</ul>
+<p><strong>4단계. 글자로 모양 고르기.</strong> <code>dclass_rp/assets/dc/items/badge.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;model&quot;: {
+    &quot;type&quot;: &quot;minecraft:select&quot;,
+    &quot;property&quot;: &quot;minecraft:custom_model_data&quot;,
+    &quot;index&quot;: 0,
+    &quot;cases&quot;: [
+      { &quot;when&quot;: &quot;bronze&quot;, &quot;model&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/copper_ingot&quot; } },
+      { &quot;when&quot;: &quot;silver&quot;, &quot;model&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/iron_ingot&quot; } },
+      { &quot;when&quot;: &quot;gold&quot;, &quot;model&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/gold_ingot&quot; } }
+    ],
+    &quot;fallback&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/paper&quot; }
+  }
+}
+</code></pre>
+<p>F3+T 뒤에 입력합니다.</p>
+<pre><code>/give @s paper[item_model=&quot;dc:badge&quot;,custom_model_data={strings:[&quot;gold&quot;]}]
+/give @s paper[item_model=&quot;dc:badge&quot;,custom_model_data={strings:[&quot;silver&quot;]}]
+/give @s paper[item_model=&quot;dc:badge&quot;]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 차례로 금괴 모양, 철괴 모양, 종이 모양이 들어옵니다. 셋 다 실제로는 종이이고 서로 겹쳐지지 않습니다(컴포넌트가 다르면 다른 묶음).</li>
+</ul>
+<p><strong>5단계. 직접 그린 그림 쓰기.</strong> 그림 편집기에서 가로 16, 세로 16 픽셀 캔버스를 만들고 동전 모양을 그려 PNG로 저장합니다. 파일 이름은 영어 소문자로 <code>coin.png</code>, 위치는 <code>dclass_rp/assets/dc/textures/item/coin.png</code> 입니다. (그림판은 투명 배경을 저장하지 못할 수 있습니다. 그 경우 네모난 그림이 되지만 실습에는 지장이 없습니다.)</p>
+<p><code>dclass_rp/assets/dc/models/item/coin.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;parent&quot;: &quot;minecraft:item/generated&quot;,
+  &quot;textures&quot;: {
+    &quot;layer0&quot;: &quot;dc:item/coin&quot;
+  }
+}
+</code></pre>
+<p><code>dclass_rp/assets/dc/items/coin.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;model&quot;: {
+    &quot;type&quot;: &quot;minecraft:model&quot;,
+    &quot;model&quot;: &quot;dc:item/coin&quot;
+  }
+}
+</code></pre>
+<p>F3+T 뒤에 <code>/give @s paper[item_model=&quot;dc:coin&quot;,custom_name={text:&quot;동전&quot;,color:&quot;gold&quot;,italic:false}]</code> 을 입력합니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 내가 그린 그림의 아이템이 들어옵니다.</li>
+</ul>
+<p><strong>6단계. 데이터팩과 잇기.</strong> D5의 강화소 위 에메랄드를 4단계의 배지로 바꿉니다. <code>dclass/data/dc/function/display/setup.mcfunction</code> 에서 <code>item_display</code> 줄을 이렇게 바꿉니다.</p>
+<pre><code>summon item_display 4.5 -58.4 4.5 {Tags:[&quot;dc_disp&quot;,&quot;dc_icon&quot;],billboard:&quot;vertical&quot;,item:{id:&quot;minecraft:paper&quot;,count:1,components:{&quot;minecraft:item_model&quot;:&quot;dc:badge&quot;,&quot;minecraft:custom_model_data&quot;:{strings:[&quot;bronze&quot;]}}}}
+</code></pre>
+<p><code>/reload</code>, <code>/function dc:display/setup</code> 뒤에 아래를 입력해 봅니다.</p>
+<pre><code>/data modify entity @e[type=item_display,tag=dc_icon,limit=1] item.components.&quot;minecraft:custom_model_data&quot;.strings set value [&quot;gold&quot;]
+</code></pre>
+<p>(NBT 경로에서 <code>minecraft:custom_model_data</code> 처럼 <code>:</code> 이 들어간 이름은 큰따옴표로 감쌉니다.)</p>
+<ul>
+<li>이렇게 보이면 성공: 강화소 위 아이콘이 구리 주괴 모양이었다가 명령어를 넣는 순간 금괴 모양으로 바뀝니다. 원본의 컷신 그림 바꾸기와 같은 원리입니다.</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li><code>badge.json</code> 에 <code>&quot;when&quot;: &quot;diamond&quot;</code> 경우를 추가하고 <code>minecraft:item/diamond</code> 모델을 가리키게 합니다.</li>
+<li><code>coin.json</code> 모델의 <code>parent</code> 를 <code>minecraft:item/handheld</code> 로 바꾸고 F3+T, 3인칭(F5)에서 손에 든 모습이 어떻게 달라지는지 봅니다.</li>
+<li>D3의 <code>dclass/data/dc/loot_table/tool.json</code> 의 <code>components</code> 에 <code>&quot;minecraft:item_model&quot;: &quot;minecraft:blaze_rod&quot;</code> 를 추가해 막대기가 블레이즈 막대처럼 보이게 합니다. <code>/reload</code> 뒤 기존 막대기를 지우고 새로 받아야 보입니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li><code>item_model=&quot;dc:coin&quot;</code> 은 리소스팩의 어느 파일을 가리킵니까?
+<ul>
+<li>정답: <code>assets/dc/items/coin.json</code>.</li>
+</ul>
+</li>
+<li><code>select</code> 정의에 <code>fallback</code> 이 없고, 아이템의 <code>custom_model_data</code> 가 어느 경우와도 맞지 않으면 어떻게 보입니까?
+<ul>
+<li>정답: &quot;모델 없음&quot; 표시(보라·검정 격자)로 보입니다.</li>
+</ul>
+</li>
+<li>원본처럼 <code>assets/minecraft/items/paper.json</code> 을 만드는 방법과, 3절처럼 <code>assets/dc/items/badge.json</code> 을 만들고 <code>item_model</code> 로 가리키는 방법의 차이는 무엇입니까?
+<ul>
+<li>정답: 앞의 것은 게임의 모든 종이에 적용되는 기본 정의를 덮어씁니다(다른 팩과 겹칠 수 있음). 뒤의 것은 <code>item_model</code> 을 붙인 아이템에만 적용되고 기본 종이는 건드리지 않습니다.</li>
+</ul>
+</li>
+<li>리소스팩 파일을 고친 뒤 게임에 반영하려면 무엇을 누릅니까?
+<ul>
+<li>정답: F3+T. (<code>/reload</code> 는 데이터팩용입니다.)</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li>리소스팩 형식: 26.2는 88, 26.3은 97.1, 26.4는 104. (확인)</li>
+<li><code>min_format</code>/<code>max_format</code>: 1.21.9부터 정식. 원본 리소스팩은 옛 표기(<code>pack_format</code>, <code>supported_formats</code>)를 함께 적은 혼합형입니다. (확인) 원본 <code>pack.mcmeta</code> 의 <code>overlays</code> 가 가리키는 폴더(<code>20-3</code>, <code>21-2</code>, <code>21-5</code>)는 압축을 푼 교재 폴더에는 없었습니다.</li>
+<li><code>items/</code> 아이템 모델 정의: 1.21.4부터. 모델의 <code>overrides</code> 와 숫자 하나짜리 <code>custom_model_data</code> 는 옛 방식. (확인)</li>
+<li>26.1에서 아이템 모델 정의에 <code>transformation</code> 항목이 추가되는 등 세부 변화가 있었지만 이번 회에 쓴 <code>model</code>/<code>select</code> 에는 영향이 없습니다. (확인)</li>
+<li><code>item_model</code> 컴포넌트의 추가 시점(1.21.2). (미확인)</li>
+<li>16×16이 아닌 큰 그림(원본의 400×400, 800×1200)도 쓸 수 있습니다. 가로세로가 2의 거듭제곱이 아니면 멀리서 볼 때 품질 경고가 로그에 나올 수 있습니다. (미확인)</li>
+<li>맵에 리소스팩을 함께 넣어 배포하는 방법(세계 폴더 안의 <code>resources.zip</code>)의 26.4 위치. (미확인 — D1 참고)</li>
+</ul>
+<nav class="bottom"><a href="D5.html">← D5</a><a href="index.html">목차</a><a href="D7.html">D7 →</a></nav></main></body></html>

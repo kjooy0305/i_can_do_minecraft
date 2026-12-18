@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C7 data 심화: 목록·묶음과 NBT 경로</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="C6.html">← C6</a><a href="index.html">목차</a><a href="C8.html">C8 →</a></nav><h1>C7 data 심화: 목록·묶음과 NBT 경로</h1>
+<ul>
+<li>구간: C. 데이터팩 입문 (보충)</li>
+<li>교재: 디멘션 컴프레서 (원본 26.2), ILLAGER SIEGE (원본 26.3), 구라스마스 (원본 26.3), 베드락 탈출맵 3 (원본 26.1.2) — 같은 기법이 쓰인 줄만 골라 읽습니다</li>
+<li>이번에 새로 배우는 것: <code>data modify … append value|from</code>, <code>prepend</code>, <code>merge value|from</code> (한 줄 소개: <code>insert</code>, <code>set string</code>), NBT 경로의 나머지 모양 — <code>목록[-1]</code>, <code>목록[]</code>(전부), <code>목록[{조건}]</code>(조건에 맞는 묶음), <code>이름{조건}</code>, <code>{조건}</code>(뿌리), 저장소를 표로 쓰기, 목록을 대기열로 쓰기, <code>summon marker</code>(가장 단순한 형태)와 marker 의 <code>data</code>, <code>function … with entity @s data</code>(<code>with entity</code> 는 C4에서 배웠고, 여기서는 marker 의 <code>data</code> 에 응용)</li>
+<li>미리 알아야 하는 것: C2(함수, <code>schedule</code>), C3(<code>data get/merge/modify set/remove</code>, 저장소, 경로 <code>a.b</code>·<code>a[0]</code>, <code>execute if data</code>), C4(매크로, <code>with storage</code>, C4에서 만든 <code>cc:goto</code>)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. C3에서 남겨 둔 것</h3>
+<p>C3에서는 <code>data modify</code> 의 <code>set</code> 만 썼습니다. <code>set</code> 은 &quot;그 자리의 값을 통째로 바꿔 쓰기&quot;입니다. 값이 목록이나 묶음일 때는 통째로 바꾸지 않고 <strong>일부만 더하거나 고치는</strong> 연산이 필요합니다.</p>
+<table>
+<thead>
+<tr>
+<th>연산</th>
+<th>대상</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>set</code></td>
+<td>아무 값</td>
+<td>통째로 바꿔 씀 (C3)</td>
+</tr>
+<tr>
+<td><code>append</code></td>
+<td>목록</td>
+<td>맨 <strong>뒤</strong>에 하나 붙임</td>
+</tr>
+<tr>
+<td><code>prepend</code></td>
+<td>목록</td>
+<td>맨 <strong>앞</strong>에 하나 붙임</td>
+</tr>
+<tr>
+<td><code>merge</code></td>
+<td>묶음</td>
+<td>적어 준 이름들만 덮어쓰고 나머지는 그대로 둠</td>
+</tr>
+</tbody>
+</table>
+<p>각 연산 뒤에는 C3과 똑같이 값의 출처를 적습니다: <code>value &lt;값&gt;</code>(직접 적기) 또는 <code>from &lt;곳&gt; &lt;경로&gt;</code>(복사).</p>
+<pre><code>data modify storage cc:lab list append value &quot;c&quot;
+data modify storage cc:lab list prepend value &quot;z&quot;
+data modify storage cc:lab cfg merge value {speed:5}
+data modify storage cc:lab list append from storage cc:lab other[0]
+</code></pre>
+<ul>
+<li>한 줄 소개: <code>insert &lt;번호&gt;</code> 는 목록의 그 번호 자리에 끼워 넣습니다. 교재 맵들은 쓰지 않아 실습에서는 다루지 않습니다.</li>
+<li>C3의 <code>data merge &lt;곳&gt; {묶음}</code> 은 맨 바깥(뿌리) 묶음에 합치는 명령어였습니다. <code>data modify &lt;곳&gt; &lt;경로&gt; merge …</code> 는 <strong>경로로 고른 안쪽 묶음</strong>에 합칩니다.</li>
+</ul>
+<h3>1-2. 경로의 나머지 모양</h3>
+<p>C3에서 배운 <code>a.b</code> 와 <code>a[0]</code> 에 다섯 가지를 더합니다. 예시 데이터가 이렇다고 합시다.</p>
+<pre><code>{mode:&quot;easy&quot;, warps:[{id:&quot;home&quot;,y:-60},{id:&quot;sky&quot;,y:100}]}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>경로</th>
+<th>가리키는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>warps[0]</code></td>
+<td>첫 번째 항목 <code>{id:&quot;home&quot;,y:-60}</code> (C3)</td>
+</tr>
+<tr>
+<td><code>warps[-1]</code></td>
+<td><strong>마지막</strong> 항목. 음수는 뒤에서부터 셉니다</td>
+</tr>
+<tr>
+<td><code>warps[]</code></td>
+<td>목록의 <strong>모든</strong> 항목</td>
+</tr>
+<tr>
+<td><code>warps[{id:&quot;sky&quot;}]</code></td>
+<td>항목 중 <code>id</code> 가 <code>&quot;sky&quot;</code> 인 묶음</td>
+</tr>
+<tr>
+<td><code>warps[{id:&quot;sky&quot;}].y</code></td>
+<td>그 묶음 안의 <code>y</code> → <code>100</code></td>
+</tr>
+<tr>
+<td><code>{mode:&quot;easy&quot;}</code></td>
+<td>뿌리 묶음 자체. 단, <code>mode</code> 가 <code>&quot;easy&quot;</code> 일 때만 (맨 앞에만 쓸 수 있음)</td>
+</tr>
+<tr>
+<td><code>이름{조건}</code></td>
+<td><code>이름</code> 이라는 묶음. 단, 조건에 맞을 때만</td>
+</tr>
+</tbody>
+</table>
+<p>조건이 붙은 경로는 <code>execute if data</code> 와 함께 쓰면 <strong>&quot;값이 이것과 같은지&quot;</strong> 를 검사하는 방법이 됩니다. C3에서는 &quot;값이 있는지&quot;만 검사할 수 있었습니다.</p>
+<pre><code>execute if data storage cc:lab {mode:&quot;easy&quot;} run say 쉬움 모드입니다
+</code></pre>
+<h3>1-3. 저장소를 표로, 목록을 대기열로</h3>
+<ul>
+<li><strong>표</strong>: 묶음의 목록(<code>[{id:…,…},{id:…,…}]</code>)은 표와 같습니다. <code>[{id:&quot;sky&quot;}]</code> 로 한 줄을 찾고, 그 줄을 <code>function … with storage</code> 로 매크로 함수에 건네면 &quot;이름으로 찾아 실행&quot;이 됩니다. 번호로 찾을 때는 매크로로 <code>[$(i)]</code> 처럼 번호를 끼웁니다.</li>
+<li><strong>대기열</strong>: 할 일을 <code>append</code> 로 뒤에 쌓고, 처리할 때는 항상 <code>[0]</code>(맨 앞)을 꺼내 쓴 뒤 <code>data remove …[0]</code> 으로 지웁니다. 그러면 둘째였던 것이 새 <code>[0]</code> 이 됩니다. 먼저 넣은 것이 먼저 나옵니다.</li>
+</ul>
+<h3>1-4. marker 와 그 <code>data</code></h3>
+<p>C1~C3에서 &quot;보이지 않는 표식 개체&quot;라고만 했던 <strong>marker</strong> 를 이제 직접 만듭니다. marker 는 모양도 충돌도 없는 개체이고, <code>data</code> 라는 묶음 안에 <strong>아무 값이나</strong> 넣어 둘 수 있습니다. 저장소가 &quot;주인 없는 보관함&quot;이라면 marker 는 &quot;월드의 한 지점에 놓인 보관함&quot;입니다.</p>
+<p>개체를 만드는 명령어 <code>summon</code> 을 가장 단순한 형태로만 씁니다(다른 개체와 NBT 전반은 D5에서 배웁니다).</p>
+<pre><code>summon marker &lt;좌표&gt; {Tags:[&quot;꼬리표&quot;],data:{…}}
+</code></pre>
+<ul>
+<li><code>Tags</code> 는 소환과 동시에 꼬리표(A2)를 붙이는 NBT 입니다.</li>
+<li>marker 는 눈에 보이지 않으므로 반드시 꼬리표를 붙여 <code>@e[type=marker,tag=…]</code> 로 찾습니다.</li>
+<li><code>function &lt;이름&gt; with entity @s data</code> : marker 의 <code>data</code> 묶음을 통째로 매크로 인자로 건넵니다(C4의 <code>with entity</code>).</li>
+</ul>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. prepend — 목록 맨 앞에 붙이기</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/tool/add_level_lore.mcfunction</code></p>
+<pre><code class="language-mcfunction">$data modify storage data tmp.tool.now.components.lore prepend value &quot;§7Lv. $(lvl)&quot;
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>저장소 <code>data</code>(= <code>minecraft:data</code>)의 <code>tmp.tool.now.components.lore</code> 는 문자열 목록입니다. 그 <strong>맨 앞</strong>에 한 줄을 끼워 넣습니다. 이미 있던 줄들은 한 칸씩 뒤로 밀립니다.</li>
+<li>매크로 줄이므로 <code>$(lvl)</code> 자리에 받은 레벨 숫자가 들어갑니다(C4).</li>
+<li><code>lore</code> 는 아이템 설명 줄을 담는 아이템 컴포넌트로 D3에서 배웁니다. <code>§7</code> 은 글자색을 바꾸는 옛 방식의 기호입니다. 지금은 &quot;목록 맨 앞에 글 한 줄을 넣는다&quot;는 뜻만 알면 됩니다. 실습에서는 쓰지 않습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>append</code>·<code>prepend</code>·<code>insert</code>·<code>merge</code> 는 <code>data modify</code> 와 함께 1.14에서 추가되었습니다. 26.4에서도 같습니다. (확인: minecraft.wiki &quot;Commands/data&quot;)</li>
+</ul>
+<h3>2-2. merge 와 <code>[{조건}]</code> 경로</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — <code>data/illager_siege/function/player/window/spawn_slots.mcfunction</code></p>
+<pre><code class="language-mcfunction">data modify storage lumina:window ray merge value {scale:1f,text:{text:&quot;&quot;},item:&quot;minecraft:paper&quot;}
+</code></pre>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/tool/create_tool.mcfunction</code></p>
+<pre><code class="language-mcfunction">data modify block 0 8 1 Items[{components:{&quot;minecraft:custom_data&quot;:{tool:{}}}}] merge from storage data tmp.tool.now
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 저장소 <code>lumina:window</code> 의 <code>ray</code> 묶음에 <code>scale</code>, <code>text</code>, <code>item</code> 세 값을 <strong>합칩니다</strong>. <code>ray</code> 안에 이미 있던 다른 값들은 그대로 남습니다. <code>set value</code> 였다면 세 값만 남고 나머지는 사라집니다.</li>
+<li>둘째 줄: 좌표 <code>0 8 1</code> 에 있는 상자의 <code>Items</code>(안에 든 아이템 목록) 중에서 <strong>조건에 맞는 항목</strong>을 <code>[{…}]</code> 로 고르고, 그 항목에 저장소의 묶음을 합칩니다. 조건은 &quot;<code>components</code> 안 <code>minecraft:custom_data</code> 에 <code>tool</code> 이 있는 아이템&quot;입니다. 상자의 몇 번째 칸에 있는지 몰라도 찾을 수 있습니다.</li>
+<li>조건 묶음 <code>{…}</code> <strong>안에서</strong> <code>&quot;minecraft:custom_data&quot;</code> 처럼 이름에 <code>:</code> 이 들어가면 큰따옴표로 감쌉니다. (조건 묶음 밖의 경로 마디에서는 위키 예시가 따옴표 없이도 적습니다. 그쪽은 감싸도 되고 안 감싸도 되는 것으로 보이나 미확인입니다.)</li>
+<li>상자 같은 블록의 NBT 는 D10, 아이템 컴포넌트는 D3에서 배웁니다. 지금은 &quot;목록에서 조건에 맞는 묶음을 골라 일부만 고친다&quot;는 점만 보면 됩니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>경로의 <code>[{조건}]</code>, <code>[]</code>, <code>{조건}</code>, <code>이름{조건}</code>, 음수 번호 (확인: minecraft.wiki &quot;NBT path&quot;). NBT 경로 자체는 1.13에서 생겼고, 이 회에서 새로 배운 모양들(<code>[{조건}]</code>, <code>[]</code>, <code>{조건}</code>, 음수 번호)은 <code>data modify</code> 와 함께 1.14(스냅숏 18w43a)에서 추가되었습니다. 26.4에서도 같습니다. 다만 도입 버전은 위키 문서끼리 엇갈립니다(&quot;NBT path&quot; 역사는 1.13 개발판 17w45b, &quot;18w43a&quot; 문서는 1.14). 그래서 도입 버전은 &quot;1.13 또는 1.14, 미확인&quot;으로 둡니다.</li>
+</ul>
+<h3>2-3. 대기열 — <code>[0]</code> 을 처리하고 지우기</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — <code>data/illager_siege/function/pose_batch/prepare.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute unless data storage lumina:pose requests[0] run return 0
+function illager_siege:pose_batch/pop with storage lumina:pose requests[0]
+data remove storage lumina:pose requests[0]
+function illager_siege:pose_batch/prepare
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>requests</code> 는 &quot;처리할 일&quot; 묶음이 쌓인 목록입니다.</li>
+<li>첫 줄: <code>requests[0]</code> 이 없으면(= 목록이 비었으면) 함수를 여기서 끝냅니다. <code>return</code> 은 D4에서 배웁니다. 지금은 &quot;여기서 그만둔다&quot;는 뜻만 알면 됩니다.</li>
+<li>둘째 줄: 맨 앞 항목을 인자로 <code>pop</code> 함수를 부릅니다.</li>
+<li>셋째 줄: 처리한 맨 앞 항목을 지웁니다. 다음 항목이 새 <code>[0]</code> 이 됩니다.</li>
+<li>넷째 줄: 자기 자신을 다시 부릅니다. 목록이 빌 때까지 같은 틱 안에서 반복됩니다(함수가 자기를 부르는 방식은 F4에서 배웁니다).</li>
+<li>실습에서는 <code>return</code> 과 자기 호출 대신, C2에서 배운 <code>schedule</code> 로 1초에 하나씩 처리합니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>return</code> 은 1.20 무렵 추가된 명령어입니다(정확한 시점은 D4에서 다룸, 여기서는 미확인). 나머지 세 줄은 26.4에서 같은 문법입니다.</li>
+</ul>
+<h3>2-4. <code>[]</code> 와 append from — 목록을 목록 뒤에 잇기</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — <code>data/illager_siege/function/hud/compose/258.mcfunction</code></p>
+<pre><code class="language-mcfunction">data modify storage lumina:hud title append from storage lumina:hud base[]
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>base[]</code> 는 <code>base</code> 목록의 <strong>모든 항목</strong>입니다.</li>
+<li><code>append from … base[]</code> : 그 항목들을 <code>title</code> 목록의 뒤에 붙입니다. 결과적으로 <code>title</code> 뒤에 <code>base</code> 가 이어집니다. (<code>base</code> 라고만 적으면 목록 전체가 항목 <strong>하나</strong>로 들어가 <code>[…,[…]]</code> 모양이 됩니다.)</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>원본 경로가 여러 값을 가리킬 때 <code>append</code> 가 그 값들을 <strong>하나씩 모두</strong> 붙인다는 점은 원본이 이 동작에 기대고 있어 그렇게 설명했습니다. 위키 문서에서 이 부분을 직접 확인하지는 못했습니다(미확인 — 실습 4단계에서 결과를 직접 확인).</li>
+</ul>
+<h3>2-5. 조건 경로로 값 검사하기</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — <code>data/illager_siege/function/load.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute unless data storage lumina:persist {version:2} run function illager_siege:runtime/migrate
+</code></pre>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — <code>data/illager_siege/function/tower/cache_kind.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute if data entity @s data{id:&quot;knight&quot;} run tag @s add lumina.kind_knight
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 저장소 <code>lumina:persist</code> 의 뿌리에 <code>version:2</code> 가 <strong>들어 있지 않으면</strong> <code>migrate</code> 함수를 실행합니다. <code>version</code> 이 없을 때와 다른 숫자일 때 모두 해당합니다. &quot;저장 데이터가 옛 판이면 새 판으로 옮긴다&quot;는 용도입니다.</li>
+<li>둘째 줄: <code>@s</code>(marker 개체)의 <code>data</code> 묶음 안 <code>id</code> 가 <code>&quot;knight&quot;</code> 이면 꼬리표를 붙입니다. <code>data{id:&quot;knight&quot;}</code> 는 1-2 표의 <code>이름{조건}</code> 모양입니다. NBT 검사는 느리므로 한 번 검사해 꼬리표로 바꿔 두고, 그 뒤로는 <code>tag=</code> 로 고르려는 것입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>26.4에서 같은 문법입니다. (경로 모양 확인: minecraft.wiki &quot;NBT path&quot;)</li>
+</ul>
+<h3>2-6. marker 의 data 를 인자로, 저장소 목록을 표로</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_stage/data/s2c/function/zz/21.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @e[type=marker,tag=gunai.c,tag=gr.anchor,tag=gunai.t.fight3_A,tag=!gunstage.seen] run function gunstage:flow/register with entity @s data
+</code></pre>
+<p><strong>원본: 베드락 탈출맵 3 (26.1.2 버전 코드)</strong> — <code>data/bedrock/function/load_effect.mcfunction</code></p>
+<pre><code class="language-mcfunction">$function bedrock:load_effect_sub with storage minecraft:main effect$(slot)[$(i)]
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 꼬리표 네 가지 조건에 맞는 marker 마다, 그 marker 의 <code>data</code> 묶음을 인자로 <code>register</code> 함수를 부릅니다. 맵 곳곳에 놓인 marker 가 &quot;여기서 무엇을 할지&quot;를 각자의 <code>data</code> 에 담고 있고, 함수는 하나만 있으면 됩니다.</li>
+<li>둘째 줄(C4 끝에서 예고한 줄): 저장소의 효과 목록 <code>effect1</code>, <code>effect2</code> … 에서 <code>$(i)</code> 번째 항목을 꺼내 인자로 건넵니다. 매크로로 <strong>번호를 끼워</strong> 표의 한 줄을 고르는 방법입니다. 번호는 점수로 세어 저장소에 옮긴 것입니다(C3의 <code>execute store</code>).</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>marker 개체는 1.17(스냅숏 21w15a)에서 추가되었습니다(확인: minecraft.wiki &quot;Marker&quot;). <code>with entity</code> 는 1.20.2(매크로)부터입니다(확인).</li>
+</ul>
+<h3>2-7. 한 줄 소개: set string</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_boss/data/gunboss/function/s4p2/spk/force_pump.mcfunction</code></p>
+<pre><code class="language-mcfunction">data modify storage gunboss:s4snd args.x set string entity @s Pos[0] 0 -1
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>set string &lt;곳&gt; &lt;경로&gt; &lt;시작&gt; &lt;끝&gt;</code> 은 값을 <strong>글자로 바꾼 뒤 일부만 잘라</strong> 써넣습니다. <code>Pos[0]</code> 이 <code>12.5d</code> 라면 글자 <code>12.5d</code> 의 0번째부터 끝에서 한 글자 앞까지, 즉 <code>&quot;12.5&quot;</code> 가 저장됩니다. 숫자 뒤의 <code>d</code> 를 떼어 내는 용도입니다. 실습에서는 쓰지 않습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>string</code> 원본은 1.19.4에서 추가, 음수 번호는 1.20에서 추가되었습니다. (확인: minecraft.wiki &quot;Commands/data&quot;)</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p><code>C연습</code> 월드와 <code>c_class</code> 팩(네임스페이스 <code>cc</code>)을 그대로 씁니다. <code>pack.mcmeta</code> 는 C1에서 만든 것(<code>min_format</code>/<code>max_format</code> 129)입니다. 저장소는 새 이름 <code>cc:lab</code> 을 씁니다.</p>
+<p><strong>1단계. 목록에 붙이기</strong> (채팅에 차례로 입력)</p>
+<pre><code>/data modify storage cc:lab list set value [&quot;a&quot;,&quot;b&quot;]
+/data modify storage cc:lab list append value &quot;c&quot;
+/data modify storage cc:lab list prepend value &quot;z&quot;
+/data get storage cc:lab list
+/data get storage cc:lab list[-1]
+/data remove storage cc:lab list[0]
+/data get storage cc:lab list
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 첫 <code>data get</code> 은 <code>[&quot;z&quot;, &quot;a&quot;, &quot;b&quot;, &quot;c&quot;]</code>, <code>list[-1]</code> 은 <code>&quot;c&quot;</code>, 맨 앞을 지운 뒤에는 <code>[&quot;a&quot;, &quot;b&quot;, &quot;c&quot;]</code> 입니다.</li>
+</ul>
+<p><strong>2단계. 묶음에 합치기 — set 과 merge 의 차이</strong></p>
+<pre><code>/data modify storage cc:lab cfg set value {speed:1,name:&quot;기본&quot;}
+/data modify storage cc:lab cfg merge value {speed:5,color:&quot;red&quot;}
+/data get storage cc:lab cfg
+/data modify storage cc:lab cfg set value {speed:9}
+/data get storage cc:lab cfg
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>merge</code> 뒤에는 <code>{speed: 5, name: &quot;기본&quot;, color: &quot;red&quot;}</code> (<code>name</code> 이 남아 있음), <code>set</code> 뒤에는 <code>{speed: 9}</code> 만 남습니다. 채팅에 찍힐 때 이름의 순서는 다르게 보일 수 있습니다(미확인). 들어 있는 값이 같으면 성공입니다.</li>
+</ul>
+<p><strong>3단계. 표에서 찾기</strong></p>
+<pre><code>/data modify storage cc:lab warps set value [{id:&quot;home&quot;,x:0,y:-60,z:0},{id:&quot;sky&quot;,x:0,y:100,z:0}]
+/data get storage cc:lab warps[{id:&quot;sky&quot;}]
+/data get storage cc:lab warps[{id:&quot;sky&quot;}].y
+/data modify storage cc:lab warps[{id:&quot;sky&quot;}].y set value 150
+/data modify storage cc:lab warps append value {id:&quot;far&quot;,x:50,y:-60,z:50}
+/data get storage cc:lab warps
+/execute if data storage cc:lab warps[{id:&quot;far&quot;}] run say far 가 표에 있습니다
+/execute unless data storage cc:lab warps[{id:&quot;moon&quot;}] run say moon 은 표에 없습니다
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 둘째 줄에서 <code>sky</code> 줄 하나만, 셋째 줄에서 <code>100</code> 이 나옵니다. 여섯째 줄에서 항목이 3개이고 <code>sky</code> 의 <code>y</code> 가 150으로 바뀌어 있습니다. 마지막 두 줄은 둘 다 채팅에 글이 나옵니다.</li>
+</ul>
+<p>이제 &quot;이름으로 찾아 이동&quot;하는 함수를 만듭니다. <code>data/cc/function/warp.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 인자 id: 표 warps 에서 그 이름의 줄을 찾아 cc:goto 에 건넨다
+$execute unless data storage cc:lab warps[{id:&quot;$(id)&quot;}] run tellraw @s {&quot;text&quot;:&quot;$(id) 은(는) 표에 없습니다&quot;,&quot;color&quot;:&quot;yellow&quot;}
+$execute if data storage cc:lab warps[{id:&quot;$(id)&quot;}] run function cc:goto with storage cc:lab warps[{id:&quot;$(id)&quot;}]
+</code></pre>
+<pre><code>/reload
+/function cc:warp {id:&quot;sky&quot;}
+/function cc:warp {id:&quot;home&quot;}
+/function cc:warp {id:&quot;moon&quot;}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>sky</code> 는 높이 150의 하늘로, <code>home</code> 은 <code>0 -60 0</code> 근처 땅으로 이동하고, <code>moon</code> 은 노란 안내가 나옵니다. C4의 <code>cc:goto</code>(<code>$tp @s $(x) $(y) $(z)</code>)를 고치지 않고 그대로 썼습니다. 표의 줄에 <code>id</code> 가 더 들어 있어도 남는 값은 괜찮기 때문입니다.</li>
+<li>장소를 늘리려면 함수를 고치지 않고 표에 <code>append</code> 만 하면 됩니다.</li>
+</ul>
+<p><strong>4단계. 대기열</strong> — 넣는 함수, 하나 꺼내는 함수, 1초마다 꺼내는 함수</p>
+<p><code>data/cc/function/q_add.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 인자 msg: 대기열 맨 뒤에 넣는다
+$data modify storage cc:lab queue append value {msg:&quot;$(msg)&quot;}
+</code></pre>
+<p><code>data/cc/function/q_say.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 인자 msg: 채팅에 보여 준다
+$tellraw @a {&quot;text&quot;:&quot;[대기열] $(msg)&quot;,&quot;color&quot;:&quot;aqua&quot;}
+</code></pre>
+<p><code>data/cc/function/q_run.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 맨 앞 하나를 처리하고 지운다. 남은 것이 있으면 1초 뒤에 다시 실행한다.
+execute unless data storage cc:lab queue[0] run tellraw @a {&quot;text&quot;:&quot;대기열이 비었습니다&quot;,&quot;color&quot;:&quot;yellow&quot;}
+execute if data storage cc:lab queue[0] run function cc:q_say with storage cc:lab queue[0]
+data remove storage cc:lab queue[0]
+execute if data storage cc:lab queue[0] run schedule function cc:q_run 1s
+</code></pre>
+<pre><code>/reload
+/function cc:q_add {msg:&quot;첫째&quot;}
+/function cc:q_add {msg:&quot;둘째&quot;}
+/function cc:q_add {msg:&quot;셋째&quot;}
+/data get storage cc:lab queue
+/function cc:q_run
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>data get</code> 에 묶음 3개가 넣은 순서대로 보입니다. <code>q_run</code> 을 한 번 치면 1초 간격으로 <code>[대기열] 첫째</code>, <code>둘째</code>, <code>셋째</code> 가 차례로 나오고 멈춥니다. 다시 <code>/function cc:q_run</code> 을 치면 노란 &quot;비었습니다&quot;가 나옵니다.</li>
+<li>예약으로 실행되는 동안에는 <code>@s</code> 가 없으므로(C2) <code>q_say</code> 는 <code>@a</code> 에게 보냅니다.</li>
+</ul>
+<p>목록을 목록 뒤에 잇는 <code>append from …[]</code> 도 확인합니다.</p>
+<pre><code>/data modify storage cc:lab preset set value [{msg:&quot;하나&quot;},{msg:&quot;둘&quot;}]
+/data modify storage cc:lab queue append from storage cc:lab preset[]
+/data get storage cc:lab queue
+/function cc:q_run
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>queue</code> 가 <code>[{msg: &quot;하나&quot;}, {msg: &quot;둘&quot;}]</code> 로 보이고(목록 안에 목록이 들어간 모양이 <strong>아님</strong>), <code>q_run</code> 이 두 줄을 차례로 냅니다. 다른 모양으로 보이면 2-4의 미확인 사항에 해당하므로 결과를 적어 둡니다.</li>
+</ul>
+<p><strong>5단계. marker 의 data</strong></p>
+<p>적당한 곳에 서서 입력합니다.</p>
+<pre><code>/summon marker ~ ~ ~ {Tags:[&quot;cc_sign&quot;],data:{msg:&quot;여기는 금고 앞입니다&quot;,color:&quot;gold&quot;}}
+/data get entity @n[type=marker,tag=cc_sign] data
+</code></pre>
+<p><code>data/cc/function/sign_say.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 인자 msg, color: marker 의 data 에 적힌 글을 그 색으로 보여 준다
+$tellraw @a {&quot;text&quot;:&quot;$(msg)&quot;,&quot;color&quot;:&quot;$(color)&quot;}
+</code></pre>
+<pre><code>/reload
+/execute as @e[type=marker,tag=cc_sign] run function cc:sign_say with entity @s data
+/data modify entity @n[type=marker,tag=cc_sign] data merge value {color:&quot;red&quot;}
+/execute as @e[type=marker,tag=cc_sign] run function cc:sign_say with entity @s data
+/execute as @e[type=marker,tag=cc_sign] if data entity @s data{color:&quot;red&quot;} run say 빨간 표식입니다
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 소환해도 아무것도 보이지 않지만 <code>data get</code> 에 <code>{msg: &quot;여기는 금고 앞입니다&quot;, color: &quot;gold&quot;}</code> 가 나옵니다(이름의 순서는 다르게 보일 수 있음, 미확인. 값이 같으면 성공). 첫 실행은 금색 글, <code>merge</code> 뒤에는 같은 글이 빨간색으로 나옵니다(<code>msg</code> 는 그대로 남음). 마지막 줄은 <code>[표식 개체] 빨간 표식입니다</code> 같은 글이 나옵니다.</li>
+<li>다른 곳에 <code>msg</code> 가 다른 marker 를 하나 더 소환하고 넷째 줄을 다시 치면, 함수 하나로 두 marker 가 각자의 글을 냅니다.</li>
+<li>정리: <code>/kill @e[type=marker,tag=cc_sign]</code>. marker 는 보이지 않아 잊기 쉬우므로 꼬리표로 한꺼번에 지울 수 있게 해 둡니다.</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li><strong>표의 모든 줄을 한꺼번에 고치기</strong>: <code>/data modify storage cc:lab warps[].y set value -60</code> 을 치고 <code>data get</code> 으로 모든 줄의 <code>y</code> 가 바뀌었는지 봅니다. <code>[]</code> 가 &quot;전부&quot;라는 것을 확인하는 연습입니다.</li>
+<li><strong>C6 탈출맵에 연결(선택)</strong>: C6의 <code>esc:data</code> 에 <code>points</code> 라는 표를 만들어 <code>[{id:&quot;a&quot;,x:9,y:100,z:0},{id:&quot;b&quot;,x:19,y:100,z:0}]</code> 를 넣고, <code>esc:warp</code> 함수(3단계의 <code>warp</code> 와 같은 모양, 부르는 함수는 <code>esc:goto</code>)를 만들어 크리에이티브에서 세이브 지점으로 바로 가는 제작자용 명령어로 씁니다.</li>
+<li><strong>판 번호 검사</strong>: <code>cc:load</code> 에 <code>execute unless data storage cc:lab {version:1} run function cc:lab_init</code> 을 넣고, <code>cc:lab_init</code> 함수에서 <code>warps</code> 표를 처음 값으로 만든 뒤 <code>data modify storage cc:lab version set value 1</code> 을 하게 합니다. <code>/reload</code> 를 여러 번 해도 표가 처음 값으로 되돌아가지 않는지 확인합니다. 원본 2-5의 첫 줄과 같은 틀입니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<p><strong>문제 1.</strong> <code>cfg</code> 가 <code>{a:1,b:2}</code> 일 때 <code>data modify storage cc:lab cfg merge value {b:9,c:3}</code> 을 실행한 결과는? 같은 값으로 <code>set value</code> 를 했다면?</p>
+<blockquote>
+<p>정답: <code>merge</code> 는 <code>{a:1,b:9,c:3}</code>. <code>set</code> 은 <code>{b:9,c:3}</code> (<code>a</code> 가 사라짐).</p>
+</blockquote>
+<p><strong>문제 2.</strong> 목록 <code>items</code> 에서 <code>id</code> 가 <code>&quot;key&quot;</code> 인 묶음의 <code>count</code> 값을 읽는 명령어는? (저장소 <code>cc:lab</code>)</p>
+<blockquote>
+<p>정답: <code>data get storage cc:lab items[{id:&quot;key&quot;}].count</code></p>
+</blockquote>
+<p><strong>문제 3.</strong> 대기열에서 처리한 뒤 <code>data remove …[0]</code> 을 빼먹으면 어떻게 됩니까?</p>
+<blockquote>
+<p>정답: 맨 앞 항목이 그대로 남아 같은 일이 계속 다시 처리됩니다. 4단계의 <code>q_run</code> 이라면 같은 글이 1초마다 끝없이 나옵니다.</p>
+</blockquote>
+<p><strong>문제 4.</strong> <code>execute if data storage cc:lab mode</code> 와 <code>execute if data storage cc:lab {mode:&quot;easy&quot;}</code> 의 차이는?</p>
+<blockquote>
+<p>정답: 앞의 것은 <code>mode</code> 라는 값이 <strong>있기만 하면</strong> 통과합니다. 뒤의 것은 <code>mode</code> 의 값이 <code>&quot;easy&quot;</code> <strong>일 때만</strong> 통과합니다.</p>
+</blockquote>
+<h2>6. 버전 메모 모음</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>이전 버전</th>
+<th>원본</th>
+<th>26.4</th>
+<th>확인</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>data modify</code> 의 <code>append</code>·<code>prepend</code>·<code>insert</code>·<code>merge</code></td>
+<td>1.14에서 추가</td>
+<td>디멘션(26.2)·SIEGE(26.3) 사용</td>
+<td>같음</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>경로 <code>[]</code>, <code>[{조건}]</code>, <code>{조건}</code>, <code>이름{조건}</code>, 음수 번호</td>
+<td>1.13 또는 1.14(경로 자체는 1.13)</td>
+<td>사용</td>
+<td>같음</td>
+<td>모양 자체는 확인(위키 &quot;NBT path&quot;), 도입 버전은 자료가 엇갈려 미확인</td>
+</tr>
+<tr>
+<td><code>append from …[]</code> 가 항목을 하나씩 모두 붙임</td>
+<td>—</td>
+<td>SIEGE 가 의존</td>
+<td>—</td>
+<td>미확인(실습 4단계에서 확인)</td>
+</tr>
+<tr>
+<td><code>set string</code></td>
+<td>1.19.4에서 추가</td>
+<td>구라스마스(26.3) 사용</td>
+<td>실습에서 안 씀</td>
+<td>확인</td>
+</tr>
+<tr>
+<td><code>data modify … set compute</code></td>
+<td>없음</td>
+<td>26.3에서 추가</td>
+<td>이 회에서 안 씀(F18)</td>
+<td>확인(C3)</td>
+</tr>
+<tr>
+<td>marker 개체</td>
+<td>1.17(21w15a)에서 추가</td>
+<td>베드락·구라스마스·SIEGE 사용</td>
+<td>같음</td>
+<td>확인</td>
+</tr>
+<tr>
+<td><code>summon marker … {Tags:[…],data:{…}}</code></td>
+<td>—</td>
+<td>베드락 <code>save.mcfunction</code> 에 같은 모양</td>
+<td>같음</td>
+<td>원본에서 확인, 26.4 실행 미확인</td>
+</tr>
+<tr>
+<td><code>return</code>, 자기 호출</td>
+<td>—</td>
+<td>SIEGE 인용에 포함</td>
+<td>실습에서 안 씀(D4, F4)</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<nav class="bottom"><a href="C6.html">← C6</a><a href="index.html">목차</a><a href="C8.html">C8 →</a></nav></main></body></html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>마인크래프트 명령어 수업</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><h1>마인크래프트 명령어 수업</h1>
+<p>명령어 한 줄에서 시작해 데이터팩·리소스팩으로 고퀄 맵을 만들기까지, 57회 수업입니다. 마인크래프트 자바 에디션 <b>26.4</b> 기준이며, 교재 맵의 코드는 원본 버전(26.1~26.3 등)을 밝히고 버전별 차이를 메모로 달았습니다.</p>
+<p class="note">주의: 이 수업은 게임에서 직접 실행해 검증하지 못했습니다(글·위키·맵 파일 대조로만 검사). 본문에 "미확인"이라고 적힌 곳은 실제로 해 보고 확인해야 합니다.</p>
+<h2 class="sec">A. 기초: 명령어와 좌표</h2><ul class="toc">
+<li><a href="A1.html"><b>A1</b><span>명령어 구조와 좌표 세 종류</span></a></li>
+<li><a href="A2.html"><b>A2</b><span>선택자와 인자</span></a></li>
+<li><a href="A3.html"><b>A3</b><span>기본 명령어 묶음과 자작: 순간이동 로비</span></a></li>
+</ul>
+<h2 class="sec">B. 명령 블록과 점수판</h2><ul class="toc">
+<li><a href="B1.html"><b>B1</b><span>잔디의 신 해부</span></a></li>
+<li><a href="B2.html"><b>B2</b><span>명령 블록 3종과 setblock</span></a></li>
+<li><a href="B3.html"><b>B3</b><span>execute — 누가, 어디서, 어떤 조건일 때</span></a></li>
+<li><a href="B4.html"><b>B4</b><span>스코어보드 — 점수로 돈과 웅크리기를 다루기</span></a></li>
+<li><a href="B5.html"><b>B5</b><span>fill, clone, title, tellraw — 상점 해금 연출</span></a></li>
+<li><a href="B6.html"><b>B6</b><span>자작: 수집형 타이쿤 &quot;꽃밭 타이쿤&quot;</span></a></li>
+<li><a href="B7.html"><b>B7</b><span>점수판 표시 꾸미기</span><span class="tag">보충</span></a></li>
+</ul>
+<h2 class="sec">C. 데이터·저장소·매크로</h2><ul class="toc">
+<li><a href="C1.html"><b>C1</b><span>베드락 탈출맵 3 해부와 데이터팩 폴더</span></a></li>
+<li><a href="C2.html"><b>C2</b><span>함수 파일과 tick·load 태그</span></a></li>
+<li><a href="C3.html"><b>C3</b><span>data 명령어, 저장소, execute store</span></a></li>
+<li><a href="C4.html"><b>C4</b><span>매크로 — 값을 받아 실행하는 함수</span></a></li>
+<li><a href="C5.html"><b>C5</b><span>dialog — 버튼 메뉴 화면 만들기</span></a></li>
+<li><a href="C6.html"><b>C6</b><span>자작: 세이브 지점과 메뉴가 있는 탈출맵</span></a></li>
+<li><a href="C7.html"><b>C7</b><span>data 심화: 목록·묶음과 NBT 경로</span><span class="tag">보충</span></a></li>
+<li><a href="C8.html"><b>C8</b><span>플레이어와 월드 관리 명령어</span><span class="tag">보충</span></a></li>
+</ul>
+<h2 class="sec">D. 데이터팩 심화와 리소스팩</h2><ul class="toc">
+<li><a href="D1.html"><b>D1</b><span>디멘션 컴프레서 해부: 명령 블록 + 함수 + 리소스팩이 나뉘는 방식</span></a></li>
+<li><a href="D2.html"><b>D2</b><span>어드밴스먼트: 진행도 표시판과 이벤트 감지기</span></a></li>
+<li><a href="D3.html"><b>D3</b><span>전리품 표와 아이템 컴포넌트</span></a></li>
+<li><a href="D4.html"><b>D4</b><span>점수 계산 심화: 연산, 상수, 반환값</span></a></li>
+<li><a href="D5.html"><b>D5</b><span>디스플레이 개체와 클릭 감지</span></a></li>
+<li><a href="D6.html"><b>D6</b><span>리소스팩: 아이템 모델 정의와 겉모습 바꾸기</span></a></li>
+<li><a href="D7.html"><b>D7</b><span>소리, 글꼴 UI, 글자 조각 심화</span></a></li>
+<li><a href="D8.html"><b>D8</b><span>상점과 NPC: 트리거 버튼, 보스바, 능력치, 입자</span></a></li>
+<li><a href="D9.html"><b>D9</b><span>자작: 상점·퀘스트가 있는 성장형 맵 &quot;작은 목재소&quot;</span></a></li>
+<li><a href="D10.html"><b>D10</b><span>블록 NBT: 누르는 표지판과 data … block</span><span class="tag">보충</span></a></li>
+<li><a href="D11.html"><b>D11</b><span>리소스팩 보충: 소리 옵션, 언어 파일, 화면 그림, 움직이는 그림, 아틀라스</span><span class="tag">보충</span></a></li>
+<li><a href="D12.html"><b>D12</b><span>아이템 모델 정의 심화: 조건, 겹치기, 숫자로 고르기, 색 입히기</span><span class="tag">보충</span></a></li>
+</ul>
+<h2 class="sec">E. 개체·디스플레이·보스</h2><ul class="toc">
+<li><a href="E1.html"><b>E1</b><span>Nether Invasion 해부 — 네임스페이스로 역할 나누기</span></a></li>
+<li><a href="E2.html"><b>E2</b><span>디스플레이 변형과 보간, 실행 위치·방향 바꾸기</span></a></li>
+<li><a href="E3.html"><b>E3</b><span>BDEngine 으로 모델 만들기, Passengers 와 ride</span></a></li>
+<li><a href="E4.html"><b>E4</b><span>키프레임 애니메이션 재생 구조 — 프레임 함수, schedule 체인, 일시정지 태그</span></a></li>
+<li><a href="E5.html"><b>E5</b><span>보스 패턴 — 몹 + 디스플레이, 공격 타이머, 히트 판정, 보스바</span></a></li>
+<li><a href="E6.html"><b>E6</b><span>구조물 파일과 place, worldgen 구조물 개요, 레시피, 태그</span></a></li>
+<li><a href="E7.html"><b>E7</b><span>자작 — 움직이는 보스와 전투장</span></a></li>
+<li><a href="E8.html"><b>E8</b><span>3D 모델 부품 리그 — 모델 파일을 손으로 쓰고 item_display 에 입혀 움직이기</span><span class="tag">보충</span></a></li>
+<li><a href="E9.html"><b>E9</b><span>개체 NBT 보충 — 점수를 개체에 써넣기, 장비와 전리품, 대역 개체</span><span class="tag">보충</span></a></li>
+</ul>
+<h2 class="sec">F. 최종: 고퀄 맵 만들기</h2><ul class="toc">
+<li><a href="F1.html"><b>F1</b><span>세 맵 해부: 타워 디펜스 / 총 / 액션</span></a></li>
+<li><a href="F2.html"><b>F2</b><span>상태 기계: 점수로 게임 단계 관리하기</span></a></li>
+<li><a href="F3.html"><b>F3</b><span>키 입력 감지: 프레디킷과 input 조건</span></a></li>
+<li><a href="F4.html"><b>F4</b><span>플레이어 조작과 전투 판정: 클릭, 레이캐스트, damage_type</span></a></li>
+<li><a href="F5.html"><b>F5</b><span>적 AI와 웨이브: marker, 소환 표, random, execute summon</span></a></li>
+<li><a href="F6.html"><b>F6</b><span>HUD: 글꼴 응용, 매크로로 문자열 조립, stopwatch</span></a></li>
+<li><a href="F7.html"><b>F7</b><span>화면 효과: /posteffect 와 post_effect 파일</span></a></li>
+<li><a href="F8.html"><b>F8</b><span>컷신 카메라: spectate, tp 보간, rotate, 플레이어 고정</span></a></li>
+<li><a href="F9.html"><b>F9</b><span>파이썬으로 함수 자동 생성: 프레임 함수와 이진 탐색 디스패치</span></a></li>
+<li><a href="F10.html"><b>F10</b><span>최적화와 디버깅</span></a></li>
+<li><a href="F11.html"><b>F11</b><span>자작 1: 최종 맵 설계와 뼈대</span></a></li>
+<li><a href="F12.html"><b>F12</b><span>자작 2: 완성과 점검</span></a></li>
+<li><a href="F13.html"><b>F13</b><span>조건 파일 확장: 프레디킷, 선택자 인자, 어드밴스먼트 트리거</span><span class="tag">보충</span></a></li>
+<li><a href="F14.html"><b>F14</b><span>청크와 차원: forceload, execute in, 맵 나눠 불러오기</span><span class="tag">보충</span></a></li>
+<li><a href="F15.html"><b>F15</b><span>여러 명이 함께 하는 맵: 플레이어 번호, 소유 개체, 저장과 복구</span><span class="tag">보충</span></a></li>
+<li><a href="F16.html"><b>F16</b><span>입력 확장: Q·F 키, 고정 UUID 개체, 방향 벡터</span><span class="tag">보충</span></a></li>
+<li><a href="F17.html"><b>F17</b><span>실제 시간에 맞추기: 지난 시간 누적, 음악 반복, 틱 예산</span><span class="tag">보충</span></a></li>
+<li><a href="F18.html"><b>F18</b><span>compute 로 실수 계산하기 (26.3)</span><span class="tag">보충</span></a></li>
+</ul>
+<h2 class="sec">인용에 대하여</h2><p class="note">수업에는 공개 배포된 마인크래프트 맵(ILLAGER SIEGE, 구라스마스, 커맨드 대소동, 잔디의 신, 베드락 탈출맵 3, 디멘션 컴프레서, Nether Invasion)의 명령어가 학습 목적으로 짧게 인용되어 있습니다. 각 맵과 코드의 저작권은 원 제작자에게 있으며, 이 저장소에는 맵 파일이 들어 있지 않습니다.</p></main></body></html>

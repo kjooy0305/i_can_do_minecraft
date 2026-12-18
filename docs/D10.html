@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D10 블록 NBT: 누르는 표지판과 data … block</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="D9.html">← D9</a><a href="index.html">목차</a><a href="D11.html">D11 →</a></nav><h1>D10 블록 NBT: 누르는 표지판과 data … block</h1>
+<ul>
+<li>구간: D. 데이터팩 심화 + 리소스팩 (보충)</li>
+<li>교재: 잔디의 신 (원본 26.2), 디멘션 컴프레서 (원본 26.2), 베드락 탈출맵 3 (원본 26.1.2)</li>
+<li>이번에 새로 배우는 것: <code>setblock &lt;좌표&gt; 블록{NBT}</code>(블록을 놓으면서 속 데이터 넣기), 표지판 NBT(<code>front_text.messages</code>, <code>is_waxed</code>, <code>allow_op_features</code>)와 표지판 글자의 <code>click_event</code>, 블록에 쓰는 <code>data get|modify block</code>, 상자 NBT <code>Items</code>(<code>Slot</code>, <code>id</code>, <code>count</code>, <code>components</code>), 독서대 NBT <code>Book</code>·<code>Page</code>, 구조물 블록 NBT <code>mode</code>·<code>name</code> 과 레드스톤으로 불러오기, <code>item replace block</code></li>
+<li>미리 알아야 하는 것: D1(실습 팩 <code>dclass</code>, <code>#wood dc.mat</code>), D3(아이템 컴포넌트, 칸 이름 <code>container.N</code>, <code>item replace</code>), D7(글자 조각 <code>click_event</code>), C3(<code>data get/modify ... set value|from</code>, NBT 경로 <code>a.b</code>·<code>a[0]</code>, 저장소, <code>execute store</code>, <code>execute if data</code>), C4(매크로 <code>$(이름)</code>, <code>function ... with storage</code>), C7(조건 경로 <code>목록[{조건}]</code>, <code>data modify ... merge</code>, <code>:</code> 이 든 이름의 큰따옴표), B2(<code>setblock</code>, 블록 상태 <code>[...]</code>), B5(<code>clone</code>)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 블록 상태와 블록 NBT는 다르다</h3>
+<p>B2에서 블록 이름 뒤 <code>[...]</code> 에 쓰는 <strong>블록 상태</strong>를 배웠습니다(<code>oak_log[axis=x]</code>). 이것은 방향·켜짐 같은 &quot;몇 가지 중 하나&quot;인 값입니다.</p>
+<p>상자 속 아이템, 표지판 글자, 독서대에 놓인 책처럼 <strong>자유로운 내용</strong>은 블록 상태로 담을 수 없습니다. 이런 블록은 속에 NBT 데이터를 따로 가지고 있습니다(이런 블록을 블록 개체라고 부릅니다). C3에서 개체에 쓰던 <code>data</code> 명령어를 블록에도 그대로 씁니다.</p>
+<pre><code>setblock &lt;좌표&gt; &lt;블록&gt;[상태]{NBT} [방식]     놓으면서 NBT까지 넣기
+data get block &lt;좌표&gt; [경로]                  읽기
+data modify block &lt;좌표&gt; &lt;경로&gt; set value &lt;값&gt;
+data modify block &lt;좌표&gt; &lt;경로&gt; set from block &lt;다른 좌표&gt; &lt;경로&gt;
+</code></pre>
+<ul>
+<li><code>[상태]</code> 와 <code>{NBT}</code> 는 둘 다 쓸 수 있고, 순서는 <code>[...]</code> 가 먼저입니다.</li>
+<li>플레이어의 NBT는 <code>data modify</code> 로 바꿀 수 없지만, <strong>블록의 NBT는 바꿀 수 있습니다.</strong> 그래서 &quot;상자 안에서 아이템을 고친 다음 플레이어에게 복사해 주는&quot; 방법이 쓰입니다(2-3).</li>
+</ul>
+<h3>1-2. 표지판</h3>
+<pre><code>oak_sign{front_text:{messages:[&lt;1줄&gt;,&lt;2줄&gt;,&lt;3줄&gt;,&lt;4줄&gt;]}}
+</code></pre>
+<ul>
+<li><code>front_text</code> 는 앞면, <code>back_text</code> 는 뒷면입니다. <code>messages</code> 는 <strong>글자 조각 4개</strong>의 목록입니다. 빈 줄은 <code>&quot;&quot;</code> 로 채웁니다.</li>
+<li>각 줄은 B5·D7에서 배운 글자 조각이므로 <code>color</code>, <code>bold</code> 를 쓸 수 있고, <code>click_event</code> 도 넣을 수 있습니다. 표지판을 오른쪽 클릭하면 그 명령어가 실행됩니다.</li>
+<li><code>is_waxed:true</code>: 밀랍칠한 표지판. 플레이어가 글자를 고칠 수 없습니다.</li>
+<li><code>allow_op_features:true</code>: <strong>26.3부터 필요합니다.</strong> 이 값이 켜진 표지판만 <code>click_event</code> 의 명령어를 실행합니다(B1·B5의 버전 메모에서 예고한 내용). 기본값은 꺼짐입니다. 이 값이 꺼진 표지판은 <code>score</code>·<code>selector</code>·<code>nbt</code> 같은 &quot;값을 찾아 넣는&quot; 글자 조각도 풀어 주지 않습니다. 표지판에 점수를 적고 싶을 때도 이 값을 켜야 합니다.</li>
+</ul>
+<p>표지판의 명령어는 채팅 버튼과 다른 점이 둘 있습니다.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>채팅 버튼(D7)</th>
+<th>표지판</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>권한</td>
+<td>누른 사람의 권한(관리자 명령어는 확인 창)</td>
+<td>관리자 권한(2단계)으로 바로 실행</td>
+</tr>
+<tr>
+<td>위치(<code>~ ~ ~</code>)</td>
+<td>누른 사람 자리</td>
+<td><strong>표지판 자리</strong></td>
+</tr>
+</tbody>
+</table>
+<p>실행자(<code>@s</code>)는 양쪽 다 누른 사람입니다.</p>
+<h3>1-3. 상자와 목록 경로</h3>
+<pre><code>chest{Items:[{Slot:0b,id:&quot;minecraft:apple&quot;,count:3},{Slot:13b,id:&quot;minecraft:stick&quot;,count:1}]}
+</code></pre>
+<ul>
+<li><code>Items</code> 는 목록이고, 한 칸이 <code>{Slot, id, count, components}</code> 입니다. <code>Slot</code> 은 칸 번호(작은 상자는 0~26)이고 <code>0b</code> 처럼 <code>b</code> 를 붙입니다(C3의 숫자 종류).</li>
+<li>C7에서 저장소의 표에 쓰던 조건 경로 <code>목록[{조건}]</code> 을 상자의 <code>Items</code> 에 그대로 씁니다. C7 2-2에서 미뤄 둔 &quot;상자의 <code>Items</code>&quot;가 이번 내용입니다. 새로 알 것은 한 칸의 열쇠 이름(<code>Slot</code>, <code>id</code>, <code>count</code>, <code>components</code>)뿐입니다.</li>
+</ul>
+<pre><code>Items[{Slot:13b}]                                  Slot 이 13인 칸
+Items[{id:&quot;minecraft:apple&quot;}]                      사과가 든 칸(여럿이면 전부)
+Items[{components:{&quot;minecraft:custom_data&quot;:{dc_tool:{}}}}]   그 표식이 있는 칸
+</code></pre>
+<ul>
+<li>D3의 <code>item replace</code> 는 블록에도 씁니다: <code>item replace block &lt;좌표&gt; container.0 with &lt;아이템&gt;</code>.</li>
+</ul>
+<h3>1-4. 독서대와 구조물 블록</h3>
+<ul>
+<li>독서대: <code>Book</code>(놓인 책 아이템), <code>Page</code>(펼쳐진 쪽, 0부터). 블록 상태 <code>has_book</code> 이 책이 있는지를 나타냅니다.</li>
+<li>구조물 블록: 건물을 파일로 저장(Save)하거나 불러오는(Load) 관리자용 블록입니다. NBT <code>mode</code>(<code>&quot;SAVE&quot;</code>/<code>&quot;LOAD&quot;</code>), <code>name</code>(구조물 이름), <code>posX·posY·posZ</code>(블록 기준 위치), <code>sizeX·sizeY·sizeZ</code>(크기)를 가집니다. Load 모드의 구조물 블록에 <strong>레드스톤 신호를 주면</strong> 구조물을 불러옵니다. 그래서 <code>name</code> 을 <code>data modify</code> 로 바꾸고 레드스톤 블록을 놓았다 치우면 &quot;명령어로 건물 갈아 끼우기&quot;가 됩니다.</li>
+</ul>
+<h3>1-5. 한 줄로 알아 두기</h3>
+<ul>
+<li><code>setblock ... strict</code>, <code>clone ... strict</code>: 블록을 놓을 때 주변 블록에 &quot;옆이 바뀌었다&quot;는 알림을 보내지 않습니다. 떠 있는 모래가 떨어지거나 울타리 모양이 바뀌는 일을 막고 놓인 그대로 둡니다. <code>clone</code> 에서는 <code>strict</code> 를 도착 좌표 바로 뒤에 씁니다.</li>
+<li><code>clone ... replace force</code>: 원본 영역과 도착 영역이 겹쳐도 복사합니다(<code>force</code> 가 없으면 겹칠 때 실패).</li>
+</ul>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 눌러서 사는 표지판</h3>
+<p><strong>원본: 잔디의 신 (26.2 버전 코드)</strong> — 명령 블록 (덤프의 324번째 줄)</p>
+<pre><code>/setblock ~ ~ ~ dark_oak_wall_sign{front_text:{messages:[&quot;&quot;,{&quot;text&quot;:&quot;이동 속도 증가 I&quot;,&quot;color&quot;:&quot;green&quot;,&quot;bold&quot;:true,&quot;italic&quot;:false,&quot;click_event&quot;:{&quot;action&quot;:&quot;run_command&quot;,&quot;command&quot;:&quot;/setblock ~ ~-6 ~ redstone_block&quot;}},{&quot;text&quot;:&quot;가격 : 300 잔디&quot;,&quot;color&quot;:&quot;yellow&quot;,&quot;bold&quot;:false,&quot;italic&quot;:false},&quot;&quot;]}} replace
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>명령 블록이 자기 자리(<code>~ ~ ~</code>)를 벽 표지판으로 바꿉니다. 한 번 실행되면 명령 블록은 사라지고 표지판이 남습니다. B1에서 덤프에 &quot;표지판 만드는 명령어 3개&quot;가 남아 있다고 한 것이 이것입니다.</li>
+<li>넷 중 1줄과 4줄은 빈 글자, 2줄은 초록 굵은 &quot;이동 속도 증가 I&quot;, 3줄은 노란 &quot;가격 : 300 잔디&quot; 입니다.</li>
+<li>2줄의 <code>click_event</code> 가 <code>/setblock ~ ~-6 ~ redstone_block</code> 을 실행합니다. <code>~ ~-6 ~</code> 는 <strong>표지판에서</strong> 6칸 아래입니다. 거기 놓인 레드스톤 블록이 아래쪽에 숨겨 둔 명령 블록을 켜는 구조로 보입니다. 표지판 자체는 &quot;스위치&quot;일 뿐이고 가격 검사와 효과는 명령 블록이 맡습니다.</li>
+<li>글자 조각의 열쇠에 큰따옴표를 붙인 표기(<code>&quot;text&quot;:</code>)와 안 붙인 표기(<code>text:</code>)는 같은 뜻입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>이 줄에는 <code>allow_op_features</code> 가 없습니다. 26.2에서는 필요 없었기 때문입니다. <strong>26.3부터는 <code>allow_op_features:true</code> 가 없으면 눌러도 명령어가 실행되지 않습니다.</strong> 26.4에서 이 명령어를 새로 실행하려면 <code>{allow_op_features:true,front_text:{...}}</code> 로 고쳐야 합니다. (확인: 위키 &quot;Sign&quot;·&quot;Block entity format&quot; 문서 — &quot;allow_op_features: … defaults to false&quot;, 켜져 있을 때 <code>run_command</code> 를 권한 2단계로 실행)</li>
+<li>이전 버전에서 저장된 세계의 표지판(과 표지판 아이템)은 26.3으로 올릴 때 이 값이 켜진 상태로 바뀝니다. 그래서 원본 맵을 26.4로 열면 이미 놓인 표지판은 그대로 동작합니다. (확인: 위키 &quot;Java Edition 26.3 Snapshot 4&quot;. 직접 실행해 보지는 못함)</li>
+<li><code>front_text</code>/<code>back_text</code> 구조는 1.20부터입니다(그 전은 <code>Text1</code>~<code>Text4</code>). (확인) 줄 하나하나를 따옴표로 감싼 JSON 글자가 아니라 지금처럼 바로 쓰게 된 것은 1.21.5부터입니다. (기억에 의존 — 미확인)</li>
+<li><code>click_event</code> 표기는 1.21.5부터입니다(D7).</li>
+</ul>
+<h3>2-2. 독서대의 책과 쪽</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — 명령 블록 (덤프의 118·133·136번째 줄)</p>
+<pre><code>data modify block -22 0 -2 Page set value 0
+execute unless score #trial_id trial matches 1 run data modify block -22 0 -2 Book set from block -24 10 -2 Book
+execute if score #trial_id trial matches 1 run data modify block -22 0 -2 Book set from block -23 10 -2 Book
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>-22 0 -2</code> 는 플레이어가 읽는 안내용 독서대입니다. 첫 줄은 펼쳐진 쪽을 맨 앞(0)으로 되돌립니다.</li>
+<li>둘째·셋째 줄은 책을 통째로 바꿉니다. 플레이어가 갈 수 없는 곳(y=10)에 독서대 두 개를 &quot;책 창고&quot;로 숨겨 두고, 시련 번호(<code>#trial_id</code>)에 따라 둘 중 하나의 <code>Book</code> 을 안내용 독서대로 복사합니다. C3의 <code>set from</code> 을 블록끼리 쓴 것입니다.</li>
+<li>책 내용을 명령어로 길게 쓰지 않고, 제작자가 게임 안에서 책을 써서 창고 독서대에 올려 두기만 하면 됩니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>독서대 NBT <code>Book</code>(책 아이템)·<code>Page</code>(정수, 0부터)는 위키 &quot;Block entity format&quot; 문서로 확인했습니다. (확인) 26.2 → 26.4 사이 바뀐 점은 찾지 못했습니다.</li>
+</ul>
+<h3>2-3. 상자 안에서 아이템 고치기</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/tool/create_tool.mcfunction</code> (2~5번째 줄과 10번째 줄)</p>
+<pre><code>item replace block 0 8 1 container.0 with stick[\
+  custom_data={ tool: {} },\
+  tooltip_display={ hidden_components: [ &quot;can_break&quot;, &quot;attribute_modifiers&quot; ] }\
+]
+data modify block 0 8 1 Items[{components:{&quot;minecraft:custom_data&quot;:{tool:{}}}}] merge from storage data tmp.tool.now
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>앞의 네 줄은 줄 잇기(<code>\</code>, D2)로 이은 명령어 하나입니다. <code>0 8 1</code> 에 있는 상자의 첫 칸에 표식 <code>tool</code> 이 달린 막대기를 넣습니다.</li>
+<li>마지막 줄: 그 상자의 <code>Items</code> 중 &quot;<code>custom_data</code> 에 <code>tool</code> 이 든 칸&quot;을 조건 경로로 고르고, 저장소 <code>data</code> 의 <code>tmp.tool.now</code> 에 준비해 둔 내용을 <strong>합칩니다.</strong> <code>merge</code> 는 <code>set</code> 과 달리 원래 있던 내용은 남기고, 가져온 쪽에 있는 열쇠만 덮어씁니다. 저장소에는 지금 강화 단계에 맞는 이름·설명·속도가 들어 있습니다.</li>
+<li>이렇게 완성한 막대기를 D3에서 본 <code>item replace entity ... from block</code> 으로 플레이어 손에 복사합니다. &quot;상자를 작업대로 쓰는&quot; 방법입니다.</li>
+<li><code>merge</code> 와 <code>[{조건}]</code> 경로는 C7에서 배웠습니다. C7 2-2에서 본 바로 그 줄이고, 그때 미뤄 둔 &quot;상자의 <code>Items</code>&quot;가 이번 내용입니다. 이번 실습에서는 <code>set</code> 만 씁니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>상자 칸의 <code>components</code> 안에서는 이름을 <code>&quot;minecraft:custom_data&quot;</code> 처럼 네임스페이스까지 쓰고 큰따옴표로 감쌉니다(C7에서 배운 규칙). (확인)</li>
+<li><code>Items</code> 한 칸의 형식 <code>{Slot, id, count, components}</code> 는 1.20.5부터입니다(그 전은 <code>Count</code>, <code>tag</code>). (확인: 위키 &quot;Item format&quot; — <code>Slot</code> 은 바이트이고 컨테이너 안에서만 있음, <code>count</code> 기본 1. 옛 형식은 &quot;Item format/Before 1.20.5&quot; 문서로 분리되어 있음)</li>
+<li>원본은 함수를 <code>minecraft</code> 네임스페이스에 넣어 <code>function tool/get_now_tool_data</code> 처럼 부릅니다. 이것은 이 제작자의 선택이고, 보통은 자기 네임스페이스를 씁니다(D1).</li>
+</ul>
+<h3>2-4. 구조물 블록으로 건물 갈아 끼우기, <code>strict</code></h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/trial/structure/load_in_d.mcfunction</code> (5·10·15번째 줄)</p>
+<pre><code>data modify block -14 -2 -47 name set value &quot;dim_comp:trial_1_in_d&quot;
+setblock -14 -3 -47 redstone_block replace
+setblock -14 -3 -47 air replace
+</code></pre>
+<p><strong>원본: 베드락 탈출맵 3 (26.1.2 버전 코드)</strong> — <code>data/bedrock/function/reset.mcfunction</code> (15번째 줄)</p>
+<pre><code>clone 302 66 268 339 112 274 288 86 229 strict
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>-14 -2 -47</code> 에 Load 모드 구조물 블록이 묻혀 있습니다. 첫 줄이 불러올 구조물 이름을 <code>dim_comp:trial_1_in_d</code> 로 바꾸고, 바로 아래 칸에 레드스톤 블록을 놓았다가 치워 신호를 한 번 줍니다. 그러면 시련장 건물이 그 구조물로 바뀝니다.</li>
+<li>같은 폴더의 <code>load_default.mcfunction</code> 은 이름만 <code>&quot;dim_comp:trial_1&quot;</code> 로 다릅니다. 함수 두 개로 건물의 두 모습을 오갑니다. 구조물 파일은 데이터팩의 <code>data/dim_comp/structure/</code> 에 들어 있습니다(D1에서 본 폴더).</li>
+<li>베드락 탈출맵 3: 넓은 영역을 다른 곳으로 복사해 맵을 처음 상태로 되돌립니다. <code>strict</code> 를 붙여, 복사되는 블록들이 서로 알림을 주고받다가 모양이 바뀌는 일 없이 <strong>저장해 둔 그대로</strong> 놓이게 했습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>구조물 블록 NBT <code>name</code>·<code>mode</code>·<code>posX</code>…·<code>sizeX</code>… 는 위키 &quot;Structure Block&quot;·&quot;Block entity format&quot; 문서로 확인했습니다. (확인) 레드스톤 신호가 &quot;불러오기 버튼&quot;과 같다는 것도 위키로 확인했습니다. (확인)</li>
+<li>구조물 블록에 적힌 크기가 파일의 실제 크기와 다르면 첫 신호에서는 크기만 맞추고 두 번째 신호에서 놓인다고 알고 있습니다. (미확인 — 원본은 같은 크기의 구조물끼리만 바꿉니다)</li>
+<li><code>setblock</code>·<code>clone</code> 의 <code>strict</code>: 1.21.5부터. (확인)</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>D1~D8의 실습 세계와 <code>dclass</code> 팩을 그대로 씁니다.</p>
+<blockquote>
+<p><strong>D9를 D1의 세계에서 했다면 먼저 되돌립니다.</strong> D9에서 <code>dclass</code> 팩을 껐기 때문에 이대로는 <code>dc:</code> 함수가 &quot;알 수 없는 함수&quot;로 나옵니다. 아래 다섯 줄을 차례로 입력하고, 리소스팩 <code>dclass_rp</code> 가 켜져 있는지도 확인합니다. D9를 새 세계에서 했다면 D1~D8의 세계를 열기만 하면 됩니다.</p>
+<pre><code>/datapack disable &quot;file/mill&quot;
+/kill @e[tag=mill_ent]
+/datapack enable &quot;file/dclass&quot;
+/bossbar remove mill:goal
+/attribute @s minecraft:movement_speed modifier remove mill:boots
+</code></pre>
+<p>아래 두 줄은 D9의 목표 막대와 장화 속도 효과를 지우는 것입니다. 이미 없어서 실패 메시지가 나와도 괜찮습니다.</p>
+</blockquote>
+<p>아래 함수 파일의 기준 폴더는 <code>datapacks/dclass/data/dc/function/</code> 입니다. 표지판 명령어는 길어서 채팅 한 줄(256자)에 안 들어가므로 함수로 만듭니다.</p>
+<p><strong>1단계. 글자 있는 표지판 놓기.</strong> <code>sign/setup.mcfunction</code>:</p>
+<pre><code>setblock 0 -60 12 air
+setblock 0 -60 12 oak_sign{front_text:{messages:[&quot;&quot;,{text:&quot;나무 5개 받기&quot;,color:&quot;dark_green&quot;,bold:true},{text:&quot;(오른쪽 클릭)&quot;},&quot;&quot;]}}
+</code></pre>
+<p><code>/reload</code> 뒤 <code>/function dc:sign/setup</code> 을 실행하고 <code>0 -60 14</code> 쯤에 서서 북쪽(z가 줄어드는 쪽)을 봅니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 참나무 표지판 2줄에 진한 초록 굵은 글씨 &quot;나무 5개 받기&quot;, 3줄에 &quot;(오른쪽 클릭)&quot;이 보입니다. 글자가 안 보이면 표지판 반대편으로 돌아가 보십시오(<code>front_text</code> 는 앞면에만 씁니다).</li>
+<li>첫 줄에서 <code>air</code> 로 비우는 이유: 같은 자리에 같은 표지판이 이미 있으면 내용이 달라도 헷갈리기 쉬우므로 지우고 새로 놓습니다.</li>
+</ul>
+<p>오른쪽 클릭해 봅니다. 아직 <code>click_event</code> 가 없어서 글자 고치는 화면이 열립니다. Esc 로 닫습니다.</p>
+<p><strong>2단계. 누르면 실행되는 표지판.</strong> <code>sign/gift.mcfunction</code>:</p>
+<pre><code>scoreboard players add #wood dc.mat 5
+tellraw @s {text:&quot;표지판에서 나무 5개를 받았습니다.&quot;,color:&quot;green&quot;}
+</code></pre>
+<p><code>sign/setup.mcfunction</code> 의 둘째 줄을 아래로 바꿉니다.</p>
+<pre><code>setblock 0 -60 12 oak_sign{is_waxed:true,allow_op_features:true,front_text:{messages:[&quot;&quot;,{text:&quot;나무 5개 받기&quot;,color:&quot;dark_green&quot;,bold:true,click_event:{action:&quot;run_command&quot;,command:&quot;/function dc:sign/gift&quot;}},{text:&quot;(오른쪽 클릭)&quot;},&quot;&quot;]}}
+</code></pre>
+<p><code>/reload</code>, <code>/function dc:sign/setup</code> 뒤 표지판을 오른쪽 클릭합니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 누를 때마다 채팅에 초록 글씨가 나오고, <code>/scoreboard players get #wood dc.mat</code> 값이 5씩 늘어납니다. 글자 고치는 화면은 열리지 않습니다.</li>
+<li>안 되면: <code>allow_op_features:true</code> 를 빼먹지 않았는지 봅니다. 이 값이 없으면 26.4에서는 눌러도 아무 일도 일어나지 않습니다. 직접 빼고 다시 놓아 차이를 확인해 보십시오.</li>
+<li><code>/function</code> 은 관리자 명령어인데도 확인 창 없이 실행됩니다. 표지판은 관리자 권한으로 실행하기 때문입니다. 그래서 모험 모드의 일반 플레이어도 누를 수 있습니다. 대신 <strong>플레이어가 직접 글자를 쓸 수 없는</strong> 표지판에만 이 기능이 켜지도록 26.3에서 <code>allow_op_features</code> 가 생긴 것입니다.</li>
+</ul>
+<p><strong>3단계. 표지판 읽고 고치기.</strong> 채팅에 차례로 입력합니다.</p>
+<pre><code>/data get block 0 -60 12 front_text.messages
+/data get block 0 -60 12 front_text.messages[1].click_event.command
+/data modify block 0 -60 12 front_text.messages[2] set value {text:&quot;(공짜!)&quot;,color:&quot;red&quot;}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 첫 줄은 글자 조각 4개의 목록을, 둘째 줄은 <code>&quot;/function dc:sign/gift&quot;</code> 를 보여 줍니다. 셋째 줄을 입력하는 순간 표지판 3줄이 빨간 &quot;(공짜!)&quot;로 바뀝니다. 목록 번호는 0부터이므로 <code>messages[2]</code> 가 3줄입니다.</li>
+</ul>
+<p><strong>4단계. 점수를 표지판에 적기.</strong> C4의 매크로로 숫자를 글자에 끼웁니다. <code>sign/update.mcfunction</code>:</p>
+<pre><code>execute store result storage dc:tmp sign.n int 1 run scoreboard players get #wood dc.mat
+function dc:sign/write with storage dc:tmp sign
+</code></pre>
+<p><code>sign/write.mcfunction</code>:</p>
+<pre><code>$data modify block 0 -60 12 front_text.messages[3] set value {text:&quot;지금 나무: $(n)&quot;,color:&quot;dark_gray&quot;}
+</code></pre>
+<p><code>sign/gift.mcfunction</code> 맨 아래에 한 줄을 더합니다.</p>
+<pre><code>function dc:sign/update
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>/reload</code> 뒤 표지판을 누를 때마다 4줄의 &quot;지금 나무: 25&quot; 같은 숫자가 5씩 늘어납니다.</li>
+</ul>
+<p><strong>5단계. 속이 든 상자.</strong> 채팅에 입력합니다.</p>
+<pre><code>/setblock 2 -60 8 chest{Items:[{Slot:0b,id:&quot;minecraft:apple&quot;,count:3},{Slot:13b,id:&quot;minecraft:stick&quot;,count:1,components:{&quot;minecraft:custom_name&quot;:{text:&quot;행운의 막대&quot;,color:&quot;gold&quot;,italic:false}}}]}
+/data get block 2 -60 8 Items
+/data get block 2 -60 8 Items[{Slot:13b}].id
+/data modify block 2 -60 8 Items[{Slot:0b}].count set value 10
+/execute if data block 2 -60 8 Items[{id:&quot;minecraft:apple&quot;}] run say 사과가 들어 있음
+/item replace block 2 -60 8 container.26 with diamond 2
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 상자를 열면 첫 칸에 사과, 한가운데(둘째 줄 다섯째 칸)에 금색 이름의 막대기가 있습니다. 넷째 명령어 뒤 사과가 10개가 되고, 다섯째에서 &quot;사과가 들어 있음&quot;이 채팅에 나오며, 여섯째 뒤 마지막 칸에 다이아몬드 2개가 생깁니다. 사과를 모두 꺼낸 뒤 다섯째 명령어를 다시 입력하면 아무 말도 나오지 않습니다.</li>
+</ul>
+<p><strong>6단계. 독서대의 책 옮기기.</strong></p>
+<ol>
+<li><code>/give @s writable_book</code> 으로 책과 깃펜을 받아, 두 쪽 이상 아무 글이나 씁니다(서명은 하지 않아도 됩니다).</li>
+<li><code>/setblock 4 -60 8 lectern</code> 으로 독서대를 놓고, 책을 들고 오른쪽 클릭해 올립니다.</li>
+<li>독서대를 열어 2쪽으로 넘긴 뒤 닫고, 아래를 입력합니다.</li>
+</ol>
+<pre><code>/data get block 4 -60 8 Page
+/data modify block 4 -60 8 Page set value 0
+/setblock 6 -60 8 lectern[has_book=true]
+/data modify block 6 -60 8 Book set from block 4 -60 8 Book
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 첫 줄은 1을 보여 줍니다(2쪽이 1번). 둘째 줄 뒤 독서대를 다시 열면 1쪽이 펼쳐져 있습니다. 넷째 줄 뒤에는 <code>6 -60 8</code> 의 두 번째 독서대에도 같은 내용의 책이 놓여 있고, 원래 책은 그대로입니다.</li>
+<li>두 번째 독서대를 <code>[has_book=true]</code> 로 놓은 이유: 블록 상태가 &quot;책 있음&quot;이어야 책 모양이 보이고 열 수 있기 때문입니다. <code>data modify</code> 는 NBT만 바꾸고 블록 상태는 건드리지 않습니다.</li>
+</ul>
+<p><strong>7단계. 구조물 블록으로 장식 갈아 끼우기.</strong></p>
+<ol>
+<li><code>/give @s structure_block</code> 으로 구조물 블록을 받아 손으로 <code>10 -60 12</code> 에 놓습니다(창조 모드에서만 놓고 열 수 있습니다).</li>
+<li>그 위쪽 가로 3 × 높이 3 × 세로 3 칸(<code>10 -59 12</code> 부터 <code>12 -57 14</code> 까지)에 아무 블록으로 작은 장식을 쌓습니다.</li>
+<li>구조물 블록을 오른쪽 클릭해 모드를 <strong>Save</strong> 로 두고, 이름에 <code>dc:deco_a</code>, 크기에 3 3 3 을 적고 SAVE 를 누릅니다(상대 위치는 기본값 0 1 0).</li>
+<li>장식을 다른 모양으로 고쳐 쌓고, 이름만 <code>dc:deco_b</code> 로 바꿔 한 번 더 SAVE 합니다.</li>
+<li>불러올 자리에 Load 모드 구조물 블록을 명령어로 놓습니다(채팅 입력).</li>
+</ol>
+<pre><code>/setblock 10 -60 18 structure_block[mode=load]{mode:&quot;LOAD&quot;,name:&quot;dc:deco_a&quot;,posX:0,posY:1,posZ:0,sizeX:3,sizeY:3,sizeZ:3}
+</code></pre>
+<ol start="6">
+<li>함수 두 개를 만듭니다. <code>deco/a.mcfunction</code>:</li>
+</ol>
+<pre><code>data modify block 10 -60 18 name set value &quot;dc:deco_a&quot;
+setblock 10 -61 18 redstone_block
+setblock 10 -61 18 grass_block
+</code></pre>
+<p><code>deco/b.mcfunction</code> 은 첫 줄의 이름만 <code>&quot;dc:deco_b&quot;</code> 로 바꾼 것입니다.</p>
+<ul>
+<li>이렇게 보이면 성공: <code>/reload</code> 뒤 <code>/function dc:deco/a</code> 와 <code>/function dc:deco/b</code> 를 번갈아 실행하면 <code>10 -59 18</code> 위의 장식이 두 모양 사이를 오갑니다.</li>
+<li>처음 한 번은 아무것도 안 나타날 수 있습니다. 같은 함수를 한 번 더 실행해 보십시오(2-4 버전 메모의 &quot;크기 맞추기&quot;). 그래도 안 되면 구조물 블록을 열어 이름과 모드가 맞는지 보고 LOAD 버튼을 직접 눌러 확인합니다.</li>
+<li>저장한 구조물은 세계 폴더의 <code>generated/dc/structure/</code> 아래에 <code>.nbt</code> 파일로 생깁니다. 이 파일을 데이터팩의 <code>data/dc/structure/</code> 로 옮기면 팩과 함께 배포할 수 있습니다(원본이 한 방식).</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li>표지판 4줄을 누르는 것과 상관없이 항상 최신으로 만듭니다. <code>dc:tick</code> 에 <code>execute if block 0 -60 12 oak_sign run function dc:sign/update</code> 를 넣습니다. <code>if block</code> 검사를 빼면 표지판을 부쉈을 때 어떤 일이 생기는지(실패할 뿐 오류는 없음)도 확인합니다.</li>
+<li>표지판을 &quot;가게&quot;로 바꿉니다. <code>sign/gift</code> 대신 D4의 <code>dc:upgrade/tool</code> 을 실행하게 하고, 3줄에 <code>{text:&quot;도구 강화&quot;}</code>, 4줄에 비용을 적습니다. 채팅 버튼(D7), 클릭 상자(D5), 표지판 세 가지 중 어느 것이 플레이어에게 편한지 비교합니다.</li>
+<li>5단계의 상자를 &quot;작업대&quot;로 써 봅니다. <code>data modify block 2 -60 8 Items[{Slot:13b}].components.&quot;minecraft:custom_name&quot; set value {text:&quot;강화된 막대&quot;,color:&quot;aqua&quot;,italic:false}</code> 로 이름을 고친 뒤 <code>item replace entity @s weapon.mainhand from block 2 -60 8 container.13</code> 으로 손에 복사합니다. 원본 2-3의 흐름과 같습니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li>26.4에서 <code>click_event</code> 가 든 표지판을 놓았는데 눌러도 반응이 없습니다. 가장 먼저 확인할 것은 무엇입니까?
+<ul>
+<li>정답: 표지판 NBT에 <code>allow_op_features:true</code> 가 있는지. 26.3부터 이 값이 켜져 있어야 명령어를 실행합니다.</li>
+</ul>
+</li>
+<li>표지판의 <code>click_event</code> 명령어에 <code>~ ~-6 ~</code> 를 쓰면 어디를 가리킵니까?
+<ul>
+<li>정답: 누른 플레이어가 아니라 표지판 자리에서 6칸 아래.</li>
+</ul>
+</li>
+<li>상자에서 &quot;칸 번호가 13인 아이템의 개수&quot;를 읽는 경로를 쓰십시오.
+<ul>
+<li>정답: <code>Items[{Slot:13b}].count</code> (예: <code>data get block 2 -60 8 Items[{Slot:13b}].count</code>). C7의 조건 경로를 상자에 쓴 것입니다.</li>
+</ul>
+</li>
+<li>원본이 도구 아이템을 플레이어 인벤토리에서 바로 고치지 않고 상자에 넣어 고치는 이유는 무엇입니까?
+<ul>
+<li>정답: 플레이어의 NBT는 <code>data modify</code> 로 바꿀 수 없지만 블록(상자)의 NBT는 바꿀 수 있기 때문입니다. 상자에서 고친 뒤 <code>item replace ... from block</code> 으로 복사합니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li>표지판 <code>allow_op_features</code>: 26.3부터. 기본값 꺼짐. 켜져 있으면 <code>run_command</code> 등을 권한 2단계로 실행. (확인: 위키 &quot;Sign&quot;, &quot;Block entity format&quot;) 실습 2단계는 이 값을 넣었습니다. 원본(26.2)의 명령어에는 없습니다.</li>
+<li><code>front_text</code>/<code>back_text</code>: 1.20부터, <code>is_waxed</code>: 위키로 확인. (확인) <code>messages</code> 는 줄마다 하나씩 글자 조각 4개의 목록이고, 같은 묶음에 <code>color</code>(기본 black)·<code>has_glowing_text</code>(기본 false)가 있습니다. (확인: 위키 &quot;Data component format&quot; 의 표지판 글자 항목) 26.3부터 <code>allow_op_features</code> 가 꺼진 표지판은 <code>score</code>·<code>selector</code>·<code>nbt</code> 조각도 풀지 않습니다. (확인: 위키 26.3 Snapshot 4)</li>
+<li><code>click_event</code> 가 있는 표지판은 밀랍칠이 아니어도 글자 고치는 화면이 열리지 않습니다. (확인: 위키 &quot;Sign&quot; 역사 23w14a) 실습은 <code>is_waxed:true</code> 도 함께 넣었습니다.</li>
+<li>표지판 명령어의 실행자는 누른 사람, 권한은 2단계, 위치는 표지판 블록 가운데입니다. (확인: 위키 &quot;Sign&quot;, &quot;Text component format&quot;. 원본의 <code>~ ~-6 ~</code> 와도 맞음)</li>
+<li>독서대 <code>Book</code>·<code>Page</code>, 구조물 블록 <code>mode</code>·<code>name</code>·<code>pos</code>·<code>size</code>: 위키로 확인. (확인) 독서대에 <code>Book</code> 만 넣고 <code>has_book</code> 이 <code>false</code> 일 때의 모습, 구조물 블록의 &quot;크기가 다르면 두 번째 신호에 놓임&quot;은 미확인.</li>
+<li>구조물 저장 위치: 26.4에서는 <code>generated/&lt;네임스페이스&gt;/structure/</code>(단수)입니다. 26.1 Snapshot 6에서 <code>structures</code> → <code>structure</code> 로 옮겨졌습니다. (확인) 데이터팩 쪽은 원본이 <code>data/dim_comp/structure/</code> 를 씁니다(1.21부터 <code>structure</code>).</li>
+<li>상자 <code>Items</code> 칸 형식(<code>Slot</code>, <code>id</code>, <code>count</code>, <code>components</code>): 위키 &quot;Item format&quot; 으로 확인. (확인)</li>
+<li>조건 경로 <code>목록[{...}]</code>: C7에서 배운 문법입니다. 도입 버전은 1.13 또는 1.14, 자료가 엇갈려 미확인입니다(위키 &quot;NBT path&quot; 문서는 1.13 17w45b, 18w43a 문서는 1.14 18w43a).</li>
+<li><code>strict</code>: 1.21.5부터. <code>clone</code> 문법 <code>&lt;도착&gt; [strict] [replace|masked] [force|move|normal]</code> 은 위키로 확인. (확인)</li>
+<li>실습 명령어 전체는 26.4에서 실행해 보지 못했습니다. 형식은 위 문서들과 교재 맵에 맞췄습니다.</li>
+</ul>
+<nav class="bottom"><a href="D9.html">← D9</a><a href="index.html">목차</a><a href="D11.html">D11 →</a></nav></main></body></html>

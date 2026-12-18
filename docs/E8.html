@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E8 3D 모델 부품 리그 — 모델 파일을 손으로 쓰고 item_display 에 입혀 움직이기</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="E7.html">← E7</a><a href="index.html">목차</a><a href="E9.html">E9 →</a></nav><h1>E8 3D 모델 부품 리그 — 모델 파일을 손으로 쓰고 item_display 에 입혀 움직이기</h1>
+<ul>
+<li>구간: E. 애니메이션과 보스 (보충)</li>
+<li>교재: ILLAGER SIEGE (26.3 버전) — F 구간 교재 맵의 리소스팩과 데이터팩에서 캐릭터 한 부품만 미리 읽습니다</li>
+<li>이번에 새로 배우는 것: 모델 파일의 <code>elements</code>(직육면체 <code>from</code>/<code>to</code>, 면 <code>faces</code>, 그림 좌표 <code>uv</code>, 요소 <code>rotation</code>, <code>light_emission</code>), <code>display</code> 항목과 <code>item_display</code> NBT 값 <code>&quot;none&quot;</code>, 모델의 중심 (8,8,8) 을 관절로 쓰는 법, 부품마다 모델 하나를 <code>item_display</code> 에 입힌 &quot;리그&quot;, Blockbench 소개, BDEngine 블록 조각 방식과의 차이</li>
+<li>미리 알아야 하는 것: D11(아틀라스, <code>atlases/items.json</code> 의 <code>single</code> 소스), D6(리소스팩 <code>pack.mcmeta</code> 형식 104, <code>assets/&lt;ns&gt;/items/*.json</code> 의 <code>minecraft:model</code>, 모델 파일과 <code>textures</code>, 컴포넌트 <code>item_model</code>, F3+T), D5(<code>item_display</code> 의 <code>item</code>), E2(<code>transformation</code>, 축-각 회전, 보간), E3(<code>Passengers</code>, 뿌리 개체), E4(키프레임 함수, <code>schedule</code> 체인, 검문과 일시정지 태그), E1(실습 팩 <code>e_class</code>)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 블록 조각에서 &quot;부품 모델&quot;로</h3>
+<p>E3의 골렘은 블록 디스플레이(철 블록, 호박)를 늘이고 줄여 만든 조각 모음이었습니다. 교재 맵 Nether Invasion 도 같은 방식입니다. 이 방식은 리소스팩이 필요 없지만, 모양이 &quot;블록을 늘인 것&quot;으로 한정되고 조각 수가 많아집니다(원본 보스는 78조각).</p>
+<p>26.3 교재 맵 세 개(ILLAGER SIEGE, 구라스마스, 커맨드 대소동)는 다른 방식을 씁니다.</p>
+<ol>
+<li>캐릭터를 <strong>부품</strong>(머리, 몸통, 왼팔, 오른팔, 왼다리, 오른다리)으로 나눕니다.</li>
+<li>부품마다 리소스팩에 <strong>3D 모델 파일</strong>을 하나씩 만듭니다.</li>
+<li>부품마다 <code>item_display</code> 개체를 하나 소환하고, 그 개체가 든 아이템에 <code>item_model</code> 컴포넌트(D6)로 모델을 입힙니다.</li>
+<li>부품 개체의 <code>transformation</code>(E2)을 키프레임 함수(E4)로 바꿔 움직입니다.</li>
+</ol>
+<p>이렇게 부품 개체를 뼈대처럼 엮은 것을 <strong>리그</strong>(rig)라고 부릅니다. 움직이는 방법은 E2~E4 그대로이고, 새로 배울 것은 2번의 모델 파일입니다.</p>
+<h3>1-2. 모델 파일의 elements</h3>
+<p>D6에서 쓴 모델은 <code>&quot;parent&quot;: &quot;minecraft:item/generated&quot;</code> 에 그림 한 장을 얹은 납작한 모델이었습니다. 3D 모델은 <code>parent</code> 대신 <code>elements</code> 목록을 직접 적습니다. 요소 하나가 <strong>직육면체 하나</strong>입니다.</p>
+<pre><code class="language-json">{
+  &quot;textures&quot;: {&quot;0&quot;: &quot;minecraft:block/iron_block&quot;, &quot;particle&quot;: &quot;minecraft:block/iron_block&quot;},
+  &quot;elements&quot;: [
+    {
+      &quot;from&quot;: [6, -4, 6],
+      &quot;to&quot;: [10, 8, 10],
+      &quot;faces&quot;: {
+        &quot;north&quot;: {&quot;uv&quot;: [0, 0, 4, 12], &quot;texture&quot;: &quot;#0&quot;}
+      }
+    }
+  ]
+}
+</code></pre>
+<ul>
+<li><code>textures</code> — 그림에 이름표를 붙입니다. 여기서는 <code>0</code> 이라는 이름표가 철 블록 그림입니다. <code>particle</code> 은 부서질 때 나오는 입자용 그림입니다.</li>
+<li><code>from</code>, <code>to</code> — 직육면체의 두 꼭짓점 <code>[x, y, z]</code> 입니다. 단위는 <strong>16이 블록 한 칸</strong>입니다. 값은 -16 ~ 32 범위만 됩니다. 위 예는 가로 4, 높이 12, 세로 4 짜리 막대입니다(0.25 × 0.75 × 0.25칸).</li>
+<li><code>faces</code> — 여섯 면 <code>down</code>, <code>up</code>, <code>north</code>(-Z), <code>south</code>(+Z), <code>west</code>(-X), <code>east</code>(+X) 가운데 <strong>적은 면만 그려집니다</strong>. 빠뜨린 면은 뚫려 보입니다.</li>
+<li><code>texture</code> — <code>#이름표</code>. 그 면에 붙일 그림입니다.</li>
+<li><code>uv</code> — 그림에서 오려 낼 네모 <code>[x1, y1, x2, y2]</code>. 그림의 실제 픽셀 수와 상관없이 <strong>가로·세로 전체가 16</strong>입니다. <code>[0, 0, 16, 16]</code> 이 그림 전체, <code>[0, 0, 4, 12]</code> 는 왼쪽 위에서 가로 1/4, 세로 3/4 만큼입니다. x1 이 x2 보다 크면 좌우가 뒤집혀 붙습니다.</li>
+</ul>
+<p>요소에는 선택 항목이 더 있습니다.</p>
+<ul>
+<li><code>&quot;rotation&quot;: {&quot;origin&quot;: [8, 8, 8], &quot;axis&quot;: &quot;y&quot;, &quot;angle&quot;: 45}</code> — 그 직육면체만 <code>origin</code> 점을 중심으로 한 축에 대해 기울입니다. 각도 단위는 <strong>도</strong>(E2의 라디안과 다름)입니다.</li>
+<li><code>&quot;light_emission&quot;: 10</code> — 0~15. 주변이 어두워도 그 요소가 이 밝기로 보입니다(눈, 불빛).</li>
+</ul>
+<h3>1-3. 모델의 중심이 관절이 된다</h3>
+<p>E3에서는 블록 디스플레이의 회전 중심이 블록 <strong>모서리</strong>라서, 팔을 어깨에서 돌리려고 팔을 180° 뒤집어 다는 요령을 썼습니다. 모델 파일을 쓰면 이 문제가 사라집니다.</p>
+<p><code>item_display</code> 는 모델의 <strong>(8, 8, 8) 지점</strong>(16칸 상자의 한가운데)을 개체 위치에 놓고 그립니다. <code>transformation</code> 의 회전도 이 모델 중심을 축으로 돕니다(위키 Display 로 확인). 그러므로 <strong>관절이 될 곳을 (8,8,8) 에 오게</strong> 직육면체를 배치하면 됩니다. 위 예의 막대는 y 가 -4 ~ 8 입니다. 윗면이 y=8, 즉 모델의 중심 높이에 있고 나머지는 아래로 늘어져 있습니다. 이 모델을 돌리면 윗면 가운데를 축으로 흔들립니다. 어깨에 달면 팔, 골반에 달면 다리입니다.</p>
+<h3>1-4. display 항목과 item_display:&quot;none&quot;</h3>
+<p>모델 파일의 <code>display</code> 항목은 &quot;어디에 놓였을 때 어떻게 보일지&quot;를 정합니다. 손에 들었을 때(<code>thirdperson_righthand</code>, <code>firstperson_righthand</code> 등), 보관함 칸(<code>gui</code>), 머리(<code>head</code>), 바닥(<code>ground</code>), 액자(<code>fixed</code>)마다 <code>rotation</code>·<code>translation</code>·<code>scale</code> 을 줍니다.</p>
+<p><code>item_display</code> 개체의 NBT <code>item_display</code> 는 그중 <strong>어느 것을 적용할지</strong> 고르는 값입니다(<code>&quot;none&quot;</code>, <code>&quot;gui&quot;</code>, <code>&quot;head&quot;</code>, <code>&quot;ground&quot;</code>, <code>&quot;fixed&quot;</code> 등). 리그에서는 <code>&quot;none&quot;</code> 을 씁니다. 모델 파일의 <code>display</code> 를 하나도 적용하지 않으므로, 크기와 위치가 <code>transformation</code> 에 적은 그대로 나옵니다.</p>
+<h3>1-5. Blockbench</h3>
+<p>직육면체가 몇 개뿐이면 손으로 쓸 수 있지만, ILLAGER SIEGE 의 약탈자 오른팔 모델은 요소가 117개입니다. 이런 모델은 그림 도구로 만듭니다. 흔히 쓰는 도구가 <strong>Blockbench</strong>(blockbench.net)입니다. 무료 오픈 소스(GPL) 저폴리곤 3D 모델 편집기이고, 설치형과 웹 앱이 있습니다(공식 사이트에서 확인). 위키 Model 문서는 모델 파일의 <code>texture_size</code> 와 요소의 <code>name</code> 을 &quot;Blockbench 가 쓰는 항목이며 마인크래프트는 무시한다&quot;고 설명합니다. 교재 맵의 모델에도 게임이 무시하는 이런 항목이 섞여 있습니다.</p>
+<p>Blockbench 의 메뉴 이름과 내보내기 절차는 이 수업에서 확인하지 못했습니다(미확인). 일반적으로 알려진 흐름은 &quot;자바 에디션 블록/아이템 모델 형식으로 새 모델 → 큐브 추가·크기 조절 → 그림 칠하기 → 모델 JSON 과 PNG 내보내기&quot;입니다. 이 회차의 실습은 도구 없이 끝낼 수 있게 짰습니다. 도구를 쓰더라도 나오는 결과물은 위 형식의 JSON 이므로, 읽는 법은 같습니다.</p>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 부품 모델 파일 — 약탈자의 왼다리</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 리소스팩 <code>assets/illager_siege/models/pillager/left_leg.json</code> (79줄. 숫자마다 줄이 바뀌어 있어 줄 바꿈을 줄여 옮김)</p>
+<pre><code class="language-json">&quot;textures&quot;: {&quot;0&quot;: &quot;illager_siege:entity/pillager&quot;, &quot;1&quot;: &quot;illager_siege:entity/crossbow_standby&quot;, &quot;particle&quot;: &quot;illager_siege:entity/pillager&quot;},
+&quot;elements&quot;: [{&quot;from&quot;: [6.0, -4.0, 6.0], &quot;to&quot;: [10.0, 8.0, 10.0],
+&quot;faces&quot;: {&quot;north&quot;: {&quot;uv&quot;: [2.0, 6.5, 1.0, 9.5], &quot;texture&quot;: &quot;#0&quot;}, &quot;east&quot;: {&quot;uv&quot;: [1.0, 6.5, 0.0, 9.5], &quot;texture&quot;: &quot;#0&quot;}, … &quot;down&quot;: {&quot;uv&quot;: [2.0, 5.5, 3.0, 6.5], &quot;texture&quot;: &quot;#0&quot;}}}]
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>다리 하나가 직육면체 하나입니다. <code>from</code> 의 y 가 -4, <code>to</code> 의 y 가 8 이므로 윗면이 모델 중심 높이(8)에 있습니다. 1-3에서 본 &quot;관절을 (8,8,8) 에 두기&quot;입니다. 골반을 축으로 다리가 흔들립니다.</li>
+<li>그림은 <code>illager_siege:entity/pillager</code> 한 장입니다. 캐릭터 전체의 겉면을 한 장에 펼쳐 그린 그림이고, 각 면은 <code>uv</code> 로 자기 자리만 오려 씁니다. <code>north</code> 의 <code>[2.0, 6.5, 1.0, 9.5]</code> 는 x1(2.0)이 x2(1.0)보다 커서 좌우를 뒤집어 붙인 것입니다.</li>
+<li>이름표 <code>1</code>(석궁 그림)은 이 파일에서 쓰이지 않습니다. 도구가 캐릭터 전체의 그림 목록을 부품마다 똑같이 적어 준 흔적으로 보입니다.</li>
+<li>같은 폴더에 <code>body</code>, <code>head</code>, <code>left_arm</code>, <code>left_leg</code>, <code>right_arm</code>, <code>right_leg</code> 6개 파일이 있습니다. 부품 6개가 캐릭터 하나입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: <code>elements</code>, <code>from</code>/<code>to</code>(범위 -16~32), <code>faces</code>, <code>uv</code>, <code>texture</code> 형식은 위키 Model 문서와 같습니다. 26.4 동일.</li>
+<li>26.1 스냅숏에서 블록 모델의 <code>textures</code> 에 묶음 형태(<code>sprite</code>, <code>force_translucent</code>)가 추가되었다고 위키에 적혀 있습니다. 문자열 형태는 그대로 쓸 수 있습니다.</li>
+<li>확인: 1.21.11 부터 아이템 그림은 블록 그림과 다른 묶음(아틀라스 <code>items</code>)으로 나뉘었고, <strong>한 아이템 모델의 그림은 모두 같은 아틀라스(<code>blocks</code> 또는 <code>items</code>)에서 와야 합니다</strong>(위키). <code>block/</code> 그림끼리 또는 <code>item/</code> 그림끼리만 씁니다.</li>
+<li>확인: 이 맵의 그림은 <code>textures/entity/</code> 폴더에 있어 그대로는 모델에 쓸 수 없습니다. 원본 리소스팩은 <code>assets/minecraft/atlases/items.json</code> 에 <code>{&quot;type&quot;:&quot;minecraft:single&quot;,&quot;resource&quot;:&quot;illager_siege:entity/pillager&quot;}</code> 같은 항목을 적어 그림을 아틀라스에 올렸습니다(파일로 확인. D11에서 읽은 바로 그 파일이며, 아틀라스 설정은 D11에서 배운 것). 실습은 게임에 원래 있는 <code>block/</code> 그림만 씁니다.</li>
+</ul>
+<h3>2-2. 아이템 모델 정의</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 리소스팩 <code>assets/illager_siege/items/pillager/left_leg.json</code> (전체에서 바깥 중괄호 제외)</p>
+<pre><code class="language-json">  &quot;model&quot;: {
+    &quot;type&quot;: &quot;minecraft:model&quot;,
+    &quot;model&quot;: &quot;illager_siege:pillager/left_leg&quot;
+  }
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>D6에서 배운 <code>minecraft:model</code> 정의 그대로입니다. 모델 파일 <code>models/pillager/left_leg.json</code> 을 가리킵니다.</li>
+<li>파일이 <code>items/pillager/</code> 하위 폴더에 있으므로 이 정의의 이름은 <code>illager_siege:pillager/left_leg</code> 입니다. <code>item_model</code> 컴포넌트에 이 이름을 적습니다. 모델 이름과 정의 이름이 같지만 서로 다른 폴더의 다른 파일입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: <code>items/</code> 정의는 1.21.4 에 생겼고, 그 뒤로 모델 파일은 정의가 가리켜야만 쓰입니다(위키 Model). 그 전에는 <code>custom_model_data</code> 숫자와 모델의 <code>overrides</code> 로 골랐습니다(D6 버전 메모). 26.4 동일.</li>
+</ul>
+<h3>2-3. 부품 개체 소환</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/gfx/restore/pillager.mcfunction</code> (19줄 중 16번째 줄, 태그 목록 생략)</p>
+<pre><code class="language-mcfunction">summon minecraft:item_display ~ ~ ~ {Tags:[…],item_display:&quot;none&quot;,billboard:&quot;fixed&quot;,interpolation_duration:1,teleport_duration:0,view_range:1.0f,width:2.5f,height:3.0f,shadow_radius:0.0f,item:{id:&quot;minecraft:paper&quot;,count:1,components:{&quot;minecraft:item_model&quot;:&quot;illager_siege:pillager/left_leg&quot;}},transformation:{translation:[0.125000f,-1.333391f,-0.078571f],left_rotation:[0.000000f,0.981279f,0.192592f,0.000000f],scale:[1.000000f,1.000000f,1.000000f],right_rotation:[0.000000f,1.000000f,0.000000f,0.000000f]}}
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>item:{id:&quot;minecraft:paper&quot;,…&quot;minecraft:item_model&quot;:&quot;illager_siege:pillager/left_leg&quot;}</code> — 종이 한 장에 왼다리 모델을 입혔습니다. 아이템 종류는 무엇이든 상관없고 모양은 <code>item_model</code> 이 정합니다.</li>
+<li><code>item_display:&quot;none&quot;</code> — 모델의 <code>display</code> 를 적용하지 않습니다(1-4).</li>
+<li><code>transformation</code> — E2의 분해형입니다. <code>translation</code> 은 다리가 달릴 자리, <code>scale</code> 은 1배입니다. <code>right_rotation:[0,1,0,0]</code> 은 Y축 180° 회전을 사원수로 적은 것입니다. <code>left_rotation</code> 의 숫자는 도구가 계산해 넣은 자세입니다.</li>
+<li><code>interpolation_duration:1</code> — 매 틱 새 자세를 받아 1틱 동안 보간합니다. 이 맵은 <code>schedule</code> 체인 대신 매 틱 자세를 써넣습니다(F 구간에서 다룸).</li>
+<li><code>view_range</code>, <code>shadow_radius</code> 는 E9에서 배웁니다. <code>width</code>, <code>height</code> 는 &quot;이 범위가 화면 밖이면 그리지 않는다&quot;를 정하는 상자 크기입니다. 이 회차 실습에서는 넷 다 쓰지 않습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: <code>item_model</code> 컴포넌트는 1.21.2 에 추가되었습니다(D6). <code>item</code> 의 <code>count</code>(소문자)와 <code>components</code> 는 1.20.5 부터의 형식입니다. 26.4 동일.</li>
+<li>확인: <code>item_display</code> 의 회전 중심은 아이템 모델의 가운데이고, 아이템은 Y축으로 180° 돌려 그려집니다(위키 Display. 180° 회전은 1.20 스냅숏 23w16a 부터). 원본의 <code>right_rotation:[0,1,0,0]</code> 은 이 180° 를 되돌리는 값입니다. 실습 모델은 좌우가 대칭이라 영향이 얼굴 방향뿐이므로, 되돌리지 않고 얼굴을 <code>north</code> 면에 붙였습니다.</li>
+</ul>
+<h3>2-4. 요소 회전, 빛, display — 대장간 모루</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 리소스팩 <code>assets/illager_siege/models/item/sp_anvil_forge.json</code> (한 줄짜리 파일의 일부)</p>
+<pre><code class="language-json">{&quot;gui_light&quot;:&quot;side&quot;,&quot;textures&quot;:{&quot;0&quot;:&quot;illager_siege:item/sp_anvil_forge&quot;,…&quot;elements&quot;:[{&quot;from&quot;:[1.5,-1.5,3.5],&quot;to&quot;:[15.5,8.5,17.5],…
+…&quot;rotation&quot;:{&quot;origin&quot;:[8.5,3.5,10.5],&quot;axis&quot;:&quot;y&quot;,&quot;angle&quot;:45}…
+…&quot;light_emission&quot;:10,&quot;shade&quot;:false…
+…&quot;display&quot;:{&quot;gui&quot;:{&quot;rotation&quot;:[30,225,0],&quot;scale&quot;:[0.310625,0.310625,0.310625]},&quot;ground&quot;:{&quot;translation&quot;:[0,3,0],&quot;scale&quot;:[0.12425,0.12425,0.12425]},…
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>설치물로 쓰는 모루 모델입니다. <code>rotation</code> 이 붙은 요소는 (8.5, 3.5, 10.5) 를 중심으로 Y축 45° 돌아가 있습니다.</li>
+<li><code>light_emission:10</code> 인 요소는 달궈진 쇠처럼 어두운 곳에서도 밝게 보입니다. <code>shade:false</code> 는 면 방향에 따른 음영을 끄는 항목입니다.</li>
+<li><code>display</code> 의 <code>gui</code> 는 보관함 칸에서 비스듬히(30°, 225°) 작게(0.31배) 보이게 합니다. <code>ground</code> 는 바닥에 떨어졌을 때입니다. 이 모델은 플레이어가 아이템으로 들고 다니기도 해서 <code>display</code> 가 필요합니다. <code>gui_light</code> 는 보관함에서 빛을 받는 방향입니다(<code>side</code> 는 블록처럼 옆에서).</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: <code>light_emission</code> 은 1.21.2 에 추가되었습니다(위키 Model). 그 전 버전에서는 무시됩니다.</li>
+<li>요소 <code>rotation</code> 의 <code>angle</code> 은 예전에 -45 ~ 45 범위, 22.5 단위만 되었습니다. 위키에 따르면 1.21.6 과 1.21.11 에서 제한이 풀렸지만, 아이템 모델에 어디까지 적용되는지는 확인하지 못했습니다(미확인). 실습은 어느 버전에서나 되는 22.5, 45 만 씁니다.</li>
+<li>위키에 따르면 26.3 에서 블록 모델 요소의 <code>shade</code> 가 없어지고 <code>shade_direction_override</code> 가 생겼습니다. 아이템 모델에서의 동작은 미확인이라 실습에서 쓰지 않습니다.</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>철 몸통에 호박 머리, 팔다리 넷이 달린 &quot;깡통 병정&quot;을 만들고 걷는 동작을 붙입니다. 모델 2개(몸통+머리, 팔다리 공용 막대), 부품 개체 5개입니다. 그림은 게임에 원래 있는 블록 그림을 쓰므로 PNG 를 그릴 필요가 없습니다.</p>
+<table>
+<thead>
+<tr>
+<th>부품</th>
+<th>모델</th>
+<th>달리는 자리(뿌리 기준)</th>
+<th>태그</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>몸통+머리</td>
+<td><code>ec:rig/body</code></td>
+<td><code>[0, 1.25, 0]</code></td>
+<td><code>ec_rig_body</code></td>
+</tr>
+<tr>
+<td>왼팔 / 오른팔</td>
+<td><code>ec:rig/limb</code></td>
+<td><code>[±0.375, 1.5, 0]</code> (어깨)</td>
+<td><code>ec_rig_arm_l</code> / <code>ec_rig_arm_r</code></td>
+</tr>
+<tr>
+<td>왼다리 / 오른다리</td>
+<td><code>ec:rig/limb</code></td>
+<td><code>[±0.125, 0.75, 0]</code> (골반)</td>
+<td><code>ec_rig_leg_l</code> / <code>ec_rig_leg_r</code></td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li>
+<p>리소스팩을 만듭니다. 게임 폴더의 <code>resourcepacks/</code> 안에 <code>eclass_rp</code> 폴더를 만들고 <code>pack.mcmeta</code> 를 씁니다.</p>
+<pre><code class="language-json">{
+  &quot;pack&quot;: {
+    &quot;description&quot;: &quot;E8 리그 모델&quot;,
+    &quot;min_format&quot;: 104,
+    &quot;max_format&quot;: 104
+  }
+}
+</code></pre>
+<p>설정 → 리소스팩에서 <code>eclass_rp</code> 를 사용 중으로 옮깁니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 목록에 <code>eclass_rp</code> 가 보이고 &quot;호환되지 않음&quot; 표시가 없습니다.</li>
+</ul>
+</li>
+<li>
+<p>팔다리 모델 <code>eclass_rp/assets/ec/models/rig/limb.json</code>. 윗면이 y=8 인 막대입니다.</p>
+<pre><code class="language-json">{
+  &quot;textures&quot;: {&quot;0&quot;: &quot;minecraft:block/iron_block&quot;, &quot;particle&quot;: &quot;minecraft:block/iron_block&quot;},
+  &quot;elements&quot;: [
+    {
+      &quot;from&quot;: [6, -4, 6],
+      &quot;to&quot;: [10, 8, 10],
+      &quot;faces&quot;: {
+        &quot;north&quot;: {&quot;uv&quot;: [0, 0, 4, 12], &quot;texture&quot;: &quot;#0&quot;},
+        &quot;south&quot;: {&quot;uv&quot;: [0, 0, 4, 12], &quot;texture&quot;: &quot;#0&quot;},
+        &quot;west&quot;: {&quot;uv&quot;: [0, 0, 4, 12], &quot;texture&quot;: &quot;#0&quot;},
+        &quot;east&quot;: {&quot;uv&quot;: [0, 0, 4, 12], &quot;texture&quot;: &quot;#0&quot;},
+        &quot;up&quot;: {&quot;uv&quot;: [0, 0, 4, 4], &quot;texture&quot;: &quot;#0&quot;},
+        &quot;down&quot;: {&quot;uv&quot;: [0, 0, 4, 4], &quot;texture&quot;: &quot;#0&quot;}
+      }
+    }
+  ]
+}
+</code></pre>
+</li>
+<li>
+<p>몸통+머리 모델 <code>eclass_rp/assets/ec/models/rig/body.json</code>. 요소가 둘입니다. 몸통은 y 0~12, 머리는 그 위 y 12~20 입니다. 호박 얼굴(<code>#1</code>)은 머리의 <code>north</code> 면에 붙입니다. <code>item_display</code> 는 모델을 Y축으로 180° 돌려 그리므로(2-3), 모델의 북쪽 면이 게임에서는 남쪽(+Z)을 봅니다. 그림 네 장은 모두 <code>block/</code> 그림입니다. 한 모델 안에서 <code>block/</code> 그림과 <code>item/</code> 그림을 섞으면 안 됩니다(2-1 버전 메모).</p>
+<pre><code class="language-json">{
+  &quot;textures&quot;: {
+    &quot;0&quot;: &quot;minecraft:block/iron_block&quot;,
+    &quot;1&quot;: &quot;minecraft:block/carved_pumpkin&quot;,
+    &quot;2&quot;: &quot;minecraft:block/pumpkin_side&quot;,
+    &quot;3&quot;: &quot;minecraft:block/pumpkin_top&quot;,
+    &quot;particle&quot;: &quot;minecraft:block/iron_block&quot;
+  },
+  &quot;elements&quot;: [
+    {
+      &quot;from&quot;: [4, 0, 6],
+      &quot;to&quot;: [12, 12, 10],
+      &quot;faces&quot;: {
+        &quot;north&quot;: {&quot;uv&quot;: [0, 0, 8, 12], &quot;texture&quot;: &quot;#0&quot;},
+        &quot;south&quot;: {&quot;uv&quot;: [0, 0, 8, 12], &quot;texture&quot;: &quot;#0&quot;},
+        &quot;west&quot;: {&quot;uv&quot;: [0, 0, 4, 12], &quot;texture&quot;: &quot;#0&quot;},
+        &quot;east&quot;: {&quot;uv&quot;: [0, 0, 4, 12], &quot;texture&quot;: &quot;#0&quot;},
+        &quot;up&quot;: {&quot;uv&quot;: [0, 0, 8, 4], &quot;texture&quot;: &quot;#0&quot;},
+        &quot;down&quot;: {&quot;uv&quot;: [0, 0, 8, 4], &quot;texture&quot;: &quot;#0&quot;}
+      }
+    },
+    {
+      &quot;from&quot;: [4, 12, 4],
+      &quot;to&quot;: [12, 20, 12],
+      &quot;faces&quot;: {
+        &quot;north&quot;: {&quot;uv&quot;: [0, 0, 16, 16], &quot;texture&quot;: &quot;#1&quot;},
+        &quot;south&quot;: {&quot;uv&quot;: [0, 0, 16, 16], &quot;texture&quot;: &quot;#2&quot;},
+        &quot;west&quot;: {&quot;uv&quot;: [0, 0, 16, 16], &quot;texture&quot;: &quot;#2&quot;},
+        &quot;east&quot;: {&quot;uv&quot;: [0, 0, 16, 16], &quot;texture&quot;: &quot;#2&quot;},
+        &quot;up&quot;: {&quot;uv&quot;: [0, 0, 16, 16], &quot;texture&quot;: &quot;#3&quot;},
+        &quot;down&quot;: {&quot;uv&quot;: [0, 0, 16, 16], &quot;texture&quot;: &quot;#3&quot;}
+      }
+    }
+  ]
+}
+</code></pre>
+</li>
+<li>
+<p>아이템 모델 정의 두 개. <code>eclass_rp/assets/ec/items/rig/limb.json</code>:</p>
+<pre><code class="language-json">{&quot;model&quot;: {&quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;ec:rig/limb&quot;}}
+</code></pre>
+<p><code>eclass_rp/assets/ec/items/rig/body.json</code>:</p>
+<pre><code class="language-json">{&quot;model&quot;: {&quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;ec:rig/body&quot;}}
+</code></pre>
+</li>
+<li>
+<p>게임에서 F3+T 를 누르고, 모델만 먼저 확인합니다.</p>
+<pre><code class="language-mcfunction">give @s paper[item_model=&quot;ec:rig/body&quot;]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 보관함에 종이 대신 철 몸통에 호박 머리가 얹힌 작은 덩어리가 보입니다. 보라색·검은색 체크무늬 상자가 보이면 파일 경로나 이름, JSON 의 쉼표를 확인합니다. <code>display</code> 를 적지 않았으므로 손에 든 모습이 크고 어색한 것은 정상입니다.</li>
+</ul>
+</li>
+<li>
+<p>데이터팩 <code>e_class</code> 에 소환·삭제 함수를 만듭니다. <code>data/ec/function/rig/delete.mcfunction</code>:</p>
+<pre><code class="language-mcfunction">kill @e[tag=ec_rig]
+</code></pre>
+<p><code>data/ec/function/rig/create.mcfunction</code> (둘째 줄은 한 줄입니다):</p>
+<pre><code class="language-mcfunction">function ec:rig/delete
+summon block_display ~ ~ ~ {Tags:[&quot;ec_rig&quot;,&quot;ec_rig_root&quot;],Passengers:[{id:&quot;minecraft:item_display&quot;,Tags:[&quot;ec_rig&quot;,&quot;ec_rig_body&quot;],item_display:&quot;none&quot;,item:{id:&quot;minecraft:paper&quot;,count:1,components:{&quot;minecraft:item_model&quot;:&quot;ec:rig/body&quot;}},transformation:{translation:[0f,1.25f,0f],left_rotation:{angle:0f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}},{id:&quot;minecraft:item_display&quot;,Tags:[&quot;ec_rig&quot;,&quot;ec_rig_arm_l&quot;],item_display:&quot;none&quot;,item:{id:&quot;minecraft:paper&quot;,count:1,components:{&quot;minecraft:item_model&quot;:&quot;ec:rig/limb&quot;}},transformation:{translation:[0.375f,1.5f,0f],left_rotation:{angle:0f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}},{id:&quot;minecraft:item_display&quot;,Tags:[&quot;ec_rig&quot;,&quot;ec_rig_arm_r&quot;],item_display:&quot;none&quot;,item:{id:&quot;minecraft:paper&quot;,count:1,components:{&quot;minecraft:item_model&quot;:&quot;ec:rig/limb&quot;}},transformation:{translation:[-0.375f,1.5f,0f],left_rotation:{angle:0f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}},{id:&quot;minecraft:item_display&quot;,Tags:[&quot;ec_rig&quot;,&quot;ec_rig_leg_l&quot;],item_display:&quot;none&quot;,item:{id:&quot;minecraft:paper&quot;,count:1,components:{&quot;minecraft:item_model&quot;:&quot;ec:rig/limb&quot;}},transformation:{translation:[0.125f,0.75f,0f],left_rotation:{angle:0f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}},{id:&quot;minecraft:item_display&quot;,Tags:[&quot;ec_rig&quot;,&quot;ec_rig_leg_r&quot;],item_display:&quot;none&quot;,item:{id:&quot;minecraft:paper&quot;,count:1,components:{&quot;minecraft:item_model&quot;:&quot;ec:rig/limb&quot;}},transformation:{translation:[-0.125f,0.75f,0f],left_rotation:{angle:0f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}]}
+</code></pre>
+<p>뿌리는 E3처럼 아무것도 보이지 않는 <code>block_display</code> 이고, 부품 5개가 <code>Passengers</code> 로 타고 있습니다. 부품마다 다른 것은 태그, 모델 이름, <code>translation</code> 뿐입니다.</p>
+</li>
+<li>
+<p><code>/reload</code> 후 평평한 곳에서 실행합니다.</p>
+<pre><code class="language-mcfunction">function ec:rig/create
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 키 2칸짜리 병정이 서 있습니다. 다리(0~0.75), 몸통(0.75~1.5), 머리(1.5~2.0)가 틈 없이 이어지고 팔이 몸통 양옆에 붙어 늘어져 있습니다.</li>
+<li>호박 얼굴은 남쪽(+Z)을 봅니다. 2-3의 180° 회전 때문에 모델에서는 <code>north</code> 면에 얼굴을 붙였습니다.</li>
+</ul>
+</li>
+<li>
+<p>걷는 동작을 만듭니다. 키프레임은 둘입니다. 각도는 X축 회전이고, <strong>음수가 앞(+Z)으로</strong>, 양수가 뒤로 흔들립니다(늘어진 막대 기준). 파일은 <code>data/ec/function/rig/walk/</code> 아래에 둡니다.</p>
+<p><code>play.mcfunction</code>:</p>
+<pre><code class="language-mcfunction">tag @e[tag=ec_rig_root] remove ec_rig_pause
+schedule function ec:rig/walk/k0 1t
+</code></pre>
+<p><code>stop.mcfunction</code>:</p>
+<pre><code class="language-mcfunction">tag @e[tag=ec_rig_root] add ec_rig_pause
+</code></pre>
+<p><code>k0.mcfunction</code> — 왼팔·오른다리 앞으로:</p>
+<pre><code class="language-mcfunction">execute as @e[tag=ec_rig_arm_l] run data merge entity @s {start_interpolation:0,interpolation_duration:8,transformation:{translation:[0.375f,1.5f,0f],left_rotation:{angle:-0.6f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+execute as @e[tag=ec_rig_arm_r] run data merge entity @s {start_interpolation:0,interpolation_duration:8,transformation:{translation:[-0.375f,1.5f,0f],left_rotation:{angle:0.6f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+execute as @e[tag=ec_rig_leg_l] run data merge entity @s {start_interpolation:0,interpolation_duration:8,transformation:{translation:[0.125f,0.75f,0f],left_rotation:{angle:0.6f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+execute as @e[tag=ec_rig_leg_r] run data merge entity @s {start_interpolation:0,interpolation_duration:8,transformation:{translation:[-0.125f,0.75f,0f],left_rotation:{angle:-0.6f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+schedule function ec:rig/walk/c0 8t
+</code></pre>
+<p><code>c0.mcfunction</code>:</p>
+<pre><code class="language-mcfunction">execute if entity @e[tag=ec_rig_root,tag=!ec_rig_pause] run function ec:rig/walk/k1
+execute if entity @e[tag=ec_rig_root,tag=ec_rig_pause] run function ec:rig/walk/rest
+</code></pre>
+<p><code>k1.mcfunction</code> — 반대로:</p>
+<pre><code class="language-mcfunction">execute as @e[tag=ec_rig_arm_l] run data merge entity @s {start_interpolation:0,interpolation_duration:8,transformation:{translation:[0.375f,1.5f,0f],left_rotation:{angle:0.6f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+execute as @e[tag=ec_rig_arm_r] run data merge entity @s {start_interpolation:0,interpolation_duration:8,transformation:{translation:[-0.375f,1.5f,0f],left_rotation:{angle:-0.6f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+execute as @e[tag=ec_rig_leg_l] run data merge entity @s {start_interpolation:0,interpolation_duration:8,transformation:{translation:[0.125f,0.75f,0f],left_rotation:{angle:-0.6f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+execute as @e[tag=ec_rig_leg_r] run data merge entity @s {start_interpolation:0,interpolation_duration:8,transformation:{translation:[-0.125f,0.75f,0f],left_rotation:{angle:0.6f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+schedule function ec:rig/walk/c1 8t
+</code></pre>
+<p><code>c1.mcfunction</code>:</p>
+<pre><code class="language-mcfunction">execute if entity @e[tag=ec_rig_root,tag=!ec_rig_pause] run function ec:rig/walk/k0
+execute if entity @e[tag=ec_rig_root,tag=ec_rig_pause] run function ec:rig/walk/rest
+</code></pre>
+<p><code>rest.mcfunction</code> — 차렷 자세:</p>
+<pre><code class="language-mcfunction">execute as @e[tag=ec_rig_arm_l] run data merge entity @s {start_interpolation:0,interpolation_duration:5,transformation:{translation:[0.375f,1.5f,0f],left_rotation:{angle:0f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+execute as @e[tag=ec_rig_arm_r] run data merge entity @s {start_interpolation:0,interpolation_duration:5,transformation:{translation:[-0.375f,1.5f,0f],left_rotation:{angle:0f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+execute as @e[tag=ec_rig_leg_l] run data merge entity @s {start_interpolation:0,interpolation_duration:5,transformation:{translation:[0.125f,0.75f,0f],left_rotation:{angle:0f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+execute as @e[tag=ec_rig_leg_r] run data merge entity @s {start_interpolation:0,interpolation_duration:5,transformation:{translation:[-0.125f,0.75f,0f],left_rotation:{angle:0f,axis:[1f,0f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+</code></pre>
+<p>E4와 같은 구조입니다. 키프레임이 자세를 바꾸고 검문(<code>c0</code>, <code>c1</code>)을 예약하며, 검문이 일시정지 태그를 봅니다. 달라진 점은 멈출 때 <code>rest</code> 로 차렷 자세로 돌아간다는 것입니다. E3의 골렘과 달리 <code>translation</code> 이 관절 자리 그대로이고 각도 0 이 &quot;늘어뜨린 자세&quot;라서 숫자를 읽기 쉽습니다.</p>
+</li>
+<li>
+<p><code>/reload</code> 후 재생하고 멈춥니다.</p>
+<pre><code class="language-mcfunction">function ec:rig/walk/play
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 팔과 다리가 엇갈려 앞뒤로 흔들립니다(왼팔이 앞일 때 왼다리는 뒤). 팔은 어깨, 다리는 골반을 축으로 움직이고 몸통에서 떨어지지 않습니다.</li>
+</ul>
+<pre><code class="language-mcfunction">function ec:rig/walk/stop
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 하던 동작까지 마친 뒤 팔다리가 아래로 내려와 멈춥니다.</li>
+</ul>
+</li>
+</ol>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li>
+<p><strong>빛나는 머리.</strong> <code>body.json</code> 의 머리 요소에 <code>&quot;light_emission&quot;: 15</code> 를 추가합니다(<code>&quot;to&quot;: [...]</code> 줄 다음에 <code>&quot;light_emission&quot;: 15,</code>). F3+T 후 밤이나 동굴에서 보면 머리만 밝게 보입니다. 숫자를 5로 바꿔 차이를 봅니다.</p>
+</li>
+<li>
+<p><strong>기울어진 뿔.</strong> <code>body.json</code> 의 <code>elements</code> 에 셋째 요소를 추가합니다. 머리 위의 가는 막대를 Z축으로 22.5° 기울입니다.</p>
+<pre><code class="language-json">{
+  &quot;from&quot;: [7, 20, 7],
+  &quot;to&quot;: [9, 26, 9],
+  &quot;rotation&quot;: {&quot;origin&quot;: [8, 20, 8], &quot;axis&quot;: &quot;z&quot;, &quot;angle&quot;: 22.5},
+  &quot;faces&quot;: {
+    &quot;north&quot;: {&quot;uv&quot;: [0, 0, 2, 6], &quot;texture&quot;: &quot;#0&quot;},
+    &quot;south&quot;: {&quot;uv&quot;: [0, 0, 2, 6], &quot;texture&quot;: &quot;#0&quot;},
+    &quot;west&quot;: {&quot;uv&quot;: [0, 0, 2, 6], &quot;texture&quot;: &quot;#0&quot;},
+    &quot;east&quot;: {&quot;uv&quot;: [0, 0, 2, 6], &quot;texture&quot;: &quot;#0&quot;},
+    &quot;up&quot;: {&quot;uv&quot;: [0, 0, 2, 2], &quot;texture&quot;: &quot;#0&quot;}
+  }
+}
+</code></pre>
+<p>앞 요소의 닫는 <code>}</code> 뒤에 쉼표를 넣는 것을 잊지 않습니다. <code>down</code> 면은 머리에 가려지므로 뺐습니다. <code>angle</code> 을 -22.5 로 바꾸면 반대쪽으로 기웁니다.</p>
+</li>
+<li>
+<p><strong>달리기.</strong> <code>k0</code>, <code>k1</code> 의 각도 0.6 / -0.6 을 1.0 / -1.0 으로, 보간 시간과 <code>schedule</code> 시간 8 을 5 로 바꿉니다. 보간 시간과 예약 시간은 같이 바꿔야 합니다(E4).</p>
+</li>
+<li>
+<p><strong>(선택) Blockbench 로 부품 하나 바꾸기.</strong> Blockbench 로 팔 모델을 만들어 <code>limb.json</code> 대신 써 봅니다. 관절이 될 곳을 (8,8,8) 에 두고, 한 모델의 그림을 <code>block/</code> 끼리 또는 <code>item/</code> 끼리만 쓰는 것(2-1 버전 메모)을 지킵니다. 메뉴와 내보내기 절차는 이 수업에서 확인하지 못했으므로 도구의 안내를 따릅니다(미확인).</p>
+</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li><code>&quot;from&quot;: [0, 0, 0], &quot;to&quot;: [16, 32, 16]</code> 인 요소의 크기는 몇 칸입니까? 이 모델을 <code>item_display</code> 에 입혀 돌리면 어디를 축으로 돕니까?
+<ul>
+<li>답: 가로 1칸, 높이 2칸, 세로 1칸. 모델의 (8,8,8), 즉 아래에서 반 칸 올라온 가운데 지점을 축으로 돕니다.</li>
+</ul>
+</li>
+<li>직육면체의 한 면이 게임에서 뚫려 보입니다. 모델 파일에서 무엇을 확인해야 합니까?
+<ul>
+<li>답: <code>faces</code> 에 그 방향(<code>down</code>/<code>up</code>/<code>north</code>/<code>south</code>/<code>west</code>/<code>east</code>)이 적혀 있는지. 적지 않은 면은 그려지지 않습니다.</li>
+</ul>
+</li>
+<li>부품 개체의 NBT 에 <code>item_display:&quot;none&quot;</code> 을 적는 이유는 무엇입니까?
+<ul>
+<li>답: 모델 파일의 <code>display</code>(손·보관함·바닥용 변형)를 적용하지 않고, <code>transformation</code> 에 적은 크기와 위치 그대로 보이게 하려고.</li>
+</ul>
+</li>
+<li>E3의 블록 조각 방식과 비교해 부품 모델 방식의 장점과 단점을 하나씩 말해 보세요.
+<ul>
+<li>답: 장점 — 부품 하나에 직육면체를 얼마든지 넣을 수 있어 개체 수가 적고, 관절 위치를 모델에서 정할 수 있으며, 그림을 마음대로 입힐 수 있습니다. 단점 — 리소스팩이 있어야 보이고(없으면 종이로 보임), 모델 파일을 따로 만들어야 합니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li>확인: 모델 파일 <code>elements</code>/<code>from</code>/<code>to</code>/<code>faces</code>/<code>uv</code>/<code>rotation</code>/<code>display</code> 형식, 좌표 범위 -16~32, 적지 않은 면은 그려지지 않음, <code>texture_size</code>·요소 <code>name</code> 은 게임이 무시(위키 Model).</li>
+<li>확인: <code>light_emission</code> 1.21.2 추가, <code>items/</code> 정의 1.21.4 추가(그 뒤로 정의가 가리키는 모델만 쓰임), <code>item_model</code> 컴포넌트 1.21.2 추가, 리소스팩 형식 104(D6).</li>
+<li>확인: Blockbench 는 무료 오픈 소스 모델 편집기이며 설치형·웹 앱이 있음(공식 사이트).</li>
+<li>확인: <code>item_display</code> 의 회전 중심은 모델 가운데 (8,8,8), 아이템은 Y축 180° 돌려 그려짐(위키 Display, 23w16a). 1.21.11 부터 한 아이템 모델의 그림은 같은 아틀라스에서만. <code>textures/entity/</code> 그림은 아틀라스 파일에 올려야 쓸 수 있음(원본 <code>atlases/items.json</code>).</li>
+<li>미확인: 아이템 모델에서 요소 <code>rotation</code> 각도 제한과 <code>shade</code> 의 26.4 동작, Blockbench 의 메뉴·내보내기 절차, 이 회차 실습 전체의 실제 모습(게임에서 실행해 보지 못함. 회전 방향 &quot;음수가 앞&quot;은 계산으로만 확인).</li>
+<li>옛 버전: 1.21.3 까지는 <code>items/</code> 정의가 없어 <code>custom_model_data</code> 숫자와 모델 <code>overrides</code> 로 모델을 골랐습니다. 1.19.3 까지는 디스플레이 개체가 없어 갑옷 거치대의 머리에 모델 아이템을 씌워 같은 일을 했습니다.</li>
+</ul>
+<nav class="bottom"><a href="E7.html">← E7</a><a href="index.html">목차</a><a href="E9.html">E9 →</a></nav></main></body></html>

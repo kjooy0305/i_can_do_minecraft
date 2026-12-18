@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C1 베드락 탈출맵 3 해부와 데이터팩 폴더</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="B7.html">← B7</a><a href="index.html">목차</a><a href="C2.html">C2 →</a></nav><h1>C1 베드락 탈출맵 3 해부와 데이터팩 폴더</h1>
+<ul>
+<li>구간: C. 데이터팩 입문</li>
+<li>교재: 베드락 탈출맵 3 (원본 26.1.2, 데이터팩 형식 101)</li>
+<li>이번에 새로 배우는 것: 데이터팩이라는 개념, 데이터팩 폴더 구조(<code>pack.mcmeta</code>, <code>data/&lt;네임스페이스&gt;/</code>), 네임스페이스, 팩 형식 번호(<code>min_format</code>/<code>max_format</code>), <code>/datapack list|enable|disable</code>, <code>/reload</code></li>
+<li>미리 알아야 하는 것: A1(명령어 입력, 명령어 허용 켜기), B1(명령 블록이 무엇인지), B2(명령 블록 3종)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 명령 블록의 한계와 데이터팩</h3>
+<p>B 구간에서는 명령어를 명령 블록에 넣어서 맵을 만들었습니다. 명령 블록은 눈에 보이고 바로 고칠 수 있어서 좋지만, 명령어가 수백 개로 늘어나면 다음 문제가 생깁니다.</p>
+<ul>
+<li>블록을 하나씩 열어 봐야 내용을 알 수 있습니다.</li>
+<li>순서를 바꾸려면 블록을 다시 깔아야 합니다.</li>
+<li>다른 월드로 옮기기 어렵습니다.</li>
+</ul>
+<p><strong>데이터팩</strong>은 명령어와 게임 데이터를 <strong>파일</strong>로 적어 월드에 넣는 방법입니다. 메모장 같은 글 편집기로 파일을 쓰고, 그 파일들을 정해진 모양의 폴더에 담아 월드 폴더 안에 넣으면 게임이 읽어 줍니다. 명령 블록 수백 개가 글 파일 몇 개로 바뀐다고 생각하면 됩니다.</p>
+<p>데이터팩에 넣을 수 있는 것은 여러 가지인데, C 구간에서는 세 가지만 다룹니다.</p>
+<table>
+<thead>
+<tr>
+<th>넣는 것</th>
+<th>폴더 이름</th>
+<th>배우는 회차</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>함수(명령어 묶음 파일)</td>
+<td><code>function</code></td>
+<td>C2</td>
+</tr>
+<tr>
+<td>태그(파일 이름 목록)</td>
+<td><code>tags</code></td>
+<td>C2, C5</td>
+</tr>
+<tr>
+<td>대화 상자(버튼 메뉴 화면)</td>
+<td><code>dialog</code></td>
+<td>C5</td>
+</tr>
+</tbody>
+</table>
+<h3>1-2. 데이터팩 폴더의 모양</h3>
+<p>데이터팩 하나는 폴더 하나입니다. 모양은 항상 이렇습니다.</p>
+<pre><code>&lt;팩 폴더&gt;/
+├─ pack.mcmeta            ← 팩 설명서. 이 파일이 있어야 데이터팩으로 인정됩니다.
+└─ data/
+   └─ &lt;네임스페이스&gt;/
+      ├─ function/        ← 함수 파일 (.mcfunction)
+      ├─ dialog/          ← 대화 상자 파일 (.json)
+      └─ tags/
+         └─ function/     ← 함수 태그 파일 (.json)
+</code></pre>
+<ul>
+<li><strong><code>pack.mcmeta</code></strong>: 팩의 설명과 &quot;어느 게임 버전용인지&quot;를 적는 파일입니다. 필수입니다.</li>
+<li><strong>네임스페이스</strong>: 내 파일에 붙는 &quot;성(姓)&quot;입니다. 다른 사람의 팩과 파일 이름이 겹치지 않게 해 줍니다. 영어 소문자, 숫자, 밑줄(<code>_</code>), 하이픈(<code>-</code>), 마침표(<code>.</code>)만 쓸 수 있습니다. 한글과 대문자는 쓸 수 없습니다.</li>
+<li>게임이 원래 가지고 있는 네임스페이스는 <code>minecraft</code> 입니다. <code>data/minecraft/</code> 아래에 파일을 넣으면 &quot;게임 기본 기능에 끼워 넣는다&quot;는 뜻이 됩니다(C2에서 씁니다).</li>
+<li>팩 안의 파일을 가리킬 때는 <code>네임스페이스:파일이름</code> 이라고 씁니다. 예: <code>data/bedrock/function/reset.mcfunction</code> → <code>bedrock:reset</code>.</li>
+</ul>
+<h3>1-3. 팩 형식 번호</h3>
+<p>게임이 판올림될 때마다 데이터팩 규칙이 조금씩 바뀝니다. 그래서 게임 버전마다 <strong>데이터팩 형식 번호</strong>가 있고, <code>pack.mcmeta</code> 에 &quot;이 팩은 몇 번 형식용&quot;이라고 적습니다.</p>
+<table>
+<thead>
+<tr>
+<th>게임 버전</th>
+<th>데이터팩 형식</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1.21</td>
+<td>48</td>
+</tr>
+<tr>
+<td>1.21.6</td>
+<td>80</td>
+</tr>
+<tr>
+<td>1.21.9</td>
+<td>88</td>
+</tr>
+<tr>
+<td>26.1 ~ 26.1.2</td>
+<td>101</td>
+</tr>
+<tr>
+<td>26.2</td>
+<td>107</td>
+</tr>
+<tr>
+<td>26.3</td>
+<td>121</td>
+</tr>
+<tr>
+<td><strong>26.4</strong></td>
+<td><strong>129</strong></td>
+</tr>
+</tbody>
+</table>
+<p>우리는 26.4를 쓰므로 항상 129를 적습니다.</p>
+<h3>1-4. 팩을 다루는 명령어</h3>
+<ul>
+<li><code>/reload</code> : 데이터팩 파일을 디스크에서 다시 읽습니다. 파일을 고친 뒤에는 이 명령어를 쳐야 반영됩니다. 처음 보는 팩 폴더가 생겼으면 찾아서 켜 줍니다.</li>
+<li><code>/datapack list</code> : 켜진 팩과 꺼진 팩을 보여 줍니다.</li>
+<li><code>/datapack disable &lt;팩 이름&gt;</code> : 팩을 끕니다.</li>
+<li><code>/datapack enable &lt;팩 이름&gt;</code> : 팩을 켭니다.</li>
+</ul>
+<p>월드 폴더에 넣은 팩의 이름은 <code>file/&lt;폴더 이름&gt;</code> 입니다. <code>/</code> 가 들어 있어서 명령어에 쓸 때는 큰따옴표로 감쌉니다. 예: <code>/datapack disable &quot;file/c_class&quot;</code>.</p>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 맵이 하는 일</h3>
+<p>&quot;베드락 탈출맵 3&quot;은 좁은 방 안에서 주어진 도구로 방법을 찾아 빠져나가는 퍼즐 맵입니다. 이 맵의 데이터팩이 맡은 일은 퍼즐 자체가 아니라 <strong>편의 기능</strong>입니다.</p>
+<ol>
+<li>G 키(빠른 동작 키)를 누르면 <strong>메뉴</strong>가 열립니다: 맵 설명, 기타 옵션, 저장, 불러오기, 초기화.</li>
+<li><strong>저장</strong>: 지금 방의 블록 전체, 떨어진 아이템, 소지품, 내 위치를 슬롯 6개 중 하나에 보관합니다.</li>
+<li><strong>불러오기</strong>: 슬롯에 보관한 상태로 방을 되돌립니다.</li>
+<li><strong>초기화</strong>: 방을 처음 상태로 되돌립니다.</li>
+<li>매 순간(1초에 20번) 돌아가며 야간 투시 같은 효과를 유지하고, 떨어진 아이템을 블록 한가운데로 옮기는 등의 잔일을 합니다.</li>
+</ol>
+<h3>2-2. 팩 안의 파일 전체</h3>
+<p>교재 팩 폴더 이름은 <code>bedrock</code> 이고 네임스페이스도 <code>bedrock</code> 입니다. 파일은 28개뿐입니다.</p>
+<pre><code>bedrock/
+├─ pack.mcmeta
+├─ spyglass.json                 (게임이 읽지 않는 파일. 제작자가 쓴 편집기 도구의 설정)
+└─ data/
+   ├─ bedrock/
+   │  ├─ dialog/    expl.json  main.json  options.json
+   │  └─ function/  tick  join  reset  clear  barrier_show
+   │                save  save_entity  save_inventory  save_dialog  last_save_text
+   │                load  load_entity  load_inventory  load_dialog
+   │                load_effect  load_effect_sub  load_damage
+   │                health  health_revert  item_frame_normalize      (모두 .mcfunction)
+   └─ minecraft/
+      └─ tags/
+         ├─ dialog/    quick_actions.json
+         └─ function/  load.json  tick.json
+</code></pre>
+<p>함수 20개의 역할을 묶어 보면 다음과 같습니다. 지금은 &quot;이런 것이 있구나&quot; 정도로 읽으면 됩니다. C2~C5에서 하나씩 뜯어 봅니다.</p>
+<table>
+<thead>
+<tr>
+<th>묶음</th>
+<th>함수</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>매 틱 반복</td>
+<td><code>tick</code></td>
+<td>메뉴 버튼이 눌렸는지 확인해 해당 함수 실행, 새로 들어온 플레이어 처리, 효과 유지, 40틱마다 <code>barrier_show</code> 실행</td>
+</tr>
+<tr>
+<td>시작</td>
+<td><code>join</code>, <code>reset</code></td>
+<td>처음 들어온 플레이어에게 안내를 띄우고 방을 처음 상태로 만듦</td>
+</tr>
+<tr>
+<td>저장</td>
+<td><code>save</code>, <code>save_entity</code>, <code>save_inventory</code>, <code>last_save_text</code></td>
+<td>방 블록을 복사해 두고, 개체·소지품·위치를 보관</td>
+</tr>
+<tr>
+<td>불러오기</td>
+<td><code>load</code>, <code>load_entity</code>, <code>load_inventory</code>, <code>load_effect</code>, <code>load_effect_sub</code>, <code>load_damage</code>, <code>health</code>, <code>health_revert</code>, <code>item_frame_normalize</code></td>
+<td>보관한 것을 되돌림</td>
+</tr>
+<tr>
+<td>메뉴 화면</td>
+<td><code>save_dialog</code>, <code>load_dialog</code> (+ <code>dialog/</code> 파일 3개)</td>
+<td>슬롯 고르는 화면을 띄움</td>
+</tr>
+<tr>
+<td>기타</td>
+<td><code>barrier_show</code>, <code>clear</code></td>
+<td>보이지 않는 방벽 위치에 표시 입자를 띄움 / 클리어 연출과 플레이 시간 계산</td>
+</tr>
+</tbody>
+</table>
+<p>전체 흐름은 이렇습니다.</p>
+<pre><code>[플레이어가 G 키] → dialog/main.json 화면 → 버튼을 누름
+      → 버튼이 플레이어의 점수(trigger)를 특정 숫자로 바꿈
+      → tick 함수가 매 틱 그 점수를 보고 있다가 해당 함수를 실행 (save, load, reset ...)
+      → 점수를 다시 0으로 되돌림
+</code></pre>
+<p>&quot;보관&quot;에 쓰는 장소는 세 가지입니다.</p>
+<ul>
+<li><strong>월드의 빈 공간</strong>: 방 블록 전체를 <code>clone</code> 으로 다른 좌표에 복사해 둡니다(B5에서 배운 <code>clone</code>). 소지품은 그 근처에 놓은 상자에 넣어 둡니다.</li>
+<li><strong>marker 개체</strong>: 눈에 보이지 않는 표식 개체를 소환해 &quot;여기에 이런 아이템이 떨어져 있었다&quot;를 적어 둡니다(개체에 데이터를 적는 방법은 C3, marker 자체는 C7).</li>
+<li><strong>저장소(storage)</strong>: 어느 개체에도 붙지 않은 자유로운 데이터 보관함입니다(C3).</li>
+</ul>
+<p>한 가지 더 알아 둘 점이 있습니다. 이 팩의 함수는 <code>trigger</code>, <code>var</code>, <code>join</code> 이라는 스코어보드 목표를 쓰는데, 팩 안 어디에도 <code>scoreboard objectives add</code> 가 없습니다. 목표는 제작자가 월드에서 직접 만들어 두었고 월드 저장 파일(<code>scoreboard.dat</code>)에 들어 있습니다. 즉 <strong>이 데이터팩만 다른 월드로 옮기면 동작하지 않습니다.</strong> 우리가 만들 팩은 C2에서 목표를 팩이 스스로 만들도록 합니다.</p>
+<h3>2-3. pack.mcmeta</h3>
+<p><strong>원본: 베드락 탈출맵 3 (26.1.2 버전 코드)</strong> — <code>pack.mcmeta</code></p>
+<pre><code class="language-json">{
+  &quot;pack&quot;: {
+    &quot;description&quot;: &quot;custom&quot;,
+    &quot;min_format&quot;: 101,
+    &quot;max_format&quot;: 101
+  },
+    &quot;filter&quot; : {
+        &quot;block&quot;: [
+        {
+            &quot;namespace&quot;: &quot;minecraft&quot;,
+            &quot;path&quot;: &quot;advancement&quot;
+        }
+    ] 
+    }
+}
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>파일 전체가 <code>{ }</code> 로 감싼 JSON 형식입니다. JSON은 <code>&quot;이름&quot;: 값</code> 을 쉼표로 나열하는 글 형식입니다. 쉼표나 따옴표가 하나만 빠져도 파일 전체를 읽지 못합니다.</li>
+<li><code>&quot;pack&quot;</code> : 필수 항목입니다.
+<ul>
+<li><code>&quot;description&quot;: &quot;custom&quot;</code> : 팩 설명입니다. <code>/datapack list</code> 에서 팩 이름에 마우스를 올리면 보입니다.</li>
+<li><code>&quot;min_format&quot;: 101</code>, <code>&quot;max_format&quot;: 101</code> : &quot;형식 101부터 101까지 지원한다&quot;, 즉 26.1 계열 전용이라는 뜻입니다.</li>
+</ul>
+</li>
+<li><code>&quot;filter&quot;</code> : 선택 항목입니다. 이 팩보다 먼저 읽힌 팩(게임 기본 데이터 포함)의 파일 중 일부를 &quot;없는 것으로&quot; 만듭니다. 여기서는 네임스페이스 <code>minecraft</code> 의 <code>advancement</code>(발전 과제) 파일을 막았습니다. 맵을 하는 중에 &quot;돌 시대&quot; 같은 기본 발전 과제 알림이 뜨지 않게 하려는 것으로 보입니다. 발전 과제는 D2에서 배우므로 지금은 &quot;기본 발전 과제를 꺼 두었다&quot;는 뜻만 알면 됩니다. 실습에서는 쓰지 않습니다.</li>
+<li>읽을거리: <code>pack.mcmeta</code> 에는 <code>pack</code> 말고도 두 가지 선택 항목이 있습니다. 2-3에서 본 <code>filter</code> 는 다른 맵도 같은 용도로 씁니다(구라스마스 26.3의 <code>gun/pack.mcmeta</code> 에도 기본 발전 과제를 막는 <code>&quot;path&quot;:&quot;advancement/.*&quot;</code> 가 있습니다). <code>overlays</code> 는 게임 버전에 따라 팩의 일부 폴더를 바꿔 끼우는 항목으로, 여러 버전을 한 팩으로 지원할 때 씁니다(1.20.2에서 추가, D6에서 다시 나옵니다). 둘 다 이 구간의 실습에서는 쓰지 않습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>min_format</code>/<code>max_format</code> 은 1.21.9(스냅숏 25w31a)에서 생겼습니다. 그 전에는 <code>&quot;pack_format&quot;: 48</code> 처럼 번호 하나만 적었습니다. (확인: minecraft.wiki &quot;Pack format&quot;)</li>
+<li>형식 번호: 26.1~26.1.2 = 101, 26.4 = 129. (확인: 같은 문서)</li>
+<li>위키 예시는 <code>[88, 0]</code> 처럼 <code>[큰 번호, 작은 번호]</code> 목록으로도 적습니다. 원본처럼 정수 하나로 적는 것도 실제 26.1.2 맵에서 쓰이고 있으므로 통합니다.</li>
+<li>26.4에서 다른 점: 숫자만 129로 바꾸면 됩니다. 원본 팩(101)을 26.4 월드에 그대로 넣으면 &quot;다른 버전용&quot; 경고가 붙을 것이고, 그대로 동작하는지는 <strong>미확인 — 직접 실행해 확인 필요</strong>입니다.</li>
+<li><code>filter</code> 는 1.19에서 추가되었습니다(확인: minecraft.wiki &quot;Data pack&quot;). <code>namespace</code> 와 <code>path</code> 는 정규식입니다(확인: minecraft.wiki &quot;Pack.mcmeta&quot;). 경로의 일부만 맞아도 되는지 전체가 맞아야 하는지는 미확인입니다.</li>
+</ul>
+<h3>2-4. 폴더 이름에 관한 버전 메모</h3>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>1.21(스냅숏 24w21a)부터 폴더 이름이 단수형입니다: <code>function</code>, <code>tags/function</code>. 그 전(1.13~1.20.6)에는 <code>functions</code>, <code>tags/functions</code> 였습니다. 인터넷의 옛 강좌를 따라 <code>functions</code> 로 만들면 26.4에서는 함수가 읽히지 않습니다. (확인: minecraft.wiki &quot;Function (Java Edition)&quot; 역사 항목)</li>
+<li><code>dialog</code> 폴더는 1.21.6에서 생겼습니다(확인, C5에서 자세히).</li>
+<li>월드 저장 폴더 안의 <code>scoreboard.dat</code> 위치는 원본 맵(26.1.2)에서 <code>data/minecraft/scoreboard.dat</code> 입니다. 이전 버전에서는 <code>data/scoreboard.dat</code> 였습니다(이전 위치는 미확인, 실습과 무관).</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>C1~C5 내내 쓸 연습용 월드와 팩 <code>c_class</code> 를 만듭니다. 네임스페이스는 <code>cc</code> 로 합니다.</p>
+<p><strong>1단계. 연습 월드 만들기</strong></p>
+<p>싱글플레이 → 새로운 월드 만들기 → 이름 <code>C연습</code>, 게임 모드 크리에이티브, 명령어 허용 켬, 월드 유형은 &quot;완전한 평지&quot;를 권합니다. 월드에 들어갔다가 <strong>Esc → 저장하고 나가기</strong>로 나옵니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 월드 목록에 <code>C연습</code> 이 보입니다.</li>
+</ul>
+<p><strong>2단계. 월드 폴더 열기</strong></p>
+<p>월드 목록에서 <code>C연습</code> 을 한 번 눌러 고르고 → <strong>수정</strong> → <strong>월드 폴더 열기</strong>. 탐색기 창이 열립니다. 그 안에 <code>datapacks</code> 폴더가 있습니다(없으면 직접 만듭니다).</p>
+<ul>
+<li>이렇게 보이면 성공: <code>level.dat</code> 파일과 <code>datapacks</code> 폴더가 같은 곳에 보입니다.</li>
+</ul>
+<p><strong>3단계. 팩 폴더 만들기</strong></p>
+<p><code>datapacks</code> 안에 아래 모양으로 폴더를 만듭니다. 폴더 이름은 모두 영어 소문자입니다.</p>
+<pre><code>datapacks/
+└─ c_class/
+   └─ data/
+      └─ cc/
+         └─ function/
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>datapacks/c_class/data/cc/function</code> 까지 들어갈 수 있습니다(안은 비어 있습니다).</li>
+</ul>
+<p><strong>4단계. pack.mcmeta 쓰기</strong></p>
+<p><code>c_class</code> 폴더 바로 안(<code>data</code> 폴더 옆)에 새 텍스트 파일을 만들고 이름을 <code>pack.mcmeta</code> 로 바꿉니다. 내용은 다음과 같습니다.</p>
+<pre><code class="language-json">{
+  &quot;pack&quot;: {
+    &quot;description&quot;: &quot;C 구간 연습 팩&quot;,
+    &quot;min_format&quot;: 129,
+    &quot;max_format&quot;: 129
+  }
+}
+</code></pre>
+<p>주의할 점:</p>
+<ul>
+<li>
+<p>파일 이름이 <code>pack.mcmeta.txt</code> 가 되면 안 됩니다. 윈도우 탐색기에서 <strong>보기 → 파일 확장명</strong>을 켜고 확인합니다.</p>
+</li>
+<li>
+<p>저장할 때 인코딩은 UTF-8 로 합니다(메모장의 기본값입니다). 한글 설명이 깨지지 않게 하기 위해서입니다.</p>
+</li>
+<li>
+<p>이렇게 보이면 성공: <code>c_class</code> 폴더 안에 <code>data</code> 폴더와 <code>pack.mcmeta</code> 파일 두 개가 나란히 있습니다.</p>
+</li>
+</ul>
+<p><strong>5단계. 게임에서 확인하기</strong></p>
+<p><code>C연습</code> 월드에 들어가서 채팅창에 입력합니다.</p>
+<pre><code>/datapack list
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 켜진 데이터 팩 목록에 <code>[file/c_class (world)]</code> 가 있습니다. 이름에 마우스를 올리면 &quot;C 구간 연습 팩&quot;이 보입니다.</li>
+<li>목록에 없으면: <code>pack.mcmeta</code> 의 위치(반드시 <code>c_class</code> 바로 안), 확장자, 쉼표와 따옴표를 다시 확인하고 <code>/reload</code> 를 친 뒤 다시 <code>/datapack list</code> 를 칩니다.</li>
+</ul>
+<p><strong>6단계. 끄고 켜 보기</strong></p>
+<pre><code>/datapack disable &quot;file/c_class&quot;
+/datapack list
+/datapack enable &quot;file/c_class&quot;
+/datapack list
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 끈 뒤에는 <code>file/c_class</code> 가 &quot;사용 가능한(꺼진)&quot; 쪽 목록으로 옮겨 가고, 켠 뒤에는 다시 켜진 쪽 목록으로 돌아옵니다.</li>
+</ul>
+<p><strong>7단계. 월드를 연 채로 고치고 <code>/reload</code></strong></p>
+<p>게임을 끄지 않은 채로 <code>pack.mcmeta</code> 의 설명을 <code>&quot;C 구간 연습 팩 (수정)&quot;</code> 으로 바꿔 저장하고 게임에서 입력합니다.</p>
+<pre><code>/reload
+/datapack list
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 팩 이름에 마우스를 올렸을 때 바뀐 설명이 보입니다. 앞으로 파일을 고칠 때마다 &quot;저장 → <code>/reload</code>&quot;를 반복합니다.</li>
+<li>설명이 그대로면: 설명 글은 팩 목록을 새로 훑을 때 갱신됩니다. 월드를 나갔다 들어와서 확인합니다(이 갱신 시점은 미확인 — 직접 실행해 확인 필요).</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li><strong>일부러 고장 내기</strong>: <code>pack.mcmeta</code> 에서 <code>&quot;min_format&quot;: 129,</code> 끝의 쉼표를 지우고 <code>/reload</code> → <code>/datapack list</code> 를 해 봅니다. 팩이 어떻게 되는지 보고, 쉼표를 되돌려 고칩니다. JSON 실수가 어떤 증상으로 나타나는지 익혀 두는 연습입니다.</li>
+<li><strong>형식 번호 바꿔 보기</strong>: 두 숫자를 원본처럼 <code>101</code> 로 바꾸고 월드를 나갔다가, 월드 만들기 화면의 &quot;데이터 팩&quot; 버튼이나 <code>/datapack list</code> 에서 팩이 어떻게 표시되는지 봅니다. 확인 후 반드시 129로 되돌립니다. (표시 방식은 미확인 — 직접 실행해 확인 필요)</li>
+<li><strong>명령어로 팩 만들기</strong>: 1.21.6부터 <code>/datapack create &lt;id&gt; &lt;설명&gt;</code> 으로 빈 팩 폴더를 게임이 만들어 줍니다(문법 확인: minecraft.wiki &quot;Commands/datapack&quot;). <code>/datapack create c_test &quot;명령어로 만든 팩&quot;</code> 을 입력하고 <code>datapacks</code> 폴더에 무엇이 생겼는지, 그 안의 <code>pack.mcmeta</code> 가 어떤 내용인지 열어 봅니다. 본 뒤에는 <code>c_test</code> 폴더를 지웁니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<p><strong>문제 1.</strong> 데이터팩 폴더에 반드시 있어야 하는 파일 하나는 무엇이고, 어디에 두어야 합니까?</p>
+<blockquote>
+<p>정답: <code>pack.mcmeta</code>. 팩 폴더 바로 안(<code>data</code> 폴더와 같은 위치)에 둡니다.</p>
+</blockquote>
+<p><strong>문제 2.</strong> 파일 <code>datapacks/c_class/data/cc/function/hello.mcfunction</code> 을 명령어에서 가리킬 때 쓰는 이름은 무엇입니까?</p>
+<blockquote>
+<p>정답: <code>cc:hello</code> (네임스페이스 <code>cc</code> + 파일 이름 <code>hello</code>).</p>
+</blockquote>
+<p><strong>문제 3.</strong> 원본 팩의 <code>min_format</code>/<code>max_format</code> 은 101입니다. 26.4용 팩에는 몇을 적습니까? 또 1.21.9보다 옛 버전에서는 이 자리에 어떤 항목을 썼습니까?</p>
+<blockquote>
+<p>정답: 129. 옛 버전에서는 <code>pack_format</code> 하나를 썼습니다.</p>
+</blockquote>
+<p><strong>문제 4.</strong> 베드락 탈출맵 3의 데이터팩만 복사해 새 월드에 넣으면 왜 제대로 동작하지 않습니까?</p>
+<blockquote>
+<p>정답: 함수들이 쓰는 스코어보드 목표(<code>trigger</code>, <code>var</code>, <code>join</code>)를 팩이 만들지 않고 원래 월드에 미리 만들어 두었기 때문입니다. 저장에 쓰는 블록 구역도 원래 월드의 좌표에 맞춰져 있습니다.</p>
+</blockquote>
+<h2>6. 버전 메모 모음</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>이전 버전</th>
+<th>원본(26.1.2)</th>
+<th>26.4</th>
+<th>확인</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>데이터팩 형식 번호</td>
+<td>1.21 = 48, 1.21.6 = 80, 1.21.9 = 88</td>
+<td>101</td>
+<td>129</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>형식 적는 법</td>
+<td>1.21.9 전: <code>pack_format</code></td>
+<td><code>min_format</code>/<code>max_format</code></td>
+<td>같음</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>함수 폴더 이름</td>
+<td>1.21 전: <code>functions</code>, <code>tags/functions</code></td>
+<td><code>function</code>, <code>tags/function</code></td>
+<td>같음</td>
+<td>확인</td>
+</tr>
+<tr>
+<td><code>dialog</code> 폴더</td>
+<td>1.21.6에서 추가</td>
+<td>있음</td>
+<td>있음</td>
+<td>확인</td>
+</tr>
+<tr>
+<td><code>filter</code></td>
+<td>1.19에서 추가</td>
+<td>사용</td>
+<td>실습에서 안 씀</td>
+<td>추가 시점과 <code>path</code> 가 정규식이라는 점 확인, 부분 일치인지 전체 일치인지는 미확인</td>
+</tr>
+<tr>
+<td><code>/datapack create</code></td>
+<td>1.21.6에서 추가</td>
+<td>—</td>
+<td>사용 가능</td>
+<td>문법 확인, 실행 미확인</td>
+</tr>
+<tr>
+<td>원본 팩을 26.4에 그대로 넣기</td>
+<td>—</td>
+<td>—</td>
+<td>경고 표시·동작 여부</td>
+<td>미확인</td>
+</tr>
+</tbody>
+</table>
+<nav class="bottom"><a href="B7.html">← B7</a><a href="index.html">목차</a><a href="C2.html">C2 →</a></nav></main></body></html>

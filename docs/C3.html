@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C3 data 명령어, 저장소, execute store</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="C2.html">← C2</a><a href="index.html">목차</a><a href="C4.html">C4 →</a></nav><h1>C3 data 명령어, 저장소, execute store</h1>
+<ul>
+<li>구간: C. 데이터팩 입문</li>
+<li>교재: 베드락 탈출맵 3 (원본 26.1.2, 데이터팩 형식 101)</li>
+<li>이번에 새로 배우는 것: NBT 데이터와 자료형(<code>1b</code>, <code>1</code>, <code>1.0f</code>, <code>1.0d</code>, <code>&quot;글&quot;</code>, <code>[목록]</code>, <code>{묶음}</code>), NBT 경로(<code>a.b</code>, <code>a[0]</code>), <code>/data get</code>, <code>/data merge</code>, <code>/data modify ... set value|set from</code>, <code>/data remove</code>, 저장소(storage), <code>execute store result|success</code>, <code>execute if|unless data</code>, <code>scoreboard players get</code> 의 결과 숫자를 <code>store</code> 로 받기</li>
+<li>미리 알아야 하는 것: C2(함수, tick 태그, <code>tag</code>), B3(<code>execute as/at/if/unless/run</code>), B4(스코어보드 목표와 점수), A2(선택자)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. NBT — 개체와 블록에 붙어 있는 데이터</h3>
+<p>게임 속 모든 개체(플레이어, 돼지, 떨어진 아이템, 화살)와 일부 블록(상자, 표지판)은 자기 상태를 적은 데이터 묶음을 가지고 있습니다. 이것을 <strong>NBT</strong>라고 부릅니다. 예를 들어 돼지는 &quot;체력 10&quot;, &quot;위치 [3.5, -60, 8.5]&quot;, &quot;불타는 중 아님&quot; 같은 값을 가지고 있습니다.</p>
+<p>값에는 종류(자료형)가 있고, 적는 모양으로 구별합니다.</p>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>적는 모양</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>바이트(작은 정수, 참/거짓에도 씀)</td>
+<td>숫자 뒤에 <code>b</code></td>
+<td><code>1b</code>(참), <code>0b</code>(거짓)</td>
+</tr>
+<tr>
+<td>정수</td>
+<td>숫자만</td>
+<td><code>200</code></td>
+</tr>
+<tr>
+<td>실수(float)</td>
+<td>숫자 뒤에 <code>f</code></td>
+<td><code>10.0f</code></td>
+</tr>
+<tr>
+<td>실수(double, 더 정밀)</td>
+<td>숫자 뒤에 <code>d</code></td>
+<td><code>0.17d</code></td>
+</tr>
+<tr>
+<td>문자열</td>
+<td>큰따옴표</td>
+<td><code>&quot;저장됨.&quot;</code></td>
+</tr>
+<tr>
+<td>목록</td>
+<td>대괄호</td>
+<td><code>[0d,0.17d,0d]</code></td>
+</tr>
+<tr>
+<td>묶음(compound)</td>
+<td>중괄호 안에 <code>이름:값</code></td>
+<td><code>{Age:200}</code></td>
+</tr>
+</tbody>
+</table>
+<p>이렇게 적은 글을 SNBT라고 합니다. 묶음 안에 묶음이나 목록을 넣을 수 있습니다.</p>
+<h3>1-2. NBT 경로 — 값의 주소</h3>
+<p>묶음 안의 값 하나를 가리키는 주소가 <strong>경로</strong>입니다.</p>
+<ul>
+<li><code>Health</code> : 맨 바깥 묶음의 <code>Health</code></li>
+<li><code>SelectedItem.id</code> : <code>SelectedItem</code> 묶음 안의 <code>id</code> (점으로 안쪽으로 들어감)</li>
+<li><code>Pos[0]</code> : <code>Pos</code> 목록의 첫 번째 값 (번호는 0부터)</li>
+</ul>
+<p>대소문자를 구별합니다. <code>Health</code> 와 <code>health</code> 는 다른 이름입니다.</p>
+<h3>1-3. data 명령어 네 가지</h3>
+<p>데이터가 있는 곳은 세 종류이고, 명령어에서 이렇게 적습니다: <code>entity &lt;개체 하나&gt;</code>, <code>block &lt;좌표&gt;</code>, <code>storage &lt;이름&gt;</code>.</p>
+<pre><code>data get    &lt;곳&gt; [경로] [배율]          값을 읽음
+data merge  &lt;곳&gt; &lt;묶음&gt;                 묶음에 적은 값들을 한꺼번에 덮어씀
+data modify &lt;곳&gt; &lt;경로&gt; set value &lt;값&gt;  경로 하나에 값을 써넣음
+data modify &lt;곳&gt; &lt;경로&gt; set from &lt;다른 곳&gt; &lt;경로&gt;   다른 데서 복사해 옴
+data remove &lt;곳&gt; &lt;경로&gt;                 값을 지움
+</code></pre>
+<ul>
+<li><code>data get</code> 은 채팅에 값을 보여 줍니다. 동시에 &quot;결과 숫자&quot;도 냅니다. 숫자 값이면 그 수를 <strong>내림</strong>한 정수(배율을 적으면 곱한 뒤 내림), 문자열이면 글자 수, 목록이면 항목 수입니다. 이 결과 숫자는 1-5의 <code>execute store</code> 에서 씁니다.</li>
+<li><code>data modify</code> 에는 <code>set</code> 말고 <code>append</code>, <code>prepend</code>, <code>insert</code>, <code>merge</code> 도 있습니다(목록에 추가하는 용도). 이 구간에서는 <code>set</code> 만 씁니다.</li>
+<li><strong>플레이어의 데이터는 읽을 수만 있고 고칠 수 없습니다.</strong> <code>data merge entity @s ...</code> 를 플레이어에게 쓰면 실패합니다. 플레이어를 바꾸려면 <code>tp</code>, <code>effect</code>, <code>gamemode</code> 같은 전용 명령어를 씁니다.</li>
+<li><code>entity</code> 뒤의 선택자는 개체 <strong>하나</strong>만 가리켜야 합니다(<code>@s</code>, <code>@n[...]</code>, <code>@e[...,limit=1]</code>).</li>
+</ul>
+<h3>1-4. 저장소(storage) — 주인 없는 데이터 보관함</h3>
+<p>개체나 블록에 붙지 않은, 이름만 있는 데이터 묶음입니다. 이름은 <code>네임스페이스:이름</code> 모양으로 마음대로 정합니다. 미리 만들 필요 없이 값을 써넣는 순간 생기고, 월드에 저장되어 게임을 껐다 켜도 남습니다.</p>
+<pre><code>data modify storage cc:save memo set value &quot;첫 메모&quot;
+data get storage cc:save
+</code></pre>
+<p>점수판(스코어보드)은 정수만 담지만, 저장소는 글, 실수, 목록, 묶음까지 담습니다. 그래서 &quot;슬롯 설명 글&quot;, &quot;저장한 좌표&quot; 같은 것을 보관할 때 씁니다.</p>
+<h3>1-5. execute store — 명령어의 결과를 받아 적기</h3>
+<p>B3에서 배운 <code>execute</code> 에 붙이는 하위 명령어입니다. 뒤따르는 <code>run 명령어</code> 의 결과를 어딘가에 적어 줍니다.</p>
+<pre><code>execute store result  score &lt;대상&gt; &lt;목표&gt; run &lt;명령어&gt;
+execute store success score &lt;대상&gt; &lt;목표&gt; run &lt;명령어&gt;
+execute store result  storage &lt;이름&gt; &lt;경로&gt; &lt;자료형&gt; &lt;배율&gt; run &lt;명령어&gt;
+</code></pre>
+<ul>
+<li><code>result</code> : 명령어의 결과 숫자를 적습니다.</li>
+<li><code>success</code> : 명령어가 성공했으면 1, 실패했으면 0을 적습니다.</li>
+<li>저장소에 적을 때는 자료형(<code>byte short int long float double</code> 중 하나)과 배율을 꼭 적습니다. 보통 <code>int 1</code> 입니다.</li>
+</ul>
+<p><code>data get</code>(NBT → 결과 숫자)과 <code>store result score</code>(결과 숫자 → 점수)를 이으면 <strong>NBT 값을 점수로 옮길 수</strong> 있습니다. 반대로 B4에서 배운 <code>scoreboard players get &lt;대상&gt; &lt;목표&gt;</code> 는 값을 채팅에 보여 주면서 결과 숫자로도 냅니다. 이것과 <code>store result storage</code> 를 이으면 <strong>점수를 저장소로 옮길 수</strong> 있습니다.</p>
+<h3>1-6. execute if data — 값이 있는지 검사</h3>
+<pre><code>execute if data &lt;곳&gt; &lt;경로&gt; run ...       그 경로에 값이 있으면 실행
+execute unless data &lt;곳&gt; &lt;경로&gt; run ...   없으면 실행
+</code></pre>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. data merge — 아이템과 화살이 사라지지 않게</h3>
+<p><strong>원본: 베드락 탈출맵 3 (26.1.2 버전 코드)</strong> — <code>data/bedrock/function/tick.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @e[type=item] run data merge entity @s {Age:200}
+execute as @e[type=arrow] run data merge entity @s {life:200}
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>떨어진 아이템 개체는 <code>Age</code>(생긴 뒤 지난 틱 수)를 가지고 있고, 이 값이 6000(5분)이 되면 사라집니다. 매 틱 <code>Age</code> 를 200으로 덮어쓰면 6000에 도달하지 못하므로 아이템이 영원히 남습니다.</li>
+<li>박힌 화살은 <code>life</code> 값이 1200이 되면 사라집니다. 같은 방법으로 막습니다.</li>
+<li><code>execute as @e[type=item] run ... entity @s</code> : <code>data ... entity</code> 는 개체 하나만 받으므로, <code>as</code> 로 하나씩 돌면서 <code>@s</code> 로 가리키는 것입니다.</li>
+<li>맵 설명 화면의 &quot;아이템과 기타 엔티티는 자연적으로 사라지지 않습니다.&quot;가 이 두 줄로 구현되어 있습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>data merge</code> 는 1.13에서 추가되었습니다(그 전에는 <code>/entitydata</code>). 26.4에서도 같습니다. (확인: minecraft.wiki &quot;Commands/data&quot;)</li>
+<li>아이템의 <code>Age</code> 6000, 화살의 <code>life</code> 1200이라는 소멸 기준값은 기억에 의존한 것으로, 이번에 문서로 다시 확인하지는 못했습니다(미확인).</li>
+</ul>
+<h3>2-2. data modify set value — 저장소에 글 써넣기</h3>
+<p><strong>원본: 베드락 탈출맵 3 (26.1.2 버전 코드)</strong> — <code>data/bedrock/function/join.mcfunction</code></p>
+<pre><code class="language-mcfunction">data modify storage minecraft:main slots.slot1 set value &quot;저장되지 않음.&quot;
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>저장소 <code>minecraft:main</code> 의 <code>slots</code> 묶음 안 <code>slot1</code> 에 문자열 <code>&quot;저장되지 않음.&quot;</code> 을 써넣습니다. <code>slots</code> 묶음이 없으면 자동으로 만들어집니다.</li>
+<li>같은 줄이 <code>slot2</code> ~ <code>slot6</code> 까지 여섯 줄 있습니다. 이 글들은 저장 메뉴에서 슬롯 버튼에 마우스를 올렸을 때 보이는 설명으로 쓰입니다(C4, C5).</li>
+<li>제작자는 저장소 이름에 <code>minecraft</code> 네임스페이스를 썼습니다. 다른 파일에서는 <code>storage main</code> 이라고만 적기도 하는데, 네임스페이스를 생략하면 <code>minecraft:</code> 가 붙으므로 같은 저장소입니다. 우리는 다른 팩과 겹치지 않게 자기 네임스페이스(<code>cc:...</code>)를 씁니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>저장소(storage)는 1.15에서 추가되었습니다. (확인)</li>
+<li>원본 월드에서 저장소 내용은 월드 폴더의 <code>data/minecraft/command_storage.dat</code> 파일에 들어 있습니다(원본 맵에서 직접 확인). 26.4에서 다른 점: 없습니다(파일 위치는 실습과 무관).</li>
+</ul>
+<h3>2-3. data modify set from — 다른 개체에서 복사</h3>
+<p><strong>원본: 베드락 탈출맵 3 (26.1.2 버전 코드)</strong> — <code>data/bedrock/function/save_entity.mcfunction</code></p>
+<pre><code class="language-mcfunction">data modify entity @n[type=marker,tag=notdone] data.Item set from entity @s Item
+data modify entity @n[type=marker,tag=notdone] Rotation set from entity @s Rotation
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>이 함수는 저장할 개체(떨어진 아이템 등)가 <code>@s</code> 인 채로 실행됩니다.</li>
+<li>첫 줄: <code>@s</code> 의 <code>Item</code>(어떤 아이템인지 적힌 묶음)을 통째로 복사해, 방금 소환한 marker 개체의 <code>data.Item</code> 에 써넣습니다. marker 는 <code>data</code> 라는 묶음 안에 아무 값이나 자유롭게 적어 둘 수 있는 개체입니다(C7). 지금은 &quot;개체에서 개체로 값을 복사한다&quot;만 보면 됩니다.</li>
+<li>둘째 줄: 바라보는 방향 <code>Rotation</code> 을 복사합니다.</li>
+<li>이 함수에는 같은 모양의 줄이 20줄 넘게 있습니다(<code>Motion</code>, <code>Age</code>, <code>Owner</code> ...). 원본 개체에 그 값이 없으면 그 줄은 실패하고 다음 줄로 넘어갑니다. 그래서 아이템·화살·물약 구름을 한 함수로 처리할 수 있습니다.</li>
+<li>불러올 때(<code>load_entity</code>)는 방향이 반대입니다. 새 개체를 소환하고 marker 의 <code>data.Item</code> 을 새 개체의 <code>Item</code> 으로 복사합니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>data modify</code> 는 1.14에서 추가되었습니다. (확인)</li>
+<li>복사할 원본 값이 없을 때 <code>set from</code> 이 실패(성공 횟수 0)로 끝난다는 점 (확인: minecraft.wiki &quot;Commands/data&quot;)</li>
+<li>26.4에서 다른 점: 없습니다.</li>
+</ul>
+<h3>2-4. execute store result — NBT를 점수로</h3>
+<p><strong>원본: 베드락 탈출맵 3 (26.1.2 버전 코드)</strong> — <code>data/bedrock/function/save.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @a store result score OnGround var run data get entity @s OnGround 1
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>data get entity @s OnGround 1</code> : 플레이어의 <code>OnGround</code>(땅에 서 있으면 <code>1b</code>, 공중이면 <code>0b</code>)를 읽습니다. 끝의 <code>1</code> 은 배율입니다.</li>
+<li><code>store result score OnGround var</code> : 그 결과(1 또는 0)를 <code>var</code> 목표의 <code>OnGround</code> 라는 이름 칸에 적습니다. <code>OnGround</code> 는 플레이어 이름이 아니라 그냥 지어낸 이름입니다. 점수판에는 이렇게 실제 플레이어가 아닌 이름으로도 점수를 적을 수 있고, 변수처럼 씁니다(이름만 있는 점수 주인은 B4에서 배웠고, 변수로 쓰는 법은 D1, 상태 기계로 쓰는 법은 F2에서 자세히 배웁니다. 실습에서는 <code>@s</code> 의 점수를 씁니다).</li>
+<li>다음 줄들에서 <code>execute if score OnGround var matches 0 run ...</code> 으로 &quot;공중에 떠 있으면 저장을 거절&quot;합니다. NBT는 <code>if score</code> 로 바로 비교할 수 없으므로 점수로 옮긴 것입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>execute store</code> 는 1.13에서 추가되었고 26.4에서도 같습니다. (확인: minecraft.wiki &quot;Commands/execute&quot;)</li>
+</ul>
+<h3>2-5. execute store success — 처음 들어온 플레이어 찾기</h3>
+<p><strong>원본: 베드락 탈출맵 3 (26.1.2 버전 코드)</strong> — <code>data/bedrock/function/tick.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @a store success score @s join run scoreboard players get @s join
+execute as @a if score @s join matches 0 run function bedrock:join
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>scoreboard players get @s join</code> : 자기의 <code>join</code> 점수를 읽습니다. <strong>점수가 한 번도 매겨진 적 없는 플레이어에게는 이 명령어가 실패합니다.</strong></li>
+<li><code>store success score @s join</code> : 그 성공 여부(1/0)를 자기 <code>join</code> 점수에 적습니다.</li>
+<li>처음 온 플레이어: 점수 없음 → 읽기 실패 → 0이 적힘 → 둘째 줄에서 <code>join</code> 함수 실행. 다음 틱: 점수(0)가 있음 → 읽기 성공 → 1이 적힘 → 이후로는 계속 1이라 <code>join</code> 함수가 다시 실행되지 않습니다.</li>
+<li>C2에서 꼬리표(<code>tag</code>)로 만든 &quot;한 번만 환영하기&quot;를 점수로 만든 것입니다. 결과는 같습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>점수가 없는 대상에 <code>scoreboard players get</code> 이 실패한다는 점은 위키 표에서 조건만 확인했고 결과 칸은 확인하지 못했습니다. 원본이 이 동작에 기대고 있으므로 실패하는 것으로 보입니다(미확인).</li>
+</ul>
+<h3>2-6. unless data — 값이 없을 때만</h3>
+<p><strong>원본: 베드락 탈출맵 3 (26.1.2 버전 코드)</strong> — <code>data/bedrock/function/tick.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @e[type=item,tag=!centered] unless data entity @s Thrower run data modify entity @s Motion set value [0d,0.17d,0d]
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>대상: 아직 <code>centered</code> 꼬리표가 없는 아이템(C2의 2-3).</li>
+<li><code>unless data entity @s Thrower</code> : 아이템에 <code>Thrower</code>(던진 사람) 값이 <strong>없을 때만</strong>. 플레이어가 Q로 버린 아이템에는 이 값이 있고, 블록을 부숴서 나온 아이템에는 없습니다.</li>
+<li><code>data modify entity @s Motion set value [0d,0.17d,0d]</code> : 속도(<code>Motion</code>, x·y·z 세 값의 목록)를 &quot;옆으로 0, 위로 0.17, 옆으로 0&quot;으로 바꿉니다. 옆으로 튀지 않고 제자리에서 살짝 떠오릅니다.</li>
+<li>맵 설명의 &quot;블록 파괴 시 아이템은 중앙에서 드롭됩니다.&quot;의 절반입니다(나머지 절반인 가운데로 옮기는 줄은 E2에서 배우는 하위 명령어를 씁니다).</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>execute if|unless data</code> 는 1.14에서 추가된 것으로 기억합니다(추가 시점 미확인). 문법은 확인했습니다. 26.4에서도 같습니다.</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p><code>C연습</code> 월드에서 합니다. 1~4단계는 채팅에 직접 입력하고, 5단계에서 함수 파일로 만듭니다.</p>
+<p><strong>1단계. 내 데이터 읽기</strong></p>
+<p>아무 아이템이나 손에 들고 차례로 입력합니다.</p>
+<pre><code>/data get entity @s Pos
+/data get entity @s Pos[1]
+/data get entity @s Health
+/data get entity @s OnGround
+/data get entity @s SelectedItem
+/data get entity @s SelectedItem.id
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>Pos</code> 는 <code>[12.5d, -60.0d, 3.5d]</code> 같은 double 목록, <code>Pos[1]</code> 은 그중 가운데 값(높이) 하나, <code>Health</code> 는 <code>20.0f</code>, <code>OnGround</code> 는 <code>1b</code>, <code>SelectedItem.id</code> 는 <code>&quot;minecraft:stone&quot;</code> 같은 문자열로 나옵니다.</li>
+<li>공중에 떠서(크리에이티브 비행) <code>OnGround</code> 를 다시 읽으면 <code>0b</code> 입니다.</li>
+<li><code>/data get entity @s</code> 처럼 경로를 빼면 전부 나옵니다(매우 깁니다).</li>
+</ul>
+<p><strong>2단계. 돼지의 데이터 고치기</strong></p>
+<p>크리에이티브 보관함에서 돼지 생성 알을 꺼내 돼지 한 마리를 놓고, 가까이 서서 입력합니다.</p>
+<pre><code>/data get entity @n[type=pig] Health
+/data modify entity @n[type=pig] Motion set value [0d,1d,0d]
+/data merge entity @n[type=pig] {Glowing:1b,NoAI:1b}
+/data remove entity @n[type=pig] NoAI
+/data merge entity @s {Glowing:1b}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 차례로 ① <code>10.0f</code> 가 보임 ② 돼지가 위로 튀어 오름 ③ 돼지에 윤곽선이 생기고 움직임을 멈춤 ④ 다시 돌아다님 ⑤ 마지막 줄은 <strong>실패</strong>하고 플레이어 데이터는 수정할 수 없다는 빨간 글이 나옴.</li>
+</ul>
+<p><strong>3단계. 저장소에 쓰고 읽기</strong></p>
+<pre><code>/data modify storage cc:save memo set value &quot;첫 메모&quot;
+/data modify storage cc:save pos.x set from entity @s Pos[0]
+/data modify storage cc:save pos.y set from entity @s Pos[1]
+/data modify storage cc:save pos.z set from entity @s Pos[2]
+/data get storage cc:save
+/data remove storage cc:save memo
+/data get storage cc:save
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 첫 <code>data get</code> 에서 <code>{memo: &quot;첫 메모&quot;, pos: {x: 12.5d, y: -60.0d, z: 3.5d}}</code> 같은 모양이 보이고, 지운 뒤에는 <code>memo</code> 가 빠져 있습니다.</li>
+<li>월드를 나갔다 들어와 <code>/data get storage cc:save</code> 를 쳐도 값이 남아 있습니다.</li>
+</ul>
+<p><strong>4단계. execute store</strong></p>
+<pre><code>/scoreboard objectives add cc_y dummy
+/scoreboard objectives setdisplay sidebar cc_y
+/execute store result score @s cc_y run data get entity @s Pos[1]
+/execute store result score @s cc_y run data get entity @s Pos[1] 10
+/execute store result storage cc:save time int 1 run scoreboard players get @s cc_time
+/data get storage cc:save time
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 셋째 줄 뒤 사이드바의 내 점수가 지금 높이(평지 월드면 -60)가 되고, 넷째 줄 뒤에는 그 10배(-600)가 됩니다. 마지막 줄에서 C2에서 세던 <code>cc_time</code> 점수가 정수로 저장소에 들어간 것이 보입니다.</li>
+<li>확인 후 <code>/scoreboard objectives setdisplay sidebar</code> 로 사이드바를 비웁니다.</li>
+</ul>
+<p><strong>5단계. 함수로 묶기</strong></p>
+<p><code>data/cc/function/savepos.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 부른 플레이어(@s)의 위치를 저장소 cc:save 의 pos 에 적는다
+data modify storage cc:save pos.x set from entity @s Pos[0]
+data modify storage cc:save pos.y set from entity @s Pos[1]
+data modify storage cc:save pos.z set from entity @s Pos[2]
+tellraw @s {&quot;text&quot;:&quot;위치를 저장했습니다&quot;,&quot;color&quot;:&quot;green&quot;}
+</code></pre>
+<p><code>data/cc/function/checkpos.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 저장된 위치가 있는지 알려 준다
+execute if data storage cc:save pos run tellraw @s {&quot;text&quot;:&quot;저장된 위치가 있습니다&quot;,&quot;color&quot;:&quot;green&quot;}
+execute unless data storage cc:save pos run tellraw @s {&quot;text&quot;:&quot;저장된 위치가 없습니다&quot;,&quot;color&quot;:&quot;yellow&quot;}
+</code></pre>
+<p>게임에서:</p>
+<pre><code>/reload
+/data remove storage cc:save pos
+/function cc:checkpos
+/function cc:savepos
+/function cc:checkpos
+/data get storage cc:save pos
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 처음에는 노란 &quot;없습니다&quot;, <code>savepos</code> 뒤에는 초록 &quot;있습니다&quot;가 나오고, 마지막 줄에서 지금 내 좌표가 <code>x</code>, <code>y</code>, <code>z</code> 로 보입니다.</li>
+<li>저장한 위치로 <strong>돌아가는</strong> 것은 아직 못 합니다. <code>tp</code> 에 저장소의 값을 넣는 방법이 없기 때문입니다. 이것이 C4(매크로)의 주제입니다.</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li><strong>소지품 칸 수 세기</strong>: <code>data get</code> 은 목록을 읽으면 항목 수를 결과로 냅니다. <code>/execute store result score @s cc_y run data get entity @s Inventory</code> 를 치고, 아이템 종류를 늘리거나 줄여 가며 점수가 어떻게 바뀌는지 봅니다.</li>
+<li><strong>사라지지 않는 아이템</strong>: 원본처럼 <code>cc:tick</code> 에 <code>execute as @e[type=item] run data merge entity @s {Age:200}</code> 을 넣고, 아이템을 버린 뒤 <code>/data get entity @n[type=item] Age</code> 를 여러 번 쳐서 값이 200에서 멈춰 있는지 확인합니다. 줄을 지우고 <code>/reload</code> 하면 값이 올라가기 시작합니다.</li>
+<li><strong>점수로 만든 첫 접속 감지</strong>: <code>load.mcfunction</code> 에 <code>scoreboard objectives add cc_join dummy</code> 를 추가하고, 원본 2-5의 두 줄을 목표 이름만 <code>cc_join</code> 으로, 부르는 함수를 <code>cc:welcome</code> 으로 바꿔 <code>cc:tick</code> 에 넣습니다(C2의 꼬리표 방식 줄은 지웁니다). 점수를 &quot;매겨진 적 없음&quot; 상태로 되돌리는 명령어(B7에서 배움) <code>/scoreboard players reset @s cc_join</code> 을 치면 다시 환영받는지 확인합니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<p><strong>문제 1.</strong> <code>1b</code>, <code>1</code>, <code>1.0f</code>, <code>1.0d</code>, <code>&quot;1&quot;</code> 은 각각 어떤 자료형입니까?</p>
+<blockquote>
+<p>정답: 바이트, 정수, float 실수, double 실수, 문자열.</p>
+</blockquote>
+<p><strong>문제 2.</strong> 플레이어의 높이(y 좌표)를 <code>cc_y</code> 목표의 자기 점수로 옮기는 명령어를 쓰십시오.</p>
+<blockquote>
+<p>정답: <code>execute store result score @s cc_y run data get entity @s Pos[1]</code></p>
+</blockquote>
+<p><strong>문제 3.</strong> <code>data merge entity @p {Health:1f}</code> 는 왜 동작하지 않습니까?</p>
+<blockquote>
+<p>정답: 플레이어의 NBT 데이터는 <code>data</code> 명령어로 고칠 수 없기 때문입니다(읽기만 가능).</p>
+</blockquote>
+<p><strong>문제 4.</strong> 점수판 대신 저장소를 써야 하는 경우를 하나 드십시오.</p>
+<blockquote>
+<p>정답: 정수가 아닌 값을 보관할 때입니다. 예: 문자열(&quot;저장되지 않음.&quot;), 실수 좌표, 목록, 아이템 묶음.</p>
+</blockquote>
+<h2>6. 버전 메모 모음</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>이전 버전</th>
+<th>원본(26.1.2)</th>
+<th>26.4</th>
+<th>확인</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>data get/merge/remove</code></td>
+<td>1.13 추가(그 전: <code>/entitydata</code>, <code>/blockdata</code>)</td>
+<td>사용</td>
+<td>같음</td>
+<td>확인</td>
+</tr>
+<tr>
+<td><code>data modify</code></td>
+<td>1.14 추가</td>
+<td>사용</td>
+<td>같음</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>저장소(storage)</td>
+<td>1.15 추가</td>
+<td>사용</td>
+<td>같음</td>
+<td>확인</td>
+</tr>
+<tr>
+<td><code>data modify</code> 의 <code>compute</code> 원본</td>
+<td>없음</td>
+<td>없음</td>
+<td>26.3에서 추가됨(이 구간에서 안 씀)</td>
+<td>확인</td>
+</tr>
+<tr>
+<td><code>execute store</code></td>
+<td>1.13 추가</td>
+<td>사용</td>
+<td>같음</td>
+<td>확인</td>
+</tr>
+<tr>
+<td><code>execute if data</code></td>
+<td>1.14 추가로 기억</td>
+<td>사용</td>
+<td>같음</td>
+<td>문법 확인, 추가 시점 미확인</td>
+</tr>
+<tr>
+<td>플레이어 NBT 수정 불가</td>
+<td>—</td>
+<td>—</td>
+<td>같음</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>점수 없는 대상에 <code>scoreboard players get</code> 이 실패</td>
+<td>—</td>
+<td>이 동작에 의존</td>
+<td>—</td>
+<td>미확인</td>
+</tr>
+<tr>
+<td>아이템 <code>Age</code> 6000, 화살 <code>life</code> 1200에서 소멸</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>미확인</td>
+</tr>
+<tr>
+<td>저장소 파일 위치</td>
+<td>—</td>
+<td><code>data/minecraft/command_storage.dat</code></td>
+<td>—</td>
+<td>원본 월드에서 확인, 26.4는 미확인</td>
+</tr>
+</tbody>
+</table>
+<nav class="bottom"><a href="C2.html">← C2</a><a href="index.html">목차</a><a href="C4.html">C4 →</a></nav></main></body></html>

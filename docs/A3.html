@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A3 기본 명령어 묶음과 자작: 순간이동 로비</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="A2.html">← A2</a><a href="index.html">목차</a><a href="B1.html">B1 →</a></nav><h1>A3 기본 명령어 묶음과 자작: 순간이동 로비</h1>
+<ul>
+<li>구간: A 기초</li>
+<li>교재: 없음</li>
+<li>이번에 새로 배우는 것: <code>gamemode</code>, <code>tp</code> 의 나머지 형태(개체에게로 이동, 회전값 붙이기), <code>give</code>, <code>time set / add</code>, <code>weather</code>, <code>gamerule</code>(규칙 이름은 snake_case), <code>effect give / clear</code>, <code>kill</code>, <code>say</code> 정리. 함께 나오는 개념 — 게임 모드 4종, 아이템 ID, 게임 틱과 시간 단위(<code>t s d</code>), 상태 효과 ID와 증폭값, 회전값(yaw·pitch)</li>
+<li>미리 알아야 하는 것: A1 (명령어 구조, 문법 표기, 좌표 세 종류, 명령어 허용), A2 (선택자 6종과 인자, <code>say</code>, <code>tag</code>, <code>tp &lt;대상&gt; &lt;좌표&gt;</code>)</li>
+</ul>
+<h2>1. 개념</h2>
+<p>이번 회는 맵을 만들 때 가장 자주 쓰는 명령어 9개를 한 번에 익히고, A 구간에서 배운 것만으로 작은 맵 &quot;순간이동 로비&quot;를 만듭니다. 9개 모두 구조가 같습니다: <strong>명령어 이름 + (누구에게) + (무엇을/어떻게)</strong>. 문법 표의 <code>&lt;대상&gt;</code> 자리에는 A2의 선택자를 넣습니다.</p>
+<table>
+<thead>
+<tr>
+<th>명령어</th>
+<th>하는 일</th>
+<th>문법 (이번 회에서 쓰는 형태)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gamemode</code></td>
+<td>게임 모드 바꾸기</td>
+<td><code>gamemode &lt;모드&gt; [&lt;대상&gt;]</code></td>
+</tr>
+<tr>
+<td><code>tp</code></td>
+<td>순간이동</td>
+<td><code>tp &lt;좌표&gt;</code> / <code>tp &lt;대상&gt; &lt;좌표&gt; [&lt;yaw&gt; &lt;pitch&gt;]</code> / <code>tp &lt;도착 개체&gt;</code> / <code>tp &lt;대상&gt; &lt;도착 개체&gt;</code></td>
+</tr>
+<tr>
+<td><code>give</code></td>
+<td>아이템 주기</td>
+<td><code>give &lt;대상&gt; &lt;아이템&gt; [&lt;개수&gt;]</code></td>
+</tr>
+<tr>
+<td><code>time</code></td>
+<td>시간 바꾸기</td>
+<td><code>time set (&lt;시간&gt;|day|noon|night|midnight)</code> / <code>time add &lt;시간&gt;</code></td>
+</tr>
+<tr>
+<td><code>weather</code></td>
+<td>날씨 바꾸기</td>
+<td><code>weather (clear|rain|thunder) [&lt;길이&gt;]</code></td>
+</tr>
+<tr>
+<td><code>gamerule</code></td>
+<td>월드 규칙 보기·바꾸기</td>
+<td><code>gamerule &lt;규칙&gt; [&lt;값&gt;]</code></td>
+</tr>
+<tr>
+<td><code>effect</code></td>
+<td>상태 효과 주기·지우기</td>
+<td><code>effect give &lt;대상&gt; &lt;효과&gt; [&lt;초&gt;|infinite] [&lt;증폭&gt;] [&lt;입자 숨김&gt;]</code> / <code>effect clear [&lt;대상&gt;] [&lt;효과&gt;]</code></td>
+</tr>
+<tr>
+<td><code>kill</code></td>
+<td>개체 없애기</td>
+<td><code>kill [&lt;대상&gt;]</code></td>
+</tr>
+<tr>
+<td><code>say</code></td>
+<td>채팅창에 알리기</td>
+<td><code>say &lt;글&gt;</code></td>
+</tr>
+</tbody>
+</table>
+<p>같이 알아야 하는 개념입니다.</p>
+<ul>
+<li><strong>게임 모드 4종</strong>: <code>survival</code>(서바이벌), <code>creative</code>(크리에이티브), <code>adventure</code>(모험 — 블록을 마음대로 부수거나 놓을 수 없음, 남이 만든 맵을 플레이할 때 쓰는 모드), <code>spectator</code>(관전 — 벽을 통과하며 구경만 함).</li>
+<li><strong>아이템 ID</strong>: 개체 종류 ID처럼 아이템에도 소문자 ID가 있습니다. 빵 <code>bread</code>, 횃불 <code>torch</code>, 다이아몬드 검 <code>diamond_sword</code>. 채팅창에서 <code>/give @s </code> 까지 입력하면 후보 목록이 뜨고 <code>Tab</code> 으로 고를 수 있습니다.</li>
+<li><strong>게임 틱과 시간 단위</strong>: 게임은 1초에 20번 상태를 갱신하고, 그 한 번을 <strong>틱</strong>이라고 합니다. 시간을 적을 때 숫자 뒤에 <code>t</code>(틱, 생략 가능), <code>s</code>(초 = 20틱), <code>d</code>(게임 속 하루 = 24000틱 = 현실 20분)를 붙입니다. <code>time</code> 과 <code>weather</code> 가 이 단위를 씁니다. <code>effect</code> 의 길이만 단위 없이 <strong>초</strong>로 적습니다.</li>
+<li><strong>상태 효과와 증폭값</strong>: 신속 <code>speed</code>, 점프 강화 <code>jump_boost</code>, 야간 투시 <code>night_vision</code>, 느린 낙하 <code>slow_falling</code>, 발광 <code>glowing</code> 같은 효과 ID를 씁니다. 증폭값은 <strong>0이 1단계</strong>입니다. 신속 II를 주려면 <code>1</code> 을 적습니다.</li>
+<li><strong>회전값</strong>: <code>tp</code> 좌표 뒤에 숫자 두 개를 더 적으면 도착했을 때 바라보는 방향을 정합니다. 첫째(yaw)는 좌우 방향으로 0 = 남쪽, 90 = 서쪽, 180 = 북쪽, -90 = 동쪽입니다. 둘째(pitch)는 상하로 0 = 정면, -90 = 똑바로 위, 90 = 똑바로 아래입니다.</li>
+<li><strong>게임 규칙</strong>: 월드마다 저장되는 설정값입니다. 값은 <code>true</code>/<code>false</code> 이거나 숫자입니다. 이름은 <code>keep_inventory</code> 처럼 <strong>소문자와 밑줄(snake_case)</strong> 로 씁니다.</li>
+</ul>
+<p>이번 회에서 쓰는 게임 규칙은 다음과 같습니다.</p>
+<table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>기본값</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>keep_inventory</code></td>
+<td><code>false</code></td>
+<td><code>true</code> 면 죽어도 아이템과 경험치를 잃지 않음</td>
+</tr>
+<tr>
+<td><code>advance_time</code></td>
+<td><code>true</code></td>
+<td><code>false</code> 면 낮밤이 흐르지 않고 멈춤</td>
+</tr>
+<tr>
+<td><code>advance_weather</code></td>
+<td><code>true</code></td>
+<td><code>false</code> 면 날씨가 저절로 바뀌지 않음(<code>weather</code> 명령어는 계속 됨)</td>
+</tr>
+<tr>
+<td><code>spawn_mobs</code></td>
+<td><code>true</code></td>
+<td><code>false</code> 면 몹이 자연적으로 생기지 않음</td>
+</tr>
+<tr>
+<td><code>fall_damage</code></td>
+<td><code>true</code></td>
+<td><code>false</code> 면 낙하 피해 없음</td>
+</tr>
+</tbody>
+</table>
+<h2>2. 원본 코드 풀이</h2>
+<p>A 구간은 교재 맵이 없으므로 직접 만든 예시로 풉니다.</p>
+<p><strong>원본: 예시 (26.4 기준)</strong> — 채팅창 입력</p>
+<pre><code>/gamemode adventure
+/gamemode creative @a[gamemode=adventure]
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 대상을 빼면 나 자신의 모드가 바뀝니다.</li>
+<li>둘째 줄: 모험 모드인 플레이어 전원을 크리에이티브로 바꿉니다. 대상은 플레이어만 됩니다.</li>
+<li>모험 모드가 되어도 명령어는 계속 쓸 수 있습니다. 명령어 권한은 게임 모드와 별개입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>1.12까지는 <code>/gamemode 1</code>, <code>/gamemode c</code> 처럼 숫자·약자를 썼습니다. 1.13에서 없어졌습니다(확인: minecraft.wiki Commands/gamemode).</li>
+<li>26.2부터 월드 주인이 명령어(또는 F3+F4)로 자기 게임 모드를 바꾸면 <strong>월드의 기본 게임 모드도 같이 바뀝니다</strong>(확인: minecraft.wiki Java Edition 26.2). 다음에 월드에 들어올 때의 모드에 영향을 줍니다.</li>
+</ul>
+<p><strong>원본: 예시 (26.4 기준)</strong> — 채팅창 입력</p>
+<pre><code>/tp @s 0.5 -60 0.5 180 0
+/tp @e[type=cow,distance=..30] @s
+/tp @n[type=cow]
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 나를 (0.5, -60, 0.5)로 옮기고 북쪽(180)을 정면(0)으로 보게 합니다. 회전값을 붙이면 로비에 도착했을 때 항상 같은 쪽을 보게 할 수 있습니다.</li>
+<li>둘째 줄: 좌표 대신 개체를 적은 형태입니다. 30블록 안의 소를 전부 나(<code>@s</code>)에게로 옮깁니다. 도착 개체는 <strong>하나만</strong> 골라지는 선택자여야 합니다(<code>@s</code>, <code>@p</code>, <code>@n</code>, <code>limit=1</code> 등).</li>
+<li>셋째 줄: 대상을 빼면 내가 움직입니다. 가장 가까운 소에게로 내가 갑니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>이 형태들은 1.13에서 정리된 뒤 그대로이고 26.x 변경 내역이 없습니다(확인: minecraft.wiki Commands/teleport).</li>
+<li>yaw 의 방향값(0 남, 90 서, ±180 북, -90 동)과 pitch 범위는 위키 설명과 같습니다(확인).</li>
+</ul>
+<p><strong>원본: 예시 (26.4 기준)</strong> — 채팅창 입력</p>
+<pre><code>/give @s bread 16
+/give @a diamond_sword
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 나에게 빵 16개. 둘째 줄: 모든 플레이어에게 다이아몬드 검 1개(개수를 빼면 1).</li>
+<li>보관함이 가득 차면 남는 것은 발밑에 떨어집니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>1.12까지는 <code>give 대상 아이템 개수 데이터값 {NBT}</code> 형태였고, 1.20.4까지는 아이템 뒤에 <code>{…}</code> 로 NBT를 붙였습니다. 1.20.5부터 아이템 뒤에 <code>[…]</code> 로 <strong>컴포넌트</strong>를 붙이는 문법으로 바뀌었습니다(확인: minecraft.wiki Commands/give). 컴포넌트는 D3에서 배우며, 지금은 &quot;옛 강좌의 <code>{…}</code> 가 붙은 give 는 26.4에서 안 된다&quot;는 것만 알면 됩니다.</li>
+<li>한 번에 줄 수 있는 양은 100묶음까지입니다. 26.3부터 이를 넘기면 명령어 자체가 오류로 처리됩니다(확인).</li>
+</ul>
+<p><strong>원본: 예시 (26.4 기준)</strong> — 채팅창 입력</p>
+<pre><code>/time set noon
+/time add 1d
+/weather rain 30s
+/weather clear
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>time set noon</code> : 정오로 맞춥니다. 이름으로 쓸 수 있는 값은 <code>day</code>(아침), <code>noon</code>(정오), <code>night</code>(밤), <code>midnight</code>(자정)입니다.</li>
+<li><code>time add 1d</code> : 시간을 하루(24000틱)만큼 앞으로 돌립니다. 시각은 같고 날짜만 하루 지납니다.</li>
+<li><code>weather rain 30s</code> : 30초 동안 비. 길이를 빼면 게임이 정한 길이만큼 이어집니다.</li>
+<li><code>weather clear</code> : 맑게 합니다. 번개는 <code>thunder</code> 입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>26.1부터 <code>time</code> 은 &quot;월드 시계(world clock)&quot; 기준으로 바뀌었습니다. <code>time set 6000</code> 처럼 <strong>숫자</strong>를 쓰면 하루 중 시각이 아니라 시계의 누적 틱 전체를 그 값으로 맞춥니다. <code>day noon night midnight</code> 는 &quot;시간 표지(time marker)&quot;가 되었고 오버월드 시계에서 그대로 쓸 수 있습니다(확인: minecraft.wiki Java Edition 26.1 Snapshot 3). 이 수업에서는 이름으로 쓰는 형태를 권합니다.</li>
+<li>옛 강좌의 <code>/time query daytime</code> 은 현재 위키 문법 목록에 없습니다. 26.x에서 하루 중 시각을 조회하는 정확한 형태는 확인하지 못했습니다(미확인). 조회는 이번 회에서 다루지 않습니다.</li>
+<li>26.4부터 시간 인자가 2147483647틱을 넘으면 오류입니다(확인: minecraft.wiki Commands/time).</li>
+<li><code>weather</code> 의 길이는 1.19.3까지 단위 없는 <strong>초</strong>였고, 1.19.4부터 <code>t s d</code> 단위를 쓰는 시간 인자가 되었습니다. 단위를 빼면 틱입니다(확인: minecraft.wiki Commands/weather). 옛 강좌의 <code>/weather rain 30</code> 은 지금은 30틱(1.5초)입니다.</li>
+<li>길이를 뺐을 때의 기본 길이는 위키 안에서 설명이 엇갈립니다(무작위 / 5분). 미확인입니다.</li>
+</ul>
+<p><strong>원본: 예시 (26.4 기준)</strong> — 채팅창 입력</p>
+<pre><code>/gamerule keep_inventory true
+/gamerule advance_time false
+/gamerule keep_inventory
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 죽어도 아이템을 잃지 않게 합니다.</li>
+<li>둘째 줄: 낮밤의 흐름을 멈춥니다. <code>time set noon</code> 뒤에 쓰면 계속 정오입니다.</li>
+<li>셋째 줄: 값을 빼면 지금 값을 알려 줍니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>1.21.10까지는 <code>keepInventory</code>, <code>doDaylightCycle</code>, <code>doWeatherCycle</code> 처럼 낙타 표기(camelCase)였습니다. 1.21.11(스냅숏 25w44a)에서 전부 snake_case 로 바뀌었고 일부는 이름과 뜻이 뒤집혔습니다(예: <code>disableRaids</code> → <code>raids</code>)(확인: minecraft.wiki Game rule). 옛 이름은 26.4에서 쓰지 않습니다.</li>
+<li>옛 이름과의 대응은 <code>doDaylightCycle</code> → <code>advance_time</code>, <code>doWeatherCycle</code> → <code>advance_weather</code> 입니다(확인: 검사 단계에서 minecraft.wiki Game rule 표로 확인).</li>
+<li>26.1부터 Esc → World Options 화면에서도 게임 규칙을 보고 바꿀 수 있습니다(확인).</li>
+</ul>
+<p><strong>원본: 예시 (26.4 기준)</strong> — 채팅창 입력</p>
+<pre><code>/effect give @s speed 30 1
+/effect give @s night_vision infinite 0 true
+/effect clear @s speed
+/effect clear @s
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 나에게 신속을 30초, 증폭 1(= II단계).</li>
+<li>둘째 줄: 야간 투시를 무기한(<code>infinite</code>), 증폭 0(= I단계), 마지막 <code>true</code> 는 몸에서 나오는 입자를 숨깁니다.</li>
+<li>셋째 줄: 신속만 지웁니다. 넷째 줄: 모든 효과를 지웁니다.</li>
+<li>초를 빼면 30초, 증폭을 빼면 0입니다. 초는 0~1000000, 증폭은 0~255 입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>1.12까지는 <code>/effect 대상 효과 초 증폭</code> 이었고 1.13에서 <code>give</code> / <code>clear</code> 로 나뉘었습니다. <code>infinite</code> 는 1.19.4에서 추가되었습니다(확인: minecraft.wiki Commands/effect).</li>
+<li>26.4부터 효과 자리에 효과 태그도 쓸 수 있게 되었습니다(확인). 태그 파일은 E6에서 배우며 이번 회에서는 쓰지 않습니다.</li>
+</ul>
+<p><strong>원본: 예시 (26.4 기준)</strong> — 채팅창 입력</p>
+<pre><code>/kill @e[type=item,distance=..20]
+/kill @e[type=!player]
+/say 정리 끝
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 20블록 안에 떨어져 있는 아이템을 없앱니다.</li>
+<li>둘째 줄: 플레이어가 아닌 개체를 전부 없앱니다. 몹은 죽으면서 전리품을 떨어뜨리므로, 깨끗이 치우려면 첫 줄을 한 번 더 입력합니다.</li>
+<li>조건 없는 <code>/kill @e</code> 는 <strong>나도 죽입니다</strong>. 대상을 뺀 <code>/kill</code> 은 나만 죽입니다. <code>kill</code> 에는 항상 <code>type</code> 조건을 붙이는 습관을 들입니다.</li>
+<li>셋째 줄: A2에서 배운 <code>say</code> 입니다. 접속한 모든 플레이어에게 <code>[이름] 정리 끝</code> 으로 보입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>kill</code> 의 대상은 1.13에서 필수가 되었다가 1.15에서 다시 생략 가능해졌습니다(스냅숏 17w45a, 19w38a 기준으로 판단, 확인: minecraft.wiki Commands/kill).</li>
+<li>26.4부터 흡수 체력으로 <code>kill</code> 피해를 막을 수 없습니다(확인).</li>
+<li>크리에이티브 플레이어도 <code>kill</code> 로 죽는지는 위키에서 분명히 읽지 못했습니다(미확인 — 죽는 것으로 알고 있으나 직접 확인 필요).</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<h3>자작 설계서: 순간이동 로비</h3>
+<ul>
+<li><strong>무엇을 만드나</strong>: 가운데 로비와 구역 3곳을 짓고, 명령어로 오가며 구역마다 다른 상태(아이템·효과)를 받는 맵. 명령어는 진행자(나)가 채팅창에 입력합니다. 명령어를 자동으로 실행시키는 방법은 B 구간에서 배웁니다.</li>
+<li><strong>월드</strong>: A1의 <code>명령어연습</code> (크리에이티브, 완전한 평지, 땅에 섰을 때 y = -60. 다르면 자신의 값으로 바꿉니다.)</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>장소</th>
+<th>서는 좌표</th>
+<th>도착 방향</th>
+<th>그 구역에서 하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>로비</td>
+<td><code>0.5 -60 0.5</code></td>
+<td>남(0)</td>
+<td>상태 초기화, 빵 지급</td>
+</tr>
+<tr>
+<td>1구역 달리기 길</td>
+<td><code>0.5 -60 40.5</code></td>
+<td>남(0)</td>
+<td>신속 II 로 50블록 달리기</td>
+</tr>
+<tr>
+<td>2구역 높은 탑</td>
+<td><code>40.5 -40 0.5</code></td>
+<td>서(90)</td>
+<td>꼭대기에서 느린 낙하로 뛰어내리기</td>
+</tr>
+<tr>
+<td>3구역 어두운 방</td>
+<td><code>-39.5 -60 0.5</code></td>
+<td>서(90)</td>
+<td>야간 투시로 방 안 살펴보기</td>
+</tr>
+</tbody>
+</table>
+<h3>단계별 안내</h3>
+<p><strong>1단계. 로비 짓기</strong></p>
+<ol>
+<li><code>/tp 0 -60 0</code> 으로 이동합니다.</li>
+<li>발밑을 중심으로 7×7 바닥을 원하는 블록으로 바꿔 깝니다(손으로). 가장자리에 울타리나 벽을 두르고, 남·동·서 방향에 구역 이름을 적은 표지판을 세웁니다.</li>
+<li>A2 실습 때의 동물을 치웁니다: <code>/kill @e[type=!player]</code> 다음 <code>/kill @e[type=item]</code></li>
+</ol>
+<p>이렇게 보이면 성공: <code>/say @e[type=!player]</code> 에 이름이 하나도 나오지 않습니다.</p>
+<p><strong>2단계. 구역 3곳 짓기</strong></p>
+<ol>
+<li><code>/tp 0 -60 40</code> → 남쪽으로 50블록 길이의 길을 블록으로 표시합니다(1구역).</li>
+<li><code>/tp 40 -60 0</code> → 그 자리에 블록 20개를 위로 쌓아 탑을 만듭니다(-60부터 -41까지). 꼭대기에 3×3 발판을 만듭니다(2구역). 날아서 쌓으면 편합니다.</li>
+<li><code>/tp -40 -60 0</code> → 서쪽으로 벽과 지붕이 있는 방을 짓고 안을 어둡게 합니다. 입구는 도착 좌표 쪽에 둡니다(3구역).</li>
+</ol>
+<p>이렇게 보이면 성공: <code>/tp @s 40.5 -40 0.5</code> 를 입력하면 탑 꼭대기 발판 위에 섭니다. 블록 속에 끼거나 공중이면 y 값을 꼭대기 블록 바로 위로 고칩니다.</p>
+<p><strong>3단계. 월드 규칙 맞추기 (한 번만)</strong></p>
+<ol>
+<li><code>/gamerule keep_inventory true</code></li>
+<li><code>/gamerule spawn_mobs false</code></li>
+<li><code>/time set noon</code></li>
+<li><code>/gamerule advance_time false</code></li>
+<li><code>/weather clear</code></li>
+<li><code>/gamerule advance_weather false</code></li>
+</ol>
+<p>이렇게 보이면 성공: <code>/gamerule advance_time</code> 을 입력하면 <code>false</code> 라고 나오고, 몇 분이 지나도 해가 머리 위에 그대로 있습니다.</p>
+<p><strong>4단계. 입장 명령어 (플레이 시작)</strong></p>
+<ol>
+<li><code>/tp @a 0.5 -60 0.5 0 0</code></li>
+<li><code>/gamemode adventure @a</code></li>
+<li><code>/effect clear @a</code></li>
+<li><code>/give @a bread 8</code></li>
+<li><code>/say 로비에 오신 것을 환영합니다</code></li>
+</ol>
+<p>이렇게 보이면 성공: 로비 가운데에서 남쪽을 보고 서 있고, 블록이 부서지지 않으며, 빵 8개가 있습니다.</p>
+<p><strong>5단계. 구역 이동 명령어</strong></p>
+<ol>
+<li>1구역: <code>/tp @s 0.5 -60 40.5 0 0</code> 다음 <code>/effect give @s speed 20 1</code></li>
+<li>2구역: <code>/tp @s 40.5 -40 0.5 90 0</code> 다음 <code>/effect give @s slow_falling 30 0</code></li>
+<li>3구역: <code>/tp @s -39.5 -60 0.5 90 0</code> 다음 <code>/effect give @s night_vision 60 0 true</code></li>
+</ol>
+<p>이렇게 보이면 성공: 1은 눈에 띄게 빨리 달립니다. 2는 탑에서 뛰어내려도 천천히 떨어지고 다치지 않습니다. 3은 어두운 방 안이 환하게 보입니다.</p>
+<p><strong>6단계. 복귀와 정리 명령어</strong></p>
+<ol>
+<li>복귀: <code>/tp @s 0.5 -60 0.5 0 0</code> 다음 <code>/effect clear @s</code></li>
+<li>로비에 있는 사람 확인: <code>/say 로비 인원: @a[x=-3,y=-60,z=-3,dx=6,dy=3,dz=6]</code></li>
+<li>떨어진 아이템 치우기: <code>/kill @e[type=item,distance=..60]</code></li>
+<li>제작 모드로 돌아가기: <code>/gamemode creative @s</code></li>
+</ol>
+<p>이렇게 보이면 성공: 2에서 로비 안에 서 있을 때만 내 이름이 나오고, 구역에 가 있을 때는 나오지 않습니다.</p>
+<p><strong>7단계. 명령어 수첩 만들기</strong></p>
+<p>4~6단계의 명령어를 메모장에 &quot;입장 / 1구역 / 2구역 / 3구역 / 복귀 / 정리&quot; 제목으로 정리해 둡니다. 플레이할 때는 복사해 붙여 넣거나 채팅창의 <code>↑</code> 키로 다시 불러 씁니다. 이 수첩이 B 구간에서 명령 블록에 넣을 내용이 됩니다.</p>
+<h3>완성 점검표</h3>
+<ul>
+<li>[ ] 로비와 구역 3곳이 지어져 있고 표지판으로 구분된다.</li>
+<li>[ ] 입장 명령어를 입력하면 로비 가운데에서 남쪽을 보고 선다.</li>
+<li>[ ] 세 구역 모두 도착했을 때 블록에 끼지 않고 정해진 방향을 본다.</li>
+<li>[ ] 구역마다 정해진 효과가 걸리고, 복귀하면 효과가 지워진다.</li>
+<li>[ ] 시간이 정오에서 멈춰 있고 비가 오지 않는다.</li>
+<li>[ ] 모험 모드에서 블록이 부서지지 않는다.</li>
+<li>[ ] 로비 인원 확인 명령어가 로비 안에서만 내 이름을 보여 준다.</li>
+<li>[ ] 쓴 명령어가 모두 A1~A3에서 배운 것이다.</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li><strong>밤 구역</strong>: 3구역에 갈 때만 <code>time set midnight</code>, 복귀할 때 <code>time set noon</code> 이 되도록 수첩을 고칩니다. (<code>advance_time</code> 이 <code>false</code> 일 때도 <code>time set</code> 이 되는지는 미확인입니다. 안 되면 <code>advance_time</code> 을 잠깐 <code>true</code> 로 바꿨다가 되돌립니다.)</li>
+<li><strong>가까운 사람만 데려가기</strong>: 2구역 이동 명령어의 <code>@s</code> 를 <code>@a[distance=..5]</code> 로 바꿔, 로비에서 내 곁 5블록 안에 있는 사람을 함께 옮기게 합니다. 효과 명령어의 대상도 같은 선택자로 고칩니다. 나도 함께 옮겨지므로 <code>tp</code> 뒤에 같은 선택자를 써도 됩니다. 왜 그런지 생각해 봅니다.</li>
+<li><strong>낙하 구역</strong>: <code>gamerule fall_damage false</code> 를 써서 느린 낙하 없이도 탑에서 뛰어내릴 수 있게 하고, 복귀할 때 다시 <code>true</code> 로 되돌립니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<p><strong>문제 1.</strong> 옛 강좌에 <code>/gamerule keepInventory true</code> 와 <code>/gamemode 2</code> 가 나옵니다. 26.4에서는 각각 어떻게 써야 합니까?</p>
+<p>정답: <code>/gamerule keep_inventory true</code>, <code>/gamemode adventure</code>. 게임 규칙은 1.21.11부터 snake_case 이고, 게임 모드 숫자는 1.13에서 없어졌습니다.</p>
+<p><strong>문제 2.</strong> 모든 플레이어에게 점프 강화 III을 10초 동안 주는 명령어를 쓰십시오.</p>
+<p>정답: <code>/effect give @a jump_boost 10 2</code> (증폭값은 0이 I단계이므로 III은 2)</p>
+<p><strong>문제 3.</strong> <code>/weather rain 60</code> 과 <code>/weather rain 60s</code> 는 26.4에서 어떻게 다릅니까?</p>
+<p>정답: 단위를 빼면 틱이므로 앞의 것은 60틱(3초), 뒤의 것은 60초(1200틱) 동안 비가 옵니다.</p>
+<p><strong>문제 4.</strong> 로비에서 <code>/kill @e[distance=..10]</code> 을 입력하면 무슨 문제가 생깁니까? 떨어진 아이템만 치우려면 어떻게 고칩니까?</p>
+<p>정답: <code>@e</code> 는 플레이어도 포함하므로 10블록 안의 나와 다른 플레이어까지 죽습니다. <code>/kill @e[type=item,distance=..10]</code> 으로 종류를 한정합니다.</p>
+<h2>6. 버전 메모 모음</h2>
+<p>2절의 메모를 한 줄씩 줄인 것입니다.</p>
+<ul>
+<li><strong>1.13(확인)</strong>: <code>gamemode</code> 숫자·약자 폐지, <code>effect</code> 가 <code>give</code>/<code>clear</code> 로 분리, <code>tp</code> 형태 정리(이후 26.x까지 그대로).</li>
+<li><strong>1.19.4 ~ 1.21.11(확인)</strong>: <code>weather</code> 길이가 시간 인자로(단위 없으면 틱), <code>effect ... infinite</code> 추가(1.19.4). <code>give</code> 가 NBT <code>{}</code> 에서 컴포넌트 <code>[]</code> 로(1.20.5, D3에서 배움). 게임 규칙이 snake_case 로(1.21.11).</li>
+<li><strong>26.1 ~ 26.3(확인)</strong>: <code>time</code> 이 월드 시계 기준으로 바뀌어 숫자 <code>set</code> 은 누적 틱, 이름은 시간 표지(26.1). World Options 화면에서 게임 규칙 변경 가능(26.1). 주인이 모드를 바꾸면 월드 기본 게임 모드도 바뀜(26.2). <code>give</code> 100묶음 초과가 오류로(26.3).</li>
+<li><strong>26.4(확인)</strong>: 시간 인자 2147483647틱 상한, <code>effect</code> 에 효과 태그 허용, <code>kill</code> 이 흡수 체력 무시.</li>
+<li><strong>미확인</strong>: 하루 중 시각 조회 문법, <code>weather</code> 길이 생략 시 기본 길이, 크리에이티브 플레이어에 대한 <code>kill</code>, <code>advance_time</code> 이 <code>false</code> 일 때의 <code>time set</code>, 평지 땅 높이 -60 과 탑 꼭대기 -40(2단계에서 직접 확인).</li>
+</ul>
+<nav class="bottom"><a href="A2.html">← A2</a><a href="index.html">목차</a><a href="B1.html">B1 →</a></nav></main></body></html>

@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F13 조건 파일 확장: 프레디킷, 선택자 인자, 어드밴스먼트 트리거</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="F12.html">← F12</a><a href="index.html">목차</a><a href="F14.html">F14 →</a></nav><h1>F13 조건 파일 확장: 프레디킷, 선택자 인자, 어드밴스먼트 트리거</h1>
+<ul>
+<li>구간: F. 최종 (보충)</li>
+<li>교재: 구라스마스 (원본 26.3), ILLAGER SIEGE (원본 26.3), 베드락 탈출맵 3 (원본 26.1.2), 디멘션 컴프레서 (원본 26.2)</li>
+<li>이번에 새로 배우는 것: 프레디킷 조건 <code>location_check</code>, <code>any_of</code>·<code>all_of</code>·<code>inverted</code>, <code>entity_scores</code>, <code>entity_properties</code> 의 <code>minecraft:flags</code>·<code>minecraft:effects</code>, 선택자 인자 <code>predicate=</code>·<code>nbt=</code>·<code>x_rotation</code>/<code>y_rotation</code>·<code>level=</code>·<code>advancements=</code>, 어드밴스먼트 트리거 <code>minecraft:entity_hurt_player</code>(피해 유형 태그로 &quot;무엇에 맞았는지&quot; 알아내기)와 <code>minecraft:tick</code>(플레이어별 매 틱 실행 자리)</li>
+<li>미리 알아야 하는 것: A2(선택자 인자), B4(스코어보드), C8(<code>xp</code> 한 줄 소개), D2(어드밴스먼트 파일, <code>advancement revoke</code>), F3(프레디킷 파일, <code>execute if predicate</code>), F4(<code>damage_type</code>, 피해 유형 태그), F10(<code>nbt=</code> 는 무겁다), F1~F10의 실습 팩 <code>f_lab</code></li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 조건을 파일로 빼 두는 이유</h3>
+<p>F3에서 프레디킷을 &quot;키를 눌렀는가&quot;에만 썼습니다. 프레디킷은 원래 <strong>조건 하나에 이름을 붙여 두는 파일</strong>입니다. 이름을 붙여 두면 세 곳에서 다시 쓸 수 있습니다.</p>
+<table>
+<thead>
+<tr>
+<th>쓰는 곳</th>
+<th>모양</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>execute</code> 의 조건</td>
+<td><code>execute if predicate lab:cond/high run ...</code> (F3)</td>
+</tr>
+<tr>
+<td>선택자 인자</td>
+<td><code>@a[predicate=lab:cond/high]</code> (이번 회차)</td>
+</tr>
+<tr>
+<td>다른 프레디킷·어드밴스먼트 안</td>
+<td><code>&quot;terms&quot;: [...]</code>, <code>&quot;conditions&quot;: {&quot;player&quot;: ...}</code></td>
+</tr>
+</tbody>
+</table>
+<p>26.3부터 조건의 종류는 <code>&quot;type&quot;</code> 키에 적습니다(26.2까지는 <code>&quot;condition&quot;</code>). 이 수업의 파일은 모두 <code>&quot;type&quot;</code> 으로 적습니다.</p>
+<h3>1-2. 조건의 종류</h3>
+<table>
+<thead>
+<tr>
+<th><code>type</code></th>
+<th>묻는 것</th>
+<th>주요 칸</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>minecraft:entity_properties</code></td>
+<td>개체의 성질 (F3)</td>
+<td><code>entity</code>, <code>predicate</code></td>
+</tr>
+<tr>
+<td><code>minecraft:location_check</code></td>
+<td>실행 위치가 어떤 곳인가</td>
+<td><code>predicate</code>(<code>position</code> 의 <code>x</code>·<code>y</code>·<code>z</code> 범위, <code>dimension</code>), <code>offsetX</code>·<code>offsetY</code>·<code>offsetZ</code></td>
+</tr>
+<tr>
+<td><code>minecraft:entity_scores</code></td>
+<td>개체의 점수가 범위 안인가</td>
+<td><code>entity</code>, <code>scores</code></td>
+</tr>
+<tr>
+<td><code>minecraft:any_of</code></td>
+<td>여러 조건 중 <strong>하나라도</strong> 참인가</td>
+<td><code>terms</code>(목록)</td>
+</tr>
+<tr>
+<td><code>minecraft:all_of</code></td>
+<td>여러 조건이 <strong>모두</strong> 참인가</td>
+<td><code>terms</code>(목록)</td>
+</tr>
+<tr>
+<td><code>minecraft:inverted</code></td>
+<td>조건이 <strong>거짓</strong>인가</td>
+<td><code>term</code>(하나. <code>terms</code> 가 아님)</td>
+</tr>
+</tbody>
+</table>
+<p><code>entity_properties</code> 의 <code>predicate</code> 안에는 F3의 <code>&quot;minecraft:type_specific/player&quot;</code> 말고도 여러 칸이 있습니다. 이번 회차에서 쓰는 것은 두 가지입니다.</p>
+<ul>
+<li><code>&quot;minecraft:flags&quot;</code>: 자세·상태. <code>is_sneaking</code>(웅크린 자세), <code>is_sprinting</code>, <code>is_swimming</code>, <code>is_on_ground</code>, <code>is_flying</code>, <code>is_on_fire</code>, <code>is_baby</code>, <code>is_fall_flying</code>. 값은 <code>true</code>/<code>false</code>.</li>
+<li><code>&quot;minecraft:effects&quot;</code>: 걸려 있는 효과. <code>{&quot;minecraft:speed&quot;: {}}</code> 처럼 효과 이름을 키로 적습니다. 묶음 안에 <code>amplifier</code>, <code>duration</code> 으로 세기와 남은 시간을 좁힐 수 있습니다.</li>
+</ul>
+<p>F3의 <code>input.sneak</code> 은 &quot;웅크리기 <strong>키</strong>를 누르고 있는가&quot;이고, <code>flags.is_sneaking</code> 은 &quot;지금 웅크린 <strong>자세</strong>인가&quot;입니다. 대부분 같지만 뜻이 다릅니다.</p>
+<h3>1-3. 선택자 인자 여섯 개</h3>
+<p>A2에서 &quot;아직 안 배운 것&quot;으로 미뤄 둔 인자들입니다.</p>
+<table>
+<thead>
+<tr>
+<th>인자</th>
+<th>뜻</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>predicate=&lt;이름&gt;</code></td>
+<td>그 프레디킷이 참인 개체만. <code>!</code> 로 뒤집을 수 있고 여러 번 적을 수 있다. 파일 이름만 적는다</td>
+<td><code>@a[predicate=lab:cond/high]</code></td>
+</tr>
+<tr>
+<td><code>nbt=&lt;묶음&gt;</code></td>
+<td>NBT에 그 내용이 들어 있는 개체만. <code>!</code> 가능. <strong>무겁다</strong>(F10)</td>
+<td><code>@e[type=minecraft:item,nbt={OnGround:1b}]</code></td>
+</tr>
+<tr>
+<td><code>x_rotation=&lt;범위&gt;</code></td>
+<td>위아래 시선 각도. −90이 똑바로 위, 0이 수평, 90이 똑바로 아래</td>
+<td><code>@a[x_rotation=-90..-45]</code></td>
+</tr>
+<tr>
+<td><code>y_rotation=&lt;범위&gt;</code></td>
+<td>좌우 시선 각도. 0이 남쪽, −90이 동쪽, 90이 서쪽, ±180이 북쪽</td>
+<td><code>@a[y_rotation=-45..45]</code></td>
+</tr>
+<tr>
+<td><code>level=&lt;범위&gt;</code></td>
+<td>경험치 레벨. 플레이어만 고른다</td>
+<td><code>@a[level=30..]</code></td>
+</tr>
+<tr>
+<td><code>advancements={&lt;과제&gt;=true}</code></td>
+<td>그 과제를 달성했는가. 플레이어만 고른다</td>
+<td><code>@a[advancements={minecraft:story/mine_stone=true}]</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>nbt=</code> 는 다른 방법이 없을 때만 씁니다. 태그나 점수로 될 일은 태그나 점수로 합니다. 쓸 때는 <code>type=</code> 과 범위를 앞에 적어 검사할 개체 수부터 줄입니다(F10).</p>
+<h3>1-4. 어드밴스먼트를 &quot;사건 감지기&quot;로 쓰기</h3>
+<p>D2에서 어드밴스먼트는 &quot;조건이 맞으면 보상 함수를 부르는 파일&quot;이라고 배웠습니다. <code>display</code> 를 적지 않으면 화면에 아무것도 뜨지 않으므로, 게임이 알려 주지 않는 사건을 잡는 감지기로 쓸 수 있습니다.</p>
+<table>
+<thead>
+<tr>
+<th>트리거</th>
+<th>언제</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>minecraft:entity_hurt_player</code></td>
+<td>플레이어가 피해를 받았을 때</td>
+<td>조건에 피해 유형 태그를 적어 &quot;낙하로 맞았다&quot;, &quot;익사 피해다&quot;를 가려낸다</td>
+</tr>
+<tr>
+<td><code>minecraft:tick</code></td>
+<td>매 틱, 플레이어마다</td>
+<td>조건 없이 쓰면 &quot;플레이어마다 매 틱 한 번 실행되는 함수 자리&quot;가 된다</td>
+</tr>
+</tbody>
+</table>
+<p>두 가지를 기억합니다.</p>
+<ul>
+<li>보상 함수의 실행자는 D2에서 배운 대로 <strong>그 플레이어</strong>입니다. <code>execute as @a</code> 가 필요 없습니다. 실행 위치도 그 플레이어 자리인 것으로 알려져 있으나 미확인이므로, 위치가 중요한 줄에는 <code>at @s</code> 를 붙이면 확실합니다.</li>
+<li>한 번 달성한 과제는 다시 달성되지 않습니다. 보상 함수 안에서 <code>advancement revoke @s only &lt;과제&gt;</code> 로 취소해 두어야 다음에도 불립니다.</li>
+</ul>
+<p><code>minecraft:tick</code> 과제의 보상 함수는 tick 태그 함수와 <strong>다른 시점</strong>(플레이어가 처리되는 시점)에 실행됩니다. 교재 맵은 이것을 &quot;tick 함수가 끝난 뒤 한 번 더 손보는 자리&quot;로 씁니다(2-4).</p>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 구역 프레디킷과 조건 묶기</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_enemy</code> 팩 <code>data/gunai/predicate/rest/hall.json</code> (한 줄짜리 파일, 가운데 줄임)</p>
+<pre><code>{&quot;type&quot;: &quot;minecraft:any_of&quot;, &quot;terms&quot;: [{&quot;type&quot;: &quot;minecraft:location_check&quot;, &quot;predicate&quot;: {&quot;dimension&quot;: &quot;minecraft:overworld&quot;, &quot;position&quot;: {&quot;x&quot;: {&quot;min&quot;: 708, &quot;max&quot;: 827.9999999999999}, &quot;y&quot;: {&quot;min&quot;: -48, &quot;max&quot;: -24.000000000000004}, &quot;z&quot;: {&quot;min&quot;: 592, &quot;max&quot;: 715.9999999999999}}}}, …
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>&quot;오버월드의, x 708~828 · y −48~−24 · z 592~716 인 상자 안인가&quot;를 묻는 <code>location_check</code> 가 첫 번째 조건입니다. 줄인 부분에는 y 범위만 다른 상자가 하나 더 있습니다.</li>
+<li>두 상자를 <code>any_of</code> 로 묶었으므로 &quot;둘 중 한 곳에라도 있으면 참&quot;입니다. 이 맵에서 &quot;휴게 구역&quot;입니다.</li>
+<li>쓰는 쪽은 <code>data/gunai/function/make.mcfunction</code> 둘째 줄 <code>execute if predicate gunai:rest/hall run return 0</code> 입니다. 휴게 구역에서는 적을 만들지 않고 끝냅니다(F10의 조기 종료).</li>
+<li>좌표의 <code>827.9999999999999</code> 같은 숫자는 도구가 계산해 적은 흔적입니다. 손으로 쓸 때는 <code>828</code> 로 충분합니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>26.3 형식(<code>&quot;type&quot;</code>)입니다. 26.4에서도 같은 형식입니다(확인: 위키 Predicate 문서). 26.4 실행은 미확인입니다.</li>
+</ul>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_boss</code> 팩 <code>data/gunboss/predicate/boss3/slm/rise_ok.json</code> (한 줄짜리 파일의 앞부분)</p>
+<pre><code>{&quot;type&quot;: &quot;minecraft:all_of&quot;, &quot;terms&quot;: [{&quot;type&quot;: &quot;minecraft:location_check&quot;, &quot;predicate&quot;: {&quot;position&quot;: {&quot;x&quot;: {&quot;min&quot;: 1773.0, &quot;max&quot;: 1811.999}, &quot;z&quot;: {&quot;min&quot;: 784.0, &quot;max&quot;: 883.999}}}}, {&quot;type&quot;: &quot;minecraft:inverted&quot;, &quot;term&quot;: {&quot;type&quot;: &quot;minecraft:any_of&quot;, &quot;terms&quot;: [{&quot;type&quot;: &quot;minecraft:location_check&quot;, …
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>all_of</code> 의 첫 조건은 &quot;큰 네모 안&quot;입니다. <code>y</code> 를 적지 않았으므로 높이는 상관없습니다.</li>
+<li>둘째 조건은 <code>inverted</code> 로 뒤집은 <code>any_of</code> 입니다. &quot;작은 네모들 중 어느 것에도 들어 있지 않다&quot;는 뜻입니다.</li>
+<li>합치면 &quot;큰 네모 안이면서 금지 구역 밖&quot;입니다. 보스가 솟아올라도 되는 자리를 가립니다.</li>
+</ul>
+<h3>2-2. 점수와 자세 묻기</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_rig</code> 팩 <code>data/gunrig/predicate/own.json</code> (전체)</p>
+<pre><code>{&quot;type&quot;:&quot;minecraft:entity_scores&quot;,&quot;entity&quot;:&quot;this&quot;,&quot;scores&quot;:{&quot;gr.iid&quot;:{&quot;min&quot;:{&quot;type&quot;:&quot;minecraft:score&quot;,&quot;target&quot;:{&quot;type&quot;:&quot;minecraft:fixed&quot;,&quot;name&quot;:&quot;#cur&quot;},&quot;score&quot;:&quot;gr.k&quot;},&quot;max&quot;:{&quot;type&quot;:&quot;minecraft:score&quot;,&quot;target&quot;:{&quot;type&quot;:&quot;minecraft:fixed&quot;,&quot;name&quot;:&quot;#cur&quot;},&quot;score&quot;:&quot;gr.k&quot;}}}}
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>entity_scores</code> 는 실행자(<code>&quot;this&quot;</code>)의 점수를 묻습니다. <code>scores</code> 안의 키 <code>gr.iid</code> 가 목표 이름입니다.</li>
+<li>범위의 <code>min</code> 과 <code>max</code> 에 숫자 대신 &quot;다른 점수를 읽어 와라&quot;는 묶음을 적었습니다. <code>&quot;type&quot;:&quot;minecraft:fixed&quot;,&quot;name&quot;:&quot;#cur&quot;</code> 는 가짜 플레이어 <code>#cur</code> 를 가리킵니다. 최솟값과 최댓값이 둘 다 <code>#cur gr.k</code> 이므로 &quot;내 <code>gr.iid</code> 가 <code>#cur gr.k</code> 와 <strong>같은가</strong>&quot;입니다.</li>
+<li>D4의 <code>execute if score @s gr.iid = #cur gr.k</code> 와 같은 조건입니다. 파일로 만든 이유는 선택자 안에 넣기 위해서입니다(2-3).</li>
+</ul>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/predicate/window_sneak.json</code> (전체)</p>
+<pre><code>{&quot;type&quot;: &quot;minecraft:entity_properties&quot;, &quot;entity&quot;: &quot;this&quot;, &quot;predicate&quot;: {&quot;minecraft:flags&quot;: {&quot;is_sneaking&quot;: true}}}
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>F3 버전 메모에서 언급만 한 파일입니다. &quot;실행자가 웅크린 자세인가&quot;를 묻습니다.</li>
+<li>구라스마스 <code>gun</code> 팩의 <code>predicate/core/crouching.json</code> 도 글자까지 같습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>&quot;minecraft:flags&quot;</code> 처럼 <code>minecraft:</code> 가 붙은 키는 26.2 이후의 개체 조건 형식입니다(F3). 26.4의 flags 이름 목록은 위키 문서로 확인했습니다(확인). 26.4 실행은 미확인입니다.</li>
+</ul>
+<h3>2-3. 선택자 인자</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_rig</code> 팩 <code>data/gunrig/function/zz/9f9.mcfunction</code> (첫 줄, 뒤쪽 줄임)</p>
+<pre><code>data merge entity @e[type=minecraft:item_display,tag=gr.n.Belt,distance=..0.5,predicate=gunrig:own,limit=1] {start_interpolation:0,…
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>2-2의 <code>own</code> 프레디킷이 선택자 안에 들어 있습니다. &quot;0.5칸 안의, <code>gr.n.Belt</code> 태그가 붙은 <code>item_display</code> 중 <strong>번호가 지금 처리 중인 것과 같은</strong> 하나&quot;입니다.</li>
+<li>선택자의 <code>scores=</code> 는 숫자 범위만 적을 수 있고 &quot;다른 점수와 같다&quot;는 못 적습니다. 그래서 프레디킷으로 만들어 넣었습니다.</li>
+<li>이 줄은 도구가 찍어낸 프레임 함수입니다(F9). 이 팩에서 <code>predicate=</code> 가 든 줄은 대부분 이런 생성물입니다.</li>
+</ul>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_fx</code> 팩 <code>data/gunfx/function/rt/surface/pitch.mcfunction</code> (전체)</p>
+<pre><code>scoreboard players set #surface gunfx 2
+execute if entity @s[x_rotation=45..90] unless entity @s[x_rotation=45] run scoreboard players set #surface gunfx 1
+execute if entity @s[x_rotation=-90..-45] unless entity @s[x_rotation=-45] run scoreboard players set #surface gunfx 3
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>실행자의 위아래 각도로 &quot;바닥(1) / 벽(2) / 천장(3)&quot; 중 무엇을 보고 있는지 정합니다.</li>
+<li><code>@s[x_rotation=45..90]</code> 은 45도 넘게 아래를 보는 경우입니다. 뒤의 <code>unless entity @s[x_rotation=45]</code> 는 정확히 45도인 경우를 빼는 것입니다(범위는 끝값을 포함하므로).</li>
+</ul>
+<p><strong>원본: 베드락 탈출맵 3 (26.1.2 버전 코드)</strong> — 데이터팩 <code>data/bedrock/function/load.mcfunction</code> (21번째 줄)</p>
+<pre><code>$data modify storage minecraft:main Health.Health set from entity @e[type=marker,tag=slot$(slot),nbt={data:{type:&quot;player&quot;}},limit=1] data.Health
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>C6에서 본 저장 슬롯입니다. 슬롯 태그가 붙은 marker 가운데 <code>data</code> 에 <code>type:&quot;player&quot;</code> 가 들어 있는 것만 고릅니다.</li>
+<li><code>nbt=</code> 는 적은 내용이 개체의 NBT에 &quot;들어 있으면&quot; 참입니다. 다른 칸이 더 있어도 됩니다(C3의 <code>if data</code> 와 같은 규칙).</li>
+<li><code>type=marker</code> 와 태그를 앞에 적어 검사 대상을 먼저 줄였습니다.</li>
+</ul>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — 데이터팩 <code>data/minecraft/function/advancement/detect.mcfunction</code> (34~35번째 줄)</p>
+<pre><code>execute if entity @a[tag=player,level=30..] run \
+  scoreboard players set #overworld_12 advancement 1
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>&quot;경험치 레벨이 30 이상인 플레이어가 있으면&quot; 깃발 점수를 세웁니다. 줄 끝의 <code>\</code> 는 D2에서 배운 줄 잇기입니다.</li>
+<li>같은 맵의 다른 함수에는 <code>@a[tag=player,advancements={minecraft:overworld/9=true}]</code> 처럼 과제 달성 여부를 묻는 선택자도 있습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>여섯 인자 모두 1.13부터 있는 문법입니다(<code>predicate=</code> 는 1.15). 26.4에서 바뀐 점은 변경 기록에 없습니다(확인: 위키 Target selectors, 26.4 문서).</li>
+</ul>
+<h3>2-4. 어드밴스먼트 트리거</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun</code> 팩 <code>data/gun/advancement/death/drown.json</code> (전체)</p>
+<pre><code>{&quot;criteria&quot;: {&quot;hurt&quot;: {&quot;trigger&quot;: &quot;minecraft:entity_hurt_player&quot;, &quot;conditions&quot;: {&quot;damage&quot;: {&quot;type&quot;: {&quot;tags&quot;: [{&quot;id&quot;: &quot;#gun:death/drown&quot;, &quot;expected&quot;: true}]}}}}}, &quot;rewards&quot;: {&quot;function&quot;: &quot;gun:death/environment/drown&quot;}}
+</code></pre>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun</code> 팩 <code>data/gun/tags/damage_type/death/drown.json</code> (전체)</p>
+<pre><code>{&quot;values&quot;: [&quot;minecraft:drown&quot;]}
+</code></pre>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun</code> 팩 <code>data/gun/function/death/environment/drown.mcfunction</code> (3줄 중 첫 줄)</p>
+<pre><code>advancement revoke @s only gun:death/drown
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>과제 파일: &quot;플레이어가 피해를 받았고, 그 피해 유형이 태그 <code>#gun:death/drown</code> 에 들어 있으면&quot; 달성입니다. <code>expected</code> 를 <code>false</code> 로 적으면 &quot;들어 있지 않으면&quot;이 됩니다.</li>
+<li>태그 파일: F4에서 만든 것과 같은 피해 유형 태그입니다. 여기에는 게임 기본 유형 <code>minecraft:drown</code>(익사) 하나만 넣었습니다.</li>
+<li>보상 함수의 첫 줄이 <code>advancement revoke</code> 입니다. 취소해 두어야 다음 익사 피해 때 또 불립니다. 나머지 두 줄은 사망 메시지를 기록합니다.</li>
+<li>같은 폴더에 <code>fall.json</code>(낙하), <code>suffocation.json</code>(질식), <code>void.json</code>(공허)이 같은 모양으로 있습니다. <code>health</code> 점수(F11)는 &quot;얼마나 깎였는지&quot;만 알려 주고, 이 방법은 &quot;<strong>무엇에</strong> 깎였는지&quot;를 알려 줍니다.</li>
+</ul>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_menu</code> 팩 <code>data/gunmenu/advancement/session/relock.json</code> (전체)</p>
+<pre><code>{&quot;criteria&quot;: {&quot;tick&quot;: {&quot;trigger&quot;: &quot;minecraft:tick&quot;}}, &quot;rewards&quot;: {&quot;function&quot;: &quot;gunmenu:session/relock&quot;}}
+</code></pre>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_menu</code> 팩 <code>data/gunmenu/function/session/relock.mcfunction</code> (6줄 중 1~3번째 줄)</p>
+<pre><code>execute unless entity @s[tag=gm_open] run return 0
+advancement revoke @s only gunmenu:session/relock
+execute unless predicate gunmenu:sneak run return 0
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>조건이 없는 <code>tick</code> 트리거입니다. 모든 플레이어가 매 틱 달성하고, 그때마다 <code>relock</code> 함수가 그 플레이어로 실행됩니다.</li>
+<li>함수 첫 줄: 메뉴를 열지 않은 플레이어면 바로 끝냅니다. <strong>취소하지 않고</strong> 끝내므로 그 플레이어에게는 다시 불리지 않습니다. 메뉴를 여는 쪽 함수가 과제를 취소해 다시 돌게 합니다.</li>
+<li>둘째 줄에서 취소하고, 셋째 줄에서 웅크리기 키(F3)를 누르지 않았으면 끝냅니다. 그 아래 세 줄은 F8에서 배운 &quot;시점 다시 붙이기&quot;입니다. 웅크려 카메라에서 빠져나오려는 바로 그 틱에 다시 붙입니다.</li>
+<li><code>gun</code> 팩의 <code>advancement/gov_bar.json</code> 은 같은 트리거에 <code>&quot;conditions&quot;: {&quot;player&quot;: {&quot;type&quot;: &quot;minecraft:entity_scores&quot;, …}}</code> 조건을 붙여, 점수가 맞는 플레이어에게만 돌게 합니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>tick</code> 트리거는 1.12에서 추가되었습니다(확인). <code>entity_hurt_player</code> 의 추가 버전은 미확인입니다. 26.3에서 트리거의 <code>player</code> 조건 칸이 더 엄격하게 검사되도록 바뀌었고(교재의 형식이 그 뒤의 것입니다), 26.4 변경 기록에 두 트리거의 형식 변경은 없습니다(확인).</li>
+<li><code>tick</code> 과제의 보상 함수가 tick 태그 함수보다 먼저 도는지 나중에 도는지는 미확인입니다. 순서에 기대는 코드는 직접 확인하고 씁니다.</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p><code>f_lab</code> 팩에 <code>cond</code> 묶음을 더합니다. 높이 구역 프레디킷, 조건 묶기, 선택자 인자, 낙하 감지, 플레이어별 매 틱 함수를 차례로 만듭니다. 폴더는 <code>f_lab/data/lab/</code> 아래입니다.</p>
+<p><strong>1단계. 프레디킷 세 개.</strong> <code>predicate/cond/</code> 폴더를 만듭니다.</p>
+<p><code>predicate/cond/high.json</code> — 오버월드에서 높이 −50 이상인가. (평지 월드의 땅 높이는 −60입니다. 다른 월드라면 F3 화면의 내 높이에 10을 더한 숫자로 바꿉니다.)</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:location_check&quot;,
+  &quot;predicate&quot;: {
+    &quot;dimension&quot;: &quot;minecraft:overworld&quot;,
+    &quot;position&quot;: { &quot;y&quot;: { &quot;min&quot;: -50 } }
+  }
+}
+</code></pre>
+<p><code>predicate/cond/pose.json</code> — 웅크린 자세인가.</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:entity_properties&quot;,
+  &quot;entity&quot;: &quot;this&quot;,
+  &quot;predicate&quot;: { &quot;minecraft:flags&quot;: { &quot;is_sneaking&quot;: true } }
+}
+</code></pre>
+<p><code>predicate/cond/special.json</code> — &quot;높은 곳에 있거나, 웅크렸는데 불타고 있지는 않다&quot;.</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:any_of&quot;,
+  &quot;terms&quot;: [
+    { &quot;type&quot;: &quot;minecraft:location_check&quot;, &quot;predicate&quot;: { &quot;position&quot;: { &quot;y&quot;: { &quot;min&quot;: -50 } } } },
+    {
+      &quot;type&quot;: &quot;minecraft:all_of&quot;,
+      &quot;terms&quot;: [
+        { &quot;type&quot;: &quot;minecraft:entity_properties&quot;, &quot;entity&quot;: &quot;this&quot;, &quot;predicate&quot;: { &quot;minecraft:flags&quot;: { &quot;is_sneaking&quot;: true } } },
+        { &quot;type&quot;: &quot;minecraft:inverted&quot;, &quot;term&quot;: { &quot;type&quot;: &quot;minecraft:entity_properties&quot;, &quot;entity&quot;: &quot;this&quot;, &quot;predicate&quot;: { &quot;minecraft:flags&quot;: { &quot;is_on_fire&quot;: true } } } }
+      ]
+    }
+  ]
+}
+</code></pre>
+<p><strong>2단계. 확인.</strong> <code>/reload</code> 한 뒤 채팅에 입력합니다.</p>
+<pre><code>/execute if predicate lab:cond/high
+/execute if entity @a[predicate=lab:cond/special]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공 ①: 땅에 서서 첫 줄을 입력하면 실패(빨간 글씨), 블록을 10칸 넘게 쌓고 올라가 입력하면 통과합니다.</li>
+<li>이렇게 보이면 성공 ②: 둘째 줄은 땅에 서 있으면 실패, 10칸 넘게 올라가 입력하면 1이 나옵니다. &quot;웅크림&quot; 쪽은 채팅으로 확인할 수 없습니다. 채팅창을 여는 순간 누르고 있던 키가 풀려 일어서기 때문입니다. 5단계에서 화면에 띄워 확인합니다.</li>
+<li>파일에 오타가 있으면 자동 완성에 <code>lab:cond/...</code> 가 나오지 않습니다. 로그(F10)를 봅니다.</li>
+</ul>
+<p><strong>3단계. 점수 프레디킷.</strong> <code>load.mcfunction</code> 에 추가합니다.</p>
+<pre><code>scoreboard objectives add lab.pt dummy
+</code></pre>
+<p><code>predicate/cond/rich.json</code> — 내 <code>lab.pt</code> 가 3 이상인가.</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:entity_scores&quot;,
+  &quot;entity&quot;: &quot;this&quot;,
+  &quot;scores&quot;: { &quot;lab.pt&quot;: { &quot;min&quot;: 3 } }
+}
+</code></pre>
+<p><strong>4단계. 낙하 피해 감지.</strong> 파일 세 개입니다.</p>
+<p><code>tags/damage_type/cond_fall.json</code>:</p>
+<pre><code class="language-json">{ &quot;values&quot;: [&quot;minecraft:fall&quot;] }
+</code></pre>
+<p><code>advancement/cond/fall.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;criteria&quot;: {
+    &quot;hurt&quot;: {
+      &quot;trigger&quot;: &quot;minecraft:entity_hurt_player&quot;,
+      &quot;conditions&quot;: {
+        &quot;damage&quot;: { &quot;type&quot;: { &quot;tags&quot;: [ { &quot;id&quot;: &quot;#lab:cond_fall&quot;, &quot;expected&quot;: true } ] } }
+      }
+    }
+  },
+  &quot;rewards&quot;: { &quot;function&quot;: &quot;lab:cond/on_fall&quot; }
+}
+</code></pre>
+<p><code>function/cond/on_fall.mcfunction</code>:</p>
+<pre><code>advancement revoke @s only lab:cond/fall
+scoreboard players add @s lab.pt 1
+tellraw @s [{text:&quot;낙하 피해 &quot;,color:&quot;red&quot;},{score:{name:&quot;@s&quot;,objective:&quot;lab.pt&quot;},color:&quot;yellow&quot;},{text:&quot;번째&quot;}]
+</code></pre>
+<p><strong>5단계. 플레이어별 매 틱 함수.</strong></p>
+<p><code>advancement/cond/each.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;criteria&quot;: { &quot;tick&quot;: { &quot;trigger&quot;: &quot;minecraft:tick&quot; } },
+  &quot;rewards&quot;: { &quot;function&quot;: &quot;lab:cond/each&quot; }
+}
+</code></pre>
+<p><code>function/cond/each.mcfunction</code> — 실행자는 플레이어입니다.</p>
+<pre><code>advancement revoke @s only lab:cond/each
+execute unless entity @s[tag=lab.cond] run return 0
+execute at @s if entity @s[x_rotation=-90..-45] run particle minecraft:end_rod ~ ~2.5 ~ 0.1 0.1 0.1 0 1
+execute at @s if predicate lab:cond/rich run particle minecraft:happy_villager ~ ~2.2 ~ 0.2 0.1 0.2 0 1
+execute at @s if predicate lab:cond/special run title @s actionbar {text:&quot;special 참&quot;,color:&quot;green&quot;}
+</code></pre>
+<p><strong>6단계. 실행.</strong> <code>/reload</code> 한 뒤 서바이벌(<code>/gamemode survival</code>)에서 <code>/tag @s add lab.cond</code> 를 입력합니다.</p>
+<ul>
+<li>이렇게 보이면 성공 ①: 고개를 45도 넘게 들면 머리 위에 흰 입자가 나오고, 내리면 멈춥니다. <code>tick.mcfunction</code> 에는 한 줄도 더하지 않았습니다.</li>
+<li>이렇게 보이면 성공 ②: 4칸 이상 높이에서 떨어져 피해를 받으면 <code>낙하 피해 1번째</code> 가 나옵니다. 떨어질 때마다 숫자가 늘어납니다.</li>
+<li>이렇게 보이면 성공 ③: 세 번째부터 머리 위에 초록 입자가 계속 나옵니다(<code>rich</code>).</li>
+<li>이렇게 보이면 성공 ④: 허스크에게 맞거나 <code>/damage @s 2</code> 로 피해를 받으면 메시지가 <strong>나오지 않습니다.</strong> 피해 유형이 낙하가 아니기 때문입니다.</li>
+<li>이렇게 보이면 성공 ⑤: 땅에서 웅크리면 액션바에 <code>special 참</code> 이 뜨고, 일어서면 곧 사라집니다. 10칸 넘게 올라가면 서 있어도 뜹니다. (F6의 HUD 등 다른 액션바가 켜져 있으면 겹치므로 꺼 둡니다.)</li>
+<li>끝내려면 <code>/tag @s remove lab.cond</code>, <code>/scoreboard players set @s lab.pt 0</code> 입니다.</li>
+</ul>
+<p><strong>7단계. 나머지 선택자 인자.</strong> 채팅에서 차례로 입력합니다.</p>
+<pre><code>/execute if entity @s[level=5..]
+/xp add @s 5 levels
+/execute if entity @s[level=5..]
+/execute if entity @s[advancements={lab:cond/fall=false}]
+/execute if entity @e[type=minecraft:item,distance=..10,nbt={OnGround:1b}]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 첫 줄은 실패, 레벨을 올린 뒤의 셋째 줄은 1이 나옵니다. 넷째 줄은 1이 나옵니다(보상 함수가 매번 취소하므로 <code>fall</code> 과제는 늘 &quot;미달성&quot;입니다). 아이템을 하나 바닥에 버리고 다섯째 줄을 입력하면 1이 나옵니다.</li>
+<li><code>/xp add &lt;대상&gt; &lt;수&gt; levels</code> 는 경험치 레벨을 주는 명령어입니다. 여기서는 확인용으로만 씁니다. 되돌리려면 <code>/xp set @s 0 levels</code> 입니다.</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li><code>on_fall</code> 에 한 줄을 더해, 웅크린 자세로 떨어졌을 때만 점수가 오르게 해 보세요(<code>execute unless predicate lab:cond/pose run return 0</code> 을 <code>revoke</code> 줄 바로 아래에).</li>
+<li>피해 유형 태그 <code>cond_fall.json</code> 에 <code>&quot;minecraft:drown&quot;</code> 을 더하고 물속에서 숨이 다할 때도 메시지가 나오는지 확인해 보세요. 그다음 F4에서 만든 <code>lab:slash</code> 유형을 감지하는 과제를 하나 더 만들어 보세요.</li>
+<li><code>arena</code>(F11·F12)의 <code>player/tick</code> 은 <code>health</code> 점수로 &quot;맞았는가&quot;만 압니다. <code>arena</code> 팩에 <code>entity_hurt_player</code> 과제를 만들어, 보스의 내려찍기(<code>arena:slam</code>)에 맞았을 때만 화면이 번쩍이게 바꿔 보세요(태그 파일에 <code>arena:slam</code> 을 넣습니다).</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li><code>&quot;type&quot;: &quot;minecraft:inverted&quot;</code> 조건에서 뒤집을 조건을 적는 칸의 이름은 무엇입니까? <code>any_of</code> 와 어떻게 다릅니까?
+<ul>
+<li>정답: <code>term</code>(하나)입니다. <code>any_of</code>·<code>all_of</code> 는 목록을 받는 <code>terms</code> 입니다.</li>
+</ul>
+</li>
+<li>선택자 <code>scores={lab.pt=3..}</code> 로 되는 일을 굳이 <code>entity_scores</code> 프레디킷으로 만드는 경우는 언제입니까?
+<ul>
+<li>정답: 숫자가 아니라 &quot;다른 점수와 같다&quot;처럼 비교 상대가 점수일 때, 그리고 같은 조건을 <code>any_of</code>·어드밴스먼트 조건 안에서 다시 쓰고 싶을 때입니다.</li>
+</ul>
+</li>
+<li><code>entity_hurt_player</code> 과제의 보상 함수 첫 줄에 <code>advancement revoke</code> 를 적지 않으면 어떻게 됩니까?
+<ul>
+<li>정답: 처음 한 번만 실행되고 그 뒤로는 피해를 받아도 불리지 않습니다. 이미 달성한 과제는 다시 달성되지 않기 때문입니다.</li>
+</ul>
+</li>
+<li><code>@e[nbt={OnGround:1b}]</code> 를 매 틱 쓰는 것이 좋지 않은 이유와 줄이는 방법을 쓰십시오.
+<ul>
+<li>정답: 불러온 모든 개체의 NBT를 읽어 비교하므로 무겁습니다. <code>type=</code>, <code>tag=</code>, <code>distance=</code> 를 앞에 적어 대상을 줄이거나, 태그·점수로 바꿀 수 있는지 먼저 봅니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li>프레디킷 조건의 종류를 적는 키: 26.2까지 <code>&quot;condition&quot;</code>, 26.3부터 <code>&quot;type&quot;</code>(확인: 위키 Predicate 문서, 26.3 스냅숏 4). 26.4도 <code>&quot;type&quot;</code> 입니다.</li>
+<li>파일 전체를 목록 <code>[ {...}, {...} ]</code> 으로 적어 &quot;모두 참&quot;을 뜻하던 옛 줄임 표기는 이 수업에서 쓰지 않고 <code>all_of</code> 로 적습니다. 26.3 이후에 줄임 표기가 남아 있는지는 미확인입니다.</li>
+<li><code>inverted</code> 는 <code>term</code>, <code>any_of</code>·<code>all_of</code> 는 <code>terms</code>(확인). <code>any_of</code> 의 옛 이름은 <code>alternative</code> 였습니다(1.20에서 바뀜, 확인).</li>
+<li><code>entity_scores</code> 의 범위에 점수 묶음(<code>&quot;type&quot;:&quot;minecraft:score&quot;</code>)을 적는 방법은 교재(26.3)에서 본 모양입니다. 위키는 &quot;<code>min</code>/<code>max</code> 에 숫자 또는 정수 제공자&quot;라고 적고 있습니다(확인). 26.4 실행은 미확인입니다.</li>
+<li>개체 조건의 키(<code>minecraft:flags</code>, <code>minecraft:effects</code>, <code>minecraft:type_specific/player</code>): 26.2 이후 형식(확인). 구라스마스의 <code>predicate/core/invisible.json</code> 은 <code>minecraft:</code> 없이 <code>&quot;effects&quot;</code> 라고 적었는데, 접두사를 생략해도 되는지는 미확인입니다. 이 수업에서는 붙여 씁니다.</li>
+<li><code>location_check</code> 의 <code>predicate</code> 안(<code>position</code>, <code>dimension</code>)은 교재(26.3)와 같은 모양으로 적었습니다. 26.4에서 <code>below_heightmap</code> 조건이 새로 생겼습니다(확인, 이 수업에서는 쓰지 않음).</li>
+<li>선택자 <code>predicate=</code> 에는 파일 이름만 적을 수 있습니다. <code>execute if predicate</code> 와 달리 내용을 직접 적을 수 없습니다(확인: 위키 Target selectors).</li>
+<li><code>x_rotation</code>·<code>y_rotation</code> 의 부호(위가 −90, 남쪽이 0)는 위키로 확인했습니다(확인).</li>
+<li>어드밴스먼트 <code>conditions</code> 의 <code>player</code> 는 조건 하나를 묶음으로 적거나 목록으로 적습니다(확인: 위키 Advancement definition). 교재는 묶음 하나로 적습니다.</li>
+<li><code>damage.type.tags</code> 의 <code>id</code> 앞에 <code>#</code> 을 붙이는 것은 교재(26.3)의 모양입니다. 위키의 다른 트리거 예시도 <code>#</code> 을 붙입니다(확인). 26.4 실행은 미확인입니다.</li>
+<li><code>/xp</code> 는 <code>/experience</code> 의 줄임말입니다(C8에서 다루는 명령어, 여기서는 확인용).</li>
+</ul>
+<nav class="bottom"><a href="F12.html">← F12</a><a href="index.html">목차</a><a href="F14.html">F14 →</a></nav></main></body></html>

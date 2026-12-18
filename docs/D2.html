@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D2 어드밴스먼트: 진행도 표시판과 이벤트 감지기</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="D1.html">← D1</a><a href="index.html">목차</a><a href="D3.html">D3 →</a></nav><h1>D2 어드밴스먼트: 진행도 표시판과 이벤트 감지기</h1>
+<ul>
+<li>구간: D. 데이터팩 심화 + 리소스팩</li>
+<li>교재: 디멘션 컴프레서 (원본 26.2)</li>
+<li>이번에 새로 배우는 것: 어드밴스먼트 파일(<code>data/&lt;네임스페이스&gt;/advancement/*.json</code>)의 구조(<code>display</code>, <code>parent</code>, <code>criteria</code>, <code>requirements</code>, <code>rewards</code>), <code>minecraft:impossible</code> 트리거, 트리거의 세부 조건 <code>conditions</code>, <code>advancement grant|revoke ... only|everything</code>, 실제 트리거 예(<code>minecraft:consume_item</code>), 보상 함수(<code>rewards.function</code>), 함수 파일의 줄 잇기(<code>\</code>)</li>
+<li>미리 알아야 하는 것: D1(실습 팩 <code>dclass</code>, <code>#wood dc.mat</code>), B4(<code>if score ... matches</code>), B5(<code>tellraw</code> 기초), C2(함수)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 어드밴스먼트란</h3>
+<p>어드밴스먼트(발전 과제)는 게임에서 L 키를 누르면 나오는 과제 화면의 항목입니다. 데이터팩에 JSON 파일을 넣으면 내 과제를 추가할 수 있습니다. 파일 위치가 곧 이름입니다.</p>
+<pre><code>data/dc/advancement/quest/wood1.json   →   dc:quest/wood1
+</code></pre>
+<h3>1-2. 파일의 다섯 부분</h3>
+<table>
+<thead>
+<tr>
+<th>키</th>
+<th>뜻</th>
+<th>없으면</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>display</code></td>
+<td>화면에 보이는 모습(아이콘, 제목, 설명, 테두리, 알림)</td>
+<td>화면에 안 보이는 &quot;숨은&quot; 과제가 됨</td>
+</tr>
+<tr>
+<td><code>parent</code></td>
+<td>부모 과제 이름. 과제 화면에서 선으로 이어짐</td>
+<td>그 과제가 탭의 시작점(뿌리)이 됨</td>
+</tr>
+<tr>
+<td><code>criteria</code></td>
+<td>달성 조건들. 조건마다 이름과 <code>trigger</code>(무엇이 일어나면 달성인지)가 있음</td>
+<td>필수</td>
+</tr>
+<tr>
+<td><code>requirements</code></td>
+<td>조건 여러 개를 어떻게 묶을지</td>
+<td>전부 만족해야 달성</td>
+</tr>
+<tr>
+<td><code>rewards</code></td>
+<td>달성하면 주는 것(경험치, 전리품, 함수 실행)</td>
+<td>보상 없음</td>
+</tr>
+</tbody>
+</table>
+<p><code>display</code> 안에서 자주 쓰는 것:</p>
+<ul>
+<li><code>icon</code>: <code>{ &quot;id&quot;: &quot;minecraft:oak_log&quot; }</code> 처럼 아이템 하나</li>
+<li><code>title</code>, <code>description</code>: 제목과 설명(글자)</li>
+<li><code>frame</code>: 테두리 모양. <code>task</code>(보통), <code>goal</code>(둥근), <code>challenge</code>(뾰족)</li>
+<li><code>background</code>: 뿌리 과제에만 씁니다. 탭의 배경 그림. 예 <code>&quot;minecraft:block/oak_planks&quot;</code></li>
+<li><code>show_toast</code>: 달성 순간 화면 오른쪽 위 알림을 띄울지</li>
+<li><code>announce_to_chat</code>: 채팅에 알릴지</li>
+<li><code>hidden</code>: 달성 전에는 화면에서 숨길지</li>
+</ul>
+<h3>1-3. 쓰는 방법 두 가지</h3>
+<p><strong>(가) 진행도 표시판.</strong> 트리거를 <code>minecraft:impossible</code> 로 둡니다. 이 트리거는 게임 안에서 저절로는 절대 달성되지 않습니다. 명령어로만 줄 수 있습니다.</p>
+<pre><code>advancement grant &lt;대상&gt; only &lt;과제 이름&gt;
+advancement revoke &lt;대상&gt; only &lt;과제 이름&gt;
+advancement grant &lt;대상&gt; everything
+advancement revoke &lt;대상&gt; everything
+</code></pre>
+<p><code>grant</code> 는 주기, <code>revoke</code> 는 빼앗기입니다. <code>only</code> 는 그 과제 하나, <code>everything</code> 은 전부입니다. 달성 조건 계산은 내가 점수로 하고, 어드밴스먼트는 &quot;보여 주는 화면&quot;으로만 씁니다. 디멘션 컴프레서의 93개가 전부 이 방식입니다.</p>
+<p><strong>(나) 이벤트 감지기.</strong> 트리거를 진짜 사건으로 둡니다. 예를 들어 <code>minecraft:consume_item</code> 은 플레이어가 무언가를 먹거나 마신 순간 달성됩니다. <code>rewards</code> 에 함수를 적어 두면 그 순간 함수가 <strong>그 플레이어를 실행자로</strong> 실행됩니다. 함수 마지막에서 과제를 <code>revoke</code> 하면 다음에 또 감지할 수 있습니다. <code>display</code> 를 빼면 화면에 안 보입니다.</p>
+<p>자주 쓰는 트리거 몇 가지(이름만 알아 둡니다):</p>
+<table>
+<thead>
+<tr>
+<th>트리거</th>
+<th>달성되는 때</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>minecraft:impossible</code></td>
+<td>저절로는 안 됨(명령어 전용)</td>
+</tr>
+<tr>
+<td><code>minecraft:tick</code></td>
+<td>매 틱</td>
+</tr>
+<tr>
+<td><code>minecraft:inventory_changed</code></td>
+<td>인벤토리가 바뀔 때</td>
+</tr>
+<tr>
+<td><code>minecraft:consume_item</code></td>
+<td>아이템을 먹거나 마셨을 때</td>
+</tr>
+<tr>
+<td><code>minecraft:player_killed_entity</code></td>
+<td>플레이어가 개체를 죽였을 때</td>
+</tr>
+<tr>
+<td><code>minecraft:location</code></td>
+<td>1초마다(위치 조건과 함께 씀)</td>
+</tr>
+</tbody>
+</table>
+<h3>1-4. 함수 파일의 줄 잇기</h3>
+<p>함수 파일에서 줄 끝에 <code>\</code> 를 쓰면 다음 줄이 이어 붙습니다. 다음 줄 앞의 공백은 무시됩니다. 긴 명령어를 보기 좋게 나눌 때 씁니다. 원본이 자주 씁니다.</p>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 과제 파일</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/advancement/overworld/2.json</code> (앞부분)</p>
+<pre><code>  &quot;criteria&quot;: {
+    &quot;granted_by_command&quot;: {
+      &quot;trigger&quot;: &quot;minecraft:impossible&quot;
+    }
+  },
+  &quot;parent&quot;: &quot;overworld/1&quot;,
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>조건 이름은 <code>granted_by_command</code>(명령어로 줌) 하나이고 트리거는 <code>impossible</code> 입니다. 조건 이름은 제작자가 지은 것이고 아무 이름이나 됩니다.</li>
+<li><code>parent</code> 가 <code>overworld/1</code> 이므로 과제 화면에서 1번 과제 뒤에 이어집니다. 네임스페이스를 안 썼으니 <code>minecraft:overworld/1</code> 입니다(D1에서 본 이 제작자의 방식).</li>
+<li>1번 과제(<code>overworld/1.json</code>)에는 <code>parent</code> 가 없고 <code>&quot;background&quot;: &quot;block/moss_block&quot;</code> 이 있습니다. 1번이 탭의 뿌리입니다.</li>
+<li>이 맵의 과제 93개는 31개짜리 묶음 3벌입니다. 보통 묶음(<code>overworld/</code>, <code>nether/</code>, <code>trial/</code>), 알림만 끈 복사본(<code>toast_hidden/</code>), 마지막 시련용 복사본(<code>creation_disabled/</code>). 상황에 따라 다른 묶음을 주고 빼앗아 화면을 바꿉니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>icon</code> 안의 키가 <code>&quot;id&quot;</code> 인 것은 1.20.5부터입니다. 그 전에는 <code>&quot;item&quot;</code> 이었습니다. (확인)</li>
+<li><code>background</code> 에 <code>textures/</code> 와 <code>.png</code> 를 쓰지 않는 것은 1.21.5부터입니다. 그 전에는 <code>&quot;minecraft:textures/block/moss_block.png&quot;</code> 처럼 썼습니다. (확인)</li>
+<li>폴더 이름 <code>advancement</code>(단수)는 1.21부터입니다. (확인)</li>
+<li>26.3에서 여러 트리거의 조건 형식이 바뀌었지만 <code>impossible</code> 은 조건이 없어 영향이 없습니다. 26.4에서 이 파일이 그대로 읽힐 것으로 보입니다. (형식 확인, 26.4 실행은 미확인)</li>
+</ul>
+<h3>2-2. 달성 계산 → 표시 → 보상</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/advancement/detect.mcfunction</code></p>
+<pre><code>execute if score #wood material matches 1.. run \
+  scoreboard players set #overworld_1 advancement 1
+</code></pre>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/advancement/apply.mcfunction</code></p>
+<pre><code>execute if score #overworld_1 advancement matches 1 run advancement grant @a[tag=player] only overworld/1
+</code></pre>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/advancement/reward/overworld_6.mcfunction</code></p>
+<pre><code>execute if score #overworld_6 advancement matches 1 unless score #overworld_advancement_reward_disabled var matches 1 as @a[tag=player] run attribute @s movement_speed modifier add reward_advancement_overworld_6 0.5 add_multiplied_total
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>detect</code>: 나무가 1개 이상이면 <code>#overworld_1</code> 이라는 깃발 점수를 1로 세웁니다. 줄 끝의 <code>\</code> 로 두 줄을 이은 한 명령어입니다.</li>
+<li><code>apply</code>: 깃발이 1이면 과제를 줍니다. 이미 받은 과제를 또 주려고 하면 아무 일도 일어나지 않으므로 매 틱 실행해도 알림은 처음 한 번만 뜹니다.</li>
+<li><code>reward</code>: 6번 과제 깃발이 서 있으면 이동 속도를 올립니다. <code>attribute</code> 명령어는 D8에서 배웁니다. 지금은 &quot;과제 달성 보상으로 능력치를 올린다&quot;는 뜻만 알면 됩니다.</li>
+<li>세 단계를 나눈 이유: 진짜 기록은 <strong>점수</strong>(<code>#overworld_1 advancement</code>)이고, 어드밴스먼트는 그 점수를 보여 주는 화면일 뿐입니다. 차원 압축으로 나무가 0이 되어도 깃발 점수는 남으므로 과제와 보상이 유지됩니다. 과제 설명에 적힌 &quot;한 번 달성한 발전 과제와 발전 과제 보상은 사라지지 않습니다&quot;가 이 구조에서 나옵니다.</li>
+<li>이 맵은 실제 트리거와 <code>rewards</code> 를 쓰지 않습니다. 1-3의 (나) 방식은 아래 3절에서 직접 만든 예시로 익힙니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>줄 잇기 <code>\</code> 는 1.20.2부터 함수 파일에서 쓸 수 있습니다. (확인)</li>
+<li><code>advancement grant ... only</code> 문법은 1.13부터 같고 26.4에서도 같습니다. (확인)</li>
+<li><code>attribute</code> 의 이름 붙은 수정자(<code>modifier add &lt;이름&gt; ...</code>) 형식은 1.21부터입니다. 자세한 것은 D8. (확인)</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>D1의 <code>dclass</code> 팩에 이어서 만듭니다. (D1을 건너뛰었다면 D1의 3절 1~5단계를 먼저 합니다. <code>pack.mcmeta</code> 는 <code>min_format</code>/<code>max_format</code> 129입니다.)</p>
+<p><strong>1단계. 뿌리 과제.</strong> <code>dclass/data/dc/advancement/quest/root.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;display&quot;: {
+    &quot;icon&quot;: { &quot;id&quot;: &quot;minecraft:oak_sapling&quot; },
+    &quot;title&quot;: &quot;나무꾼 수업&quot;,
+    &quot;description&quot;: &quot;D구간 실습 퀘스트 목록입니다.&quot;,
+    &quot;frame&quot;: &quot;task&quot;,
+    &quot;background&quot;: &quot;minecraft:block/oak_planks&quot;,
+    &quot;show_toast&quot;: false,
+    &quot;announce_to_chat&quot;: false
+  },
+  &quot;criteria&quot;: {
+    &quot;granted_by_command&quot;: { &quot;trigger&quot;: &quot;minecraft:impossible&quot; }
+  }
+}
+</code></pre>
+<p><strong>2단계. 과제 두 개.</strong> <code>dclass/data/dc/advancement/quest/wood1.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;parent&quot;: &quot;dc:quest/root&quot;,
+  &quot;display&quot;: {
+    &quot;icon&quot;: { &quot;id&quot;: &quot;minecraft:oak_log&quot; },
+    &quot;title&quot;: &quot;첫 나무&quot;,
+    &quot;description&quot;: &quot;나무를 1개 모으세요.&quot;,
+    &quot;frame&quot;: &quot;task&quot;,
+    &quot;show_toast&quot;: true,
+    &quot;announce_to_chat&quot;: false
+  },
+  &quot;criteria&quot;: {
+    &quot;granted_by_command&quot;: { &quot;trigger&quot;: &quot;minecraft:impossible&quot; }
+  }
+}
+</code></pre>
+<p><code>dclass/data/dc/advancement/quest/wood10.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;parent&quot;: &quot;dc:quest/wood1&quot;,
+  &quot;display&quot;: {
+    &quot;icon&quot;: { &quot;id&quot;: &quot;minecraft:oak_planks&quot; },
+    &quot;title&quot;: &quot;나무 부자&quot;,
+    &quot;description&quot;: &quot;나무를 10개 모으세요.&quot;,
+    &quot;frame&quot;: &quot;goal&quot;,
+    &quot;show_toast&quot;: true,
+    &quot;announce_to_chat&quot;: true
+  },
+  &quot;criteria&quot;: {
+    &quot;granted_by_command&quot;: { &quot;trigger&quot;: &quot;minecraft:impossible&quot; }
+  }
+}
+</code></pre>
+<p><strong>3단계. 과제를 주는 함수.</strong> <code>dclass/data/dc/function/quest/apply.mcfunction</code>:</p>
+<pre><code>advancement grant @a only dc:quest/root
+execute if score #wood dc.mat matches 1.. run advancement grant @a only dc:quest/wood1
+execute if score #wood dc.mat matches 10.. run advancement grant @a only dc:quest/wood10
+</code></pre>
+<p><code>dclass/data/dc/function/tick.mcfunction</code> 을 이렇게 고칩니다(한 줄 추가):</p>
+<pre><code>function dc:wood/ticking
+function dc:quest/apply
+</code></pre>
+<p><strong>4단계. 확인.</strong> <code>/reload</code> 한 뒤 <code>/scoreboard players set #wood dc.mat 0</code>, <code>/advancement revoke @s everything</code> 을 입력하고 나무를 부숩니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 첫 나무를 부순 순간 오른쪽 위에 &quot;첫 나무&quot; 알림이 뜹니다. L 키를 누르면 &quot;나무꾼 수업&quot; 탭이 있고, 뿌리 → 첫 나무 → 나무 부자가 선으로 이어져 있습니다. 10개째에 &quot;나무 부자&quot;가 달성되고 채팅에도 나옵니다.</li>
+<li>탭이 안 보이면 <code>/reload</code> 직후 채팅이나 게임 로그에 JSON 오류가 없는지 봅니다. 쉼표 하나만 틀려도 그 파일은 무시됩니다.</li>
+</ul>
+<p><strong>5단계. 이벤트 감지기: 사과를 먹으면 나무 3개.</strong> <code>dclass/data/dc/advancement/event/eat_apple.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;criteria&quot;: {
+    &quot;ate&quot;: {
+      &quot;trigger&quot;: &quot;minecraft:consume_item&quot;,
+      &quot;conditions&quot;: {
+        &quot;item&quot;: { &quot;items&quot;: &quot;minecraft:apple&quot; }
+      }
+    }
+  },
+  &quot;rewards&quot;: {
+    &quot;function&quot;: &quot;dc:event/eat_apple&quot;
+  }
+}
+</code></pre>
+<p><code>display</code> 가 없으므로 화면에 나오지 않는 숨은 과제입니다.</p>
+<p><code>conditions</code> 는 트리거에 붙이는 세부 조건입니다. 없으면 무엇을 먹어도 달성됩니다. <code>item</code> 은 &quot;먹은 아이템이 이런 것일 때&quot;라는 조건이고, 그 안의 <code>items</code> 에 아이템 종류를 적습니다. 어떤 조건을 쓸 수 있는지는 트리거마다 다릅니다.</p>
+<p><code>dclass/data/dc/function/event/eat_apple.mcfunction</code>:</p>
+<pre><code>scoreboard players add #wood dc.mat 3
+tellraw @s &quot;사과의 힘으로 나무 3개를 얻었습니다.&quot;
+advancement revoke @s only dc:event/eat_apple
+</code></pre>
+<p>보상 함수는 과제를 달성한 플레이어가 실행자(<code>@s</code>)입니다. 마지막 줄에서 과제를 다시 빼앗아 두어야 다음 사과도 감지됩니다.</p>
+<p><strong>6단계. 확인.</strong> <code>/reload</code> 한 뒤 <code>/give @s apple 5</code> 로 사과를 받아 먹습니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 사과를 다 먹는 순간 채팅에 문장이 나오고 <code>/scoreboard players get #wood dc.mat</code> 값이 3 늘어 있습니다. 두 번째 사과도 똑같이 됩니다.</li>
+<li>자바 에디션 크리에이티브에서는 배가 불러도 음식을 먹을 수 있는 것으로 알고 있습니다. 안 먹어지면 <code>/gamemode survival</code> 로 바꾸고 조금 달려 배고픔을 줄인 뒤 먹습니다. (미확인 — 직접 실행해 확인 필요)</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li><code>wood10</code> 뒤에 <code>wood50</code> 과제를 추가합니다(<code>frame</code> 은 <code>challenge</code>). <code>apply.mcfunction</code> 에 한 줄을 더합니다.</li>
+<li><code>wood10.json</code> 의 <code>display</code> 에 <code>&quot;hidden&quot;: true</code> 를 넣어 봅니다. 달성 전에는 과제 화면에서 보이지 않습니다.</li>
+<li>원본처럼 &quot;깃발 점수&quot;를 거치게 바꿉니다. 목표 <code>dc.adv</code> 를 load에서 만들고, <code>quest/detect</code> 함수에서 <code>execute if score #wood dc.mat matches 10.. run scoreboard players set #wood10 dc.adv 1</code>, <code>quest/apply</code> 에서는 <code>#wood10 dc.adv</code> 를 보고 과제를 줍니다. 그다음 <code>#wood</code> 를 0으로 만들어도 과제가 유지되는지(유지됩니다), <code>advancement revoke</code> 로 빼앗아도 다음 틱에 다시 받는지 확인합니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li><code>minecraft:impossible</code> 트리거를 쓴 과제는 어떻게 달성시킵니까?
+<ul>
+<li>정답: 명령어 <code>advancement grant &lt;대상&gt; only &lt;이름&gt;</code> 으로만 달성시킬 수 있습니다.</li>
+</ul>
+</li>
+<li><code>display</code> 를 뺀 과제는 어떻게 됩니까? 어디에 씁니까?
+<ul>
+<li>정답: 과제 화면과 알림에 나오지 않습니다. 사건을 감지해 보상 함수를 실행하는 &quot;숨은 감지기&quot;로 씁니다.</li>
+</ul>
+</li>
+<li>5단계의 보상 함수에서 <code>advancement revoke</code> 줄을 지우면 어떻게 됩니까?
+<ul>
+<li>정답: 첫 사과에서만 함수가 실행됩니다. 이미 달성한 과제는 다시 달성되지 않기 때문입니다.</li>
+</ul>
+</li>
+<li>원본이 과제를 직접 주지 않고 <code>#overworld_1 advancement</code> 같은 깃발 점수를 거치는 이유는 무엇입니까?
+<ul>
+<li>정답: 달성 기록을 점수에 남겨 두면 자원이 초기화되어도 기록이 남고, 보상 함수나 다른 과제 묶음(알림 없는 복사본 등)이 같은 점수를 보고 움직일 수 있기 때문입니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li>폴더 <code>advancement</code>(단수): 1.21부터. 그 전 <code>advancements</code>. (확인)</li>
+<li><code>icon</code> 의 <code>&quot;id&quot;</code>: 1.20.5부터(그 전 <code>&quot;item&quot;</code>). (확인)</li>
+<li><code>background</code> 표기: 1.21.5부터 <code>textures/</code> 와 <code>.png</code> 없이 씀. (확인)</li>
+<li>26.3에서 어드밴스먼트 조건 안의 프레디킷 표기가 엄격해졌습니다(프레디킷 종류를 나타내는 키가 <code>condition</code> 에서 <code>type</code> 으로 바뀌고, 목록을 &quot;모두 만족&quot;의 줄임으로 쓸 수 없게 됨). 이 회차의 <code>consume_item</code> 예시는 아이템 조건 하나만 쓰므로 해당하지 않습니다. (확인) 프레디킷 자체는 F3에서 배웁니다.</li>
+<li><code>consume_item</code> 의 <code>item</code> 조건 형식(<code>{ &quot;items&quot;: &quot;minecraft:apple&quot; }</code>)은 공식 위키의 현재 형식과 맞춰 썼습니다. (확인, 26.4 실행은 미확인)</li>
+<li>크리에이티브에서 음식 먹기 가능 여부. (미확인)</li>
+</ul>
+<nav class="bottom"><a href="D1.html">← D1</a><a href="index.html">목차</a><a href="D3.html">D3 →</a></nav></main></body></html>

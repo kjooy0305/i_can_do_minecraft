@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F5 적 AI와 웨이브: marker, 소환 표, random, execute summon</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="F4.html">← F4</a><a href="index.html">목차</a><a href="F6.html">F6 →</a></nav><h1>F5 적 AI와 웨이브: marker, 소환 표, random, execute summon</h1>
+<ul>
+<li>구간: F. 최종 — My_final 세 맵</li>
+<li>교재: ILLAGER SIEGE (원본 26.3), 구라스마스 (원본 26.3)</li>
+<li>이번에 새로 배우는 것: <code>marker</code> 개체를 소환 자리 표시로 쓰기(개체 자체와 <code>summon marker</code> 는 C7에서 배움), 소환 표 방식 함수(몇 번째에 무엇을 소환할지 한 줄씩), <code>random value</code>, <code>execute summon</code>, 소환 간격 타이머, 웨이브 끝 판정, 확률로 행동을 고르는 간단한 적 AI</li>
+<li>미리 알아야 하는 것: A2(<code>sort=random</code>, <code>limit</code>), C3(<code>execute store</code>), C7(<code>marker</code> 개체, <code>summon marker</code>), E9(<code>execute store result entity</code>), C4(매크로, <code>function ... {인자}</code>), D5(<code>summon</code> NBT), D8(<code>attribute</code>), E5(몹 소환과 속성), F2(상태·타이머·가짜 플레이어), F4(<code>lab.target</code> 태그와 공격 판정)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 웨이브에 필요한 것</h3>
+<p>웨이브는 &quot;정해진 수의 적을, 정해진 간격으로, 정해진 자리에 내보내고, 다 잡으면 다음으로 넘어가는 것&quot;입니다. 필요한 값은 네 개입니다.</p>
+<table>
+<thead>
+<tr>
+<th>값</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>#wave</code></td>
+<td>지금 몇 번째 웨이브인가</td>
+</tr>
+<tr>
+<td><code>#spawned</code></td>
+<td>이번 웨이브에서 지금까지 몇 마리 내보냈는가</td>
+</tr>
+<tr>
+<td><code>#spawn_total</code></td>
+<td>이번 웨이브에서 모두 몇 마리 내보낼 것인가</td>
+</tr>
+<tr>
+<td><code>#spawn_timer</code></td>
+<td>다음 소환까지 남은 틱</td>
+</tr>
+</tbody>
+</table>
+<p>매 틱 타이머를 줄이다가 0이 되면 한 마리 내보내고 타이머를 다시 채웁니다. <code>#spawned</code> 가 <code>#spawn_total</code> 에 이르렀고 살아 있는 적이 없으면 웨이브가 끝난 것입니다.</p>
+<h3>1-2. marker 개체</h3>
+<p>적이 나올 자리를 좌표로 함수에 적어 두면, 맵을 고칠 때마다 함수를 고쳐야 합니다. 대신 그 자리에 <strong>marker</strong> 개체를 세워 둡니다(marker 자체는 C7에서 만들어 봤습니다. 여기서는 &quot;소환 자리 표시&quot;로 응용합니다).</p>
+<pre><code>summon minecraft:marker ~ ~ ~ {Tags:[&quot;lab.spawn&quot;]}
+</code></pre>
+<p>marker는 &quot;위치와 태그만 가진, 아무 일도 하지 않는 개체&quot;입니다. 보이지 않고, 부딪히지 않고, 플레이어 화면으로 전송되지도 않아서 가볍습니다. 자리 표시에는 갑옷 거치대나 디스플레이 개체 대신 marker를 씁니다. <code>execute at @e[type=minecraft:marker,tag=lab.spawn] run ...</code> 으로 그 자리에서 명령어를 실행할 수 있습니다.</p>
+<h3>1-3. 소환 표 방식</h3>
+<p>&quot;1번째는 허스크, 2번째도 허스크, 3번째는 변명자&quot;처럼 순서가 정해진 소환은 <strong>표처럼 한 줄에 하나씩</strong> 적습니다.</p>
+<pre><code>execute if score #spawned lab matches 0 run function lab:wave/make {type:&quot;husk&quot;,hp:10}
+execute if score #spawned lab matches 1 run function lab:wave/make {type:&quot;husk&quot;,hp:10}
+execute if score #spawned lab matches 2 run function lab:wave/make {type:&quot;vindicator&quot;,hp:14}
+</code></pre>
+<p>실제로 소환하는 일은 매크로 함수 <code>make</code> 하나가 맡고, 표는 &quot;무엇을&quot;만 적습니다. 웨이브를 고칠 때는 표의 줄만 바꾸면 됩니다.</p>
+<h3>1-4. <code>random</code></h3>
+<p><code>random value &lt;범위&gt;</code> 는 범위 안의 정수 하나를 무작위로 고릅니다. 고른 수는 명령어의 결과값이 되므로 <code>execute store</code> 로 받습니다.</p>
+<pre><code>execute store result score #rnd lab run random value 1..100
+</code></pre>
+<p><code>#rnd</code> 에 1~100 중 하나가 들어갑니다. <code>if score #rnd lab matches 1..30</code> 이면 30% 확률입니다. <code>random roll</code> 도 같은 일을 하지만 결과를 모든 플레이어의 채팅에 알립니다. 게임 로직에는 <code>value</code> 를 씁니다.</p>
+<h3>1-5. <code>execute summon</code></h3>
+<p><code>summon</code> 명령어로 소환한 개체를 바로 다루려면, 임시 태그를 붙여 소환하고 그 태그로 다시 찾아야 했습니다(E3). <code>execute summon</code> 은 이 과정을 줄여 줍니다.</p>
+<pre><code>execute summon minecraft:husk run function lab:wave/init
+</code></pre>
+<p>&quot;허스크를 지금 위치에 소환하고, <strong>그 허스크를 실행자(<code>@s</code>)로 해서</strong> 뒤의 명령어를 실행한다&quot;입니다. <code>init</code> 함수 안에서 <code>@s</code> 가 방금 소환한 개체이므로 태그 붙이기, 체력 정하기를 바로 할 수 있습니다. NBT를 소환과 동시에 줄 수는 없고, 소환한 뒤에 <code>@s</code> 에게 설정합니다.</p>
+<h3>1-6. 적 AI</h3>
+<p>교재 맵의 적은 AI를 끄고(<code>NoAI:1b</code>) 이동과 공격을 전부 함수로 움직입니다. 타워 디펜스의 &quot;정해진 길 따라 걷기&quot;나 총 게임의 &quot;엄폐하고 사격&quot;을 만들려면 그렇게 해야 합니다. 그 양은 수천 줄입니다.</p>
+<p>우리 최종 과제는 <strong>게임의 기본 AI를 그대로 쓰고</strong>(허스크는 알아서 플레이어를 쫓아옵니다), 그 위에 &quot;가까우면 가끔 돌진한다&quot; 같은 행동을 <code>random</code> 으로 얹습니다. 손으로 만들 수 있는 범위에서 가장 효과가 큰 방법입니다.</p>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. ILLAGER SIEGE: 타이머와 소환 표</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/wave/tick.mcfunction</code> (전체)</p>
+<pre><code>execute if score #spawn_timer lu.sys matches 1.. run scoreboard players remove #spawn_timer lu.sys 1
+execute if score #spawn_timer lu.sys matches ..0 run function illager_siege:wave/spawn
+</code></pre>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/wave/normal/1/spawn.mcfunction</code> (6줄 중 앞 2줄)</p>
+<pre><code>execute if score #spawned lu.sys matches 0 run function illager_siege:wave/normal/1/slot/0
+execute if score #spawned lu.sys matches 1 run function illager_siege:wave/normal/1/slot/1
+</code></pre>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/wave/normal/1/slot/0.mcfunction</code> (전체)</p>
+<pre><code>execute store result score #spawn_ok lu.sys run function illager_siege:spawn/profile {id:&quot;vindicator&quot;,health:900,reward:3,guard:0}
+execute if score #spawn_ok lu.sys matches 1 run scoreboard players set #spawn_timer lu.sys 60
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>wave/tick</code> 은 1-1의 타이머 그대로입니다. 1 이상이면 줄이고, 0 이하이면 <code>wave/spawn</code> 을 부릅니다.</li>
+<li><code>wave/spawn</code> 은 난이도(<code>#mode</code>)와 웨이브 번호(<code>#wave</code>)에 맞는 표를 고릅니다. 보통 난이도 1웨이브의 표가 <code>wave/normal/1/spawn</code> 이고, &quot;지금까지 0마리 내보냈으면 0번 칸, 1마리면 1번 칸&quot;을 부릅니다.</li>
+<li>칸(<code>slot/0</code>) 하나가 적 한 마리입니다. <code>spawn/profile</code> 에 종류(<code>id</code>), 체력(<code>health</code>), 처치 보상(<code>reward</code>)을 인자로 넘깁니다(C4의 <code>function ... {인자}</code>). 함수의 결과값(성공하면 1)을 <code>#spawn_ok</code> 에 받고, 성공했을 때만 다음 소환까지의 간격을 60으로 맞춥니다.</li>
+<li>폴더 이름을 보면 <code>wave/easy</code>, <code>wave/normal</code>, <code>wave/hard</code> 아래에 <code>1</code>~<code>15</code> 가 있고, 그 아래에 <code>slot/</code> 이 있습니다. <code>wave</code> 폴더의 함수 7,064개는 대부분 이 칸들입니다. 내용이 숫자만 다른 같은 모양이므로 도구로 찍어낸 것입니다(F9).</li>
+<li>소환 자체는 <code>spawn/create_pillager.mcfunction</code> 같은 함수가 합니다. <code>summon minecraft:husk 0.5 -60 0.5 {Invulnerable:1b,…,NoAI:1b,…}</code> 처럼 AI를 끈 허스크를 소환하고, 겉모습은 디스플레이 개체로 입힙니다(E5의 &quot;몹 + 디스플레이&quot; 구조).</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>인자를 <code>{...}</code> 로 직접 넘기는 함수 호출과 매크로는 1.20.2부터입니다(C4에서 다룬 내용, 확인).</li>
+<li>26.4에서 이 줄들의 문법은 같습니다(확인: 점수·함수 문법 변경 없음).</li>
+</ul>
+<h3>2-2. 구라스마스: execute summon 과 random</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_boss</code> 팩 <code>data/gunboss/function/gift/fx_start_1.mcfunction</code> (전체)</p>
+<pre><code>execute summon marker run function gunboss:gift/fx_begin_1
+</code></pre>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_boss</code> 팩 <code>data/gunboss/function/gift/fx_begin_1.mcfunction</code> (6줄 중 앞 2줄)</p>
+<pre><code>tag @s add gunboss.gift
+tag @s add gunboss.gfx_wave
+</code></pre>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_boss</code> 팩 <code>data/gunboss/function/gift/fx_fireball.mcfunction</code> (3줄 중 둘째 줄)</p>
+<pre><code>execute store result entity @s Rotation[0] float 1 run random value 0..359
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄은 marker를 소환하고 그 marker가 <code>fx_begin_1</code> 을 실행하게 합니다. <code>fx_begin_1</code> 안의 <code>@s</code> 는 방금 생긴 marker이므로 곧바로 태그를 붙입니다. 임시 태그를 붙였다 떼는 과정이 없습니다.</li>
+<li>여기서 marker는 &quot;보스의 선물 폭발 효과가 어디서 진행 중인가&quot;를 기억하는 자리 표시입니다. 나이(진행 틱)를 marker의 점수로 세고, 끝나면 marker를 지웁니다.</li>
+<li>마지막 줄은 0~359 중 하나를 골라 개체의 <code>Rotation[0]</code>(좌우 방향, 도 단위)에 넣습니다. 효과가 나올 때마다 방향이 달라 보이게 하는 것입니다. <code>execute store result entity</code> 는 E9에서 배운 것의 복습입니다. <code>entity &lt;대상&gt; &lt;경로&gt; &lt;자료형&gt; &lt;배율&gt;</code> 을 적으면 결과를 개체의 NBT에 씁니다. <code>float 1</code> 은 float 자료형으로, 1배 해서 넣는다는 뜻입니다(플레이어의 NBT에는 쓸 수 없습니다). 이 회차의 실습에서는 쓰지 않습니다.</li>
+<li>ILLAGER SIEGE 는 도움말을 무작위로 고르는 데 <code>random</code> 을 씁니다(<code>tips/dispatch.mcfunction</code> 의 <code>… store result score #pick lu.tips run random value 1..5</code>).</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>execute summon</code> 은 1.19.4(23w06a), <code>/random</code> 은 1.20.2(23w31a)에서 추가되었습니다(확인).</li>
+<li><code>random value</code> 의 범위는 값이 2개 이상이어야 합니다. <code>1..1</code> 처럼 값이 하나뿐인 범위는 실패한다고 문서에 적혀 있습니다(확인). 그런데 ILLAGER SIEGE 에는 <code>random value 1..1</code> 이 들어 있습니다. 26.3에서 실제로 어떻게 되는지는 미확인입니다. 실습에서는 값이 2개 이상인 범위만 씁니다.</li>
+<li>marker 개체는 1.17에서 추가된 것으로 기억하지만 문서로 다시 확인하지 않았습니다(미확인).</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p><code>f_lab</code> 팩에 2웨이브짜리 소환 시스템을 넣습니다. F4의 공격으로 잡을 수 있게 적에게 <code>lab.target</code> 태그도 붙입니다.</p>
+<p><strong>1단계. 소환 자리 만들기.</strong> 평지에서 서로 5칸쯤 떨어진 세 곳에 가서 각각 입력합니다.</p>
+<pre><code>/summon minecraft:marker ~ ~ ~ {Tags:[&quot;lab.spawn&quot;]}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 아무것도 보이지 않지만 <code>/execute if entity @e[type=minecraft:marker,tag=lab.spawn]</code> 을 입력하면 <code>Test passed, count: 3</code> 처럼 3이 나옵니다.</li>
+</ul>
+<p><strong>2단계. <code>lab/function/wave/start.mcfunction</code></strong></p>
+<pre><code>kill @e[tag=lab.enemy]
+scoreboard players set #wave lab 0
+function lab:wave/next
+</code></pre>
+<p><strong>3단계. <code>lab/function/wave/next.mcfunction</code></strong> — 다음 웨이브로 넘어가는 전이 함수입니다.</p>
+<pre><code>scoreboard players add #wave lab 1
+scoreboard players set #spawned lab 0
+scoreboard players set #spawn_timer lab 40
+scoreboard players set #wave_on lab 1
+execute if score #wave lab matches 1 run scoreboard players set #spawn_total lab 3
+execute if score #wave lab matches 2 run scoreboard players set #spawn_total lab 4
+title @a title [{text:&quot;웨이브 &quot;},{score:{name:&quot;#wave&quot;,objective:&quot;lab&quot;}}]
+</code></pre>
+<p><strong>4단계. <code>lab/function/wave/tick.mcfunction</code></strong></p>
+<pre><code>execute unless score #wave_on lab matches 1 run return 0
+execute if score #spawn_timer lab matches 1.. run scoreboard players remove #spawn_timer lab 1
+execute if score #spawn_timer lab matches ..0 if score #spawned lab &lt; #spawn_total lab run function lab:wave/spawn
+execute as @e[tag=lab.enemy] at @s run function lab:wave/ai
+execute if score #spawned lab &gt;= #spawn_total lab unless entity @e[tag=lab.enemy] run function lab:wave/clear
+</code></pre>
+<p><strong>5단계. <code>lab/function/wave/spawn.mcfunction</code></strong> — 표를 고르고, 센 수를 올리고, 다음 간격을 무작위로 정합니다.</p>
+<pre><code>execute if score #wave lab matches 1 run function lab:wave/1/spawn
+execute if score #wave lab matches 2 run function lab:wave/2/spawn
+scoreboard players add #spawned lab 1
+execute store result score #spawn_timer lab run random value 20..60
+</code></pre>
+<p><strong>6단계. 소환 표 두 개.</strong> <code>lab/function/wave/1/spawn.mcfunction</code></p>
+<pre><code>execute if score #spawned lab matches 0 run function lab:wave/make {type:&quot;husk&quot;,hp:10}
+execute if score #spawned lab matches 1 run function lab:wave/make {type:&quot;husk&quot;,hp:10}
+execute if score #spawned lab matches 2 run function lab:wave/make {type:&quot;husk&quot;,hp:10}
+</code></pre>
+<p><code>lab/function/wave/2/spawn.mcfunction</code></p>
+<pre><code>execute if score #spawned lab matches 0 run function lab:wave/make {type:&quot;husk&quot;,hp:10}
+execute if score #spawned lab matches 1 run function lab:wave/make {type:&quot;vindicator&quot;,hp:14}
+execute if score #spawned lab matches 2 run function lab:wave/make {type:&quot;husk&quot;,hp:10}
+execute if score #spawned lab matches 3 run function lab:wave/make {type:&quot;vindicator&quot;,hp:14}
+</code></pre>
+<p><strong>7단계. <code>lab/function/wave/make.mcfunction</code></strong> — 매크로 함수입니다. 소환 자리 중 하나를 무작위로 골라(<code>sort=random,limit=1</code>) 그 자리에 소환합니다.</p>
+<pre><code>$execute at @e[type=minecraft:marker,tag=lab.spawn,sort=random,limit=1] summon minecraft:$(type) run function lab:wave/init {hp:$(hp)}
+</code></pre>
+<p><strong>8단계. <code>lab/function/wave/init.mcfunction</code></strong> — 실행자는 방금 소환된 적입니다.</p>
+<pre><code>tag @s add lab.enemy
+tag @s add lab.target
+$attribute @s minecraft:max_health base set $(hp)
+$data merge entity @s {Health:$(hp)f,PersistenceRequired:1b}
+particle minecraft:poof ~ ~1 ~ 0.3 0.5 0.3 0.02 10
+</code></pre>
+<p><strong>9단계. <code>lab/function/wave/ai.mcfunction</code></strong> — 실행자는 적 한 마리입니다. 플레이어가 5칸 안에 있으면 매 틱 3% 확률로 돌진합니다.</p>
+<pre><code>execute unless entity @p[distance=..5] run return 0
+execute store result score #rnd lab run random value 1..100
+execute if score #rnd lab matches 1..3 run effect give @s minecraft:speed 1 3 true
+</code></pre>
+<p><strong>10단계. <code>lab/function/wave/clear.mcfunction</code> 과 <code>done.mcfunction</code></strong></p>
+<p><code>clear.mcfunction</code>:</p>
+<pre><code>execute if score #wave lab matches 2.. run return run function lab:wave/done
+function lab:wave/next
+</code></pre>
+<p><code>done.mcfunction</code>:</p>
+<pre><code>scoreboard players set #wave_on lab 0
+title @a title {text:&quot;모든 웨이브 클리어&quot;,color:&quot;gold&quot;}
+</code></pre>
+<p><strong>11단계. <code>tick.mcfunction</code> 끝에 한 줄을 추가합니다.</strong></p>
+<pre><code>function lab:wave/tick
+</code></pre>
+<p><strong>12단계. 실행.</strong> <code>/reload</code>, 게임 모드를 서바이벌로 바꾸고(<code>/gamemode survival</code>), 난이도가 평화로움이 아닌지 확인한 뒤, <code>/function lab:click/setup</code> 과 <code>/function lab:wave/start</code> 를 입력합니다.</p>
+<ul>
+<li>이렇게 보이면 성공 ①: <code>웨이브 1</code> 제목이 뜨고 2초 뒤부터 허스크가 소환 자리 세 곳 중 아무 데서나 연기와 함께 한 마리씩 나옵니다. 간격은 1~3초로 매번 다릅니다.</li>
+<li>이렇게 보이면 성공 ②: 허스크가 플레이어를 쫓아오고, 가까워지면 가끔 갑자기 빨라집니다.</li>
+<li>이렇게 보이면 성공 ③: F4의 좌클릭으로 두 번 맞히면 쓰러집니다(체력 10). 세 마리를 다 잡으면 <code>웨이브 2</code> 가 뜨고 변명자가 섞여 나옵니다.</li>
+<li>이렇게 보이면 성공 ④: 웨이브 2의 네 마리를 다 잡으면 금색 <code>모든 웨이브 클리어</code> 가 뜨고 더 나오지 않습니다.</li>
+<li>중간에 그만두려면 <code>/kill @e[tag=lab.enemy]</code> 와 <code>/scoreboard players set #wave_on lab 0</code> 을 입력합니다.</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li>웨이브 3을 추가해 보세요. <code>next</code> 에 <code>#spawn_total</code> 줄 하나, <code>spawn</code> 에 분기 한 줄, <code>wave/3/spawn.mcfunction</code> 표 하나를 더하고 <code>clear</code> 의 <code>2..</code> 을 <code>3..</code> 으로 고칩니다. 고칠 곳이 네 군데라는 점이 &quot;표를 도구로 찍어내고 싶어지는&quot; 이유입니다.</li>
+<li>소환 간격을 웨이브마다 다르게 해 보세요. <code>spawn</code> 의 마지막 줄을 <code>execute if score #wave lab matches 1 store result score #spawn_timer lab run random value 30..60</code> 과 웨이브 2용 <code>10..30</code> 두 줄로 나눕니다.</li>
+<li><code>ai</code> 에 행동을 하나 더 얹어 보세요. <code>#rnd</code> 가 <code>4..5</code> 이면 <code>effect give @s minecraft:jump_boost 1 3 true</code> 를 주는 식입니다. 한 번 뽑은 <code>#rnd</code> 를 구간으로 나눠 쓰면 확률의 합을 관리하기 쉽습니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li>소환 자리를 좌표 대신 marker로 표시하면 무엇이 좋습니까?
+<ul>
+<li>정답: 자리를 옮기거나 늘릴 때 함수를 고치지 않고 marker만 옮기거나 더 소환하면 됩니다. marker는 보이지 않고 가볍습니다.</li>
+</ul>
+</li>
+<li><code>execute summon minecraft:husk run function lab:wave/init</code> 에서 <code>init</code> 안의 <code>@s</code> 는 누구입니까?
+<ul>
+<li>정답: 방금 소환된 허스크입니다.</li>
+</ul>
+</li>
+<li>20% 확률로 어떤 함수를 실행하려면 <code>random</code> 을 어떻게 씁니까?
+<ul>
+<li>정답: <code>execute store result score #rnd lab run random value 1..100</code> 다음에 <code>execute if score #rnd lab matches 1..20 run function ...</code>. (또는 <code>1..5</code> 를 뽑아 <code>matches 1</code>.)</li>
+</ul>
+</li>
+<li>웨이브가 끝났다고 판정하는 조건 두 가지는 무엇입니까?
+<ul>
+<li>정답: 내보낸 수가 총수에 이르렀고(<code>#spawned &gt;= #spawn_total</code>), 살아 있는 적이 없을 것(<code>unless entity @e[tag=lab.enemy]</code>).</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li><code>execute summon</code>: 1.19.4 추가(확인). 소환되는 위치는 실행 위치이고, 실행자가 새 개체로 바뀝니다(확인).</li>
+<li><code>/random value|roll &lt;범위&gt;</code>: 1.20.2 추가(확인). 범위의 값 개수는 2 이상 2147483646 이하(확인). <code>random value</code> 는 권한 없이도 쓸 수 있고 결과가 명령어의 결과값이 됩니다(확인).</li>
+<li>속성 이름 <code>minecraft:max_health</code> 는 1.21.2부터 <code>generic.</code> 접두어가 없습니다(D8에서 다룬 내용, 확인). 교재의 <code>attributes:[{id:&quot;minecraft:max_health&quot;,base:4.5d},…]</code> 도 같은 이름을 씁니다.</li>
+<li>선택자 <code>sort=random</code> 으로 개체 하나를 무작위로 고르는 방법은 1.13부터 같습니다(A2, 확인).</li>
+<li><code>execute summon</code> 뒤의 <code>run function ... {hp:$(hp)}</code> 처럼 매크로 줄 안에서 다른 함수에 인자를 넘기는 모양은 교재(ILLAGER SIEGE <code>spawn/enemy.mcfunction</code> 의 <code>$return run function illager_siege:spawn/create_$(id)</code>)와 같은 원리이지만, 이 조합 자체는 직접 실행해 확인이 필요합니다(미확인).</li>
+<li>marker 개체의 추가 버전(1.17로 기억)은 미확인입니다.</li>
+</ul>
+<nav class="bottom"><a href="F4.html">← F4</a><a href="index.html">목차</a><a href="F6.html">F6 →</a></nav></main></body></html>

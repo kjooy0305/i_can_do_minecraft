@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E9 개체 NBT 보충 — 점수를 개체에 써넣기, 장비와 전리품, 대역 개체</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="E8.html">← E8</a><a href="index.html">목차</a><a href="F1.html">F1 →</a></nav><h1>E9 개체 NBT 보충 — 점수를 개체에 써넣기, 장비와 전리품, 대역 개체</h1>
+<ul>
+<li>구간: E. 애니메이션과 보스 (보충)</li>
+<li>교재: Nether Invasion - Horde of the Hunt (원본 데이터팩 형식 94.1, 1.21.11 무렵) + 구라스마스·커맨드 대소동 (26.3 버전)에서 한 줄씩</li>
+<li>이번에 새로 배우는 것: <code>execute store result entity &lt;대상&gt; &lt;경로&gt; &lt;자료형&gt; &lt;배율&gt;</code>(C3에서 써 본 <code>Motion</code> 과 E2의 <code>transformation</code> 등에 점수를 써넣기), 몹 NBT <code>equipment</code>(D8에서 읽기만 함)·<code>drop_chances</code>·<code>DeathLootTable</code>·<code>active_effects</code>, 디스플레이 NBT <code>view_range</code>·<code>shadow_radius</code>·<code>glow_color_override</code>(C3에서 켜 본 <code>Glowing</code> 의 색)·<code>brightness</code>(E3에서 읽기만 함), <code>mannequin</code> 개체(<code>description</code>, <code>hide_description</code>, <code>immovable</code>, <code>pose</code>, <code>profile</code>), 보이지 않는 기준점 <code>armor_stand</code>(<code>Invisible</code>, <code>Marker</code>, <code>Small</code>, <code>NoBasePlate</code>). 한 줄 소개: <code>spreadplayers</code>, <code>text_display</code> 의 <code>text_opacity</code>·<code>see_through</code>·<code>default_background</code>, 그 밖의 소환 개체</li>
+<li>미리 알아야 하는 것: C3(<code>data get &lt;곳&gt; &lt;경로&gt; &lt;배율&gt;</code>, <code>execute store result score|storage</code>, NBT 자료형과 경로, <code>Pos</code>, <code>Motion</code>, <code>Glowing</code>), C7(<code>marker</code> 개체), D1(<code>#이름</code> 변수), D3(전리품 표 파일, 아이템 <code>id</code>·<code>count</code>), D4(<code>scoreboard players operation</code>), D5(<code>summon</code> NBT, 디스플레이 개체), D8(몹 NBT <code>NoAI</code>·<code>Invulnerable</code>·<code>Silent</code>·<code>PersistenceRequired</code>, <code>particle</code>), E2(<code>transformation</code>), E3(<code>ride</code>, <code>Passengers</code>), E5(<code>attributes</code>, <code>difficulty</code>), A3(<code>effect</code>)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. execute store result entity — 계산한 숫자를 개체에 써넣기</h3>
+<p>지금까지 <code>execute store result</code> 는 숫자를 점수(C3), 저장소(C3), 보스바(D8·E5)에 넣었습니다. 넷째 목적지가 <strong>개체의 NBT</strong> 입니다.</p>
+<pre><code>execute store result entity &lt;대상&gt; &lt;경로&gt; &lt;자료형&gt; &lt;배율&gt; run &lt;명령어&gt;
+</code></pre>
+<ul>
+<li><code>&lt;대상&gt;</code> — 개체 <strong>하나</strong>여야 합니다(<code>limit=1</code> 이나 <code>@s</code>). 플레이어의 NBT 는 고칠 수 없으므로(C3) 플레이어는 안 됩니다.</li>
+<li><code>&lt;경로&gt;</code> — 써넣을 NBT 경로(<code>Motion[1]</code>, <code>transformation.scale[1]</code>).</li>
+<li><code>&lt;자료형&gt;</code> — <code>byte</code>, <code>short</code>, <code>int</code>, <code>long</code>, <code>float</code>, <code>double</code> 가운데 그 NBT 가 원래 쓰는 것.</li>
+<li><code>&lt;배율&gt;</code> — 명령어의 결과(정수)에 곱할 수. 저장되는 값은 &quot;결과 × 배율&quot;입니다.</li>
+</ul>
+<p>점수는 정수뿐이지만 배율이 소수라서 <strong>소수 값을 만들 수 있습니다</strong>. 점수 8 에 배율 0.1 이면 0.8 이 저장됩니다. C3의 <code>data get … &lt;배율&gt;</code> 로 소수를 크게 불려 점수로 읽고, 점수끼리 계산한 뒤(D4), 작은 배율로 되돌려 써넣는 것이 정석입니다.</p>
+<p><code>data modify … set value</code> 는 <strong>적어 둔 값</strong>만 넣습니다. 계산 결과를 넣으려면 이 명령어가 필요합니다.</p>
+<p>자주 쓰는 목적지:</p>
+<table>
+<thead>
+<tr>
+<th>경로</th>
+<th>자료형</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Motion[0]</code>, <code>Motion[1]</code>, <code>Motion[2]</code></td>
+<td><code>double</code></td>
+<td>개체의 속도(X, Y, Z. C3에서 값을 직접 적어 넣어 본 것). 단위는 틱당 칸 수. 절댓값이 10을 넘으면 0으로 되돌려짐. <code>Motion[1]</code> 에 0.8 을 넣으면 위로 튀어 오름</td>
+</tr>
+<tr>
+<td><code>Pos[0]</code>~<code>Pos[2]</code></td>
+<td><code>double</code></td>
+<td>위치. 한 축만 정확한 숫자로 맞출 때</td>
+</tr>
+<tr>
+<td><code>Rotation[0]</code>, <code>Rotation[1]</code></td>
+<td><code>float</code></td>
+<td>좌우·상하 방향(도)</td>
+</tr>
+<tr>
+<td><code>transformation.scale[n]</code>, <code>transformation.translation[n]</code></td>
+<td><code>float</code></td>
+<td>디스플레이의 크기·위치(E2). 점수에 따라 늘어나는 막대</td>
+</tr>
+</tbody>
+</table>
+<h3>1-2. 몹의 장비와 전리품</h3>
+<p><code>summon</code> 할 때 몹에게 줄 수 있는 NBT 입니다.</p>
+<ul>
+<li><code>equipment:{칸:{id:&quot;…&quot;,count:1}, …}</code> — 입히고 들릴 아이템. 칸 이름은 <code>head</code>, <code>chest</code>, <code>legs</code>, <code>feet</code>, <code>mainhand</code>, <code>offhand</code> (말·늑대 등의 <code>body</code>, <code>saddle</code> 도 있음).</li>
+<li><code>drop_chances:{칸:0f, …}</code> — 죽을 때 그 칸의 장비를 떨어뜨릴 확률. 0 은 절대 안 떨어뜨림, 1 은 반드시. 적지 않으면 0.085(8.5%)입니다.</li>
+<li><code>DeathLootTable:&quot;네임스페이스:이름&quot;</code> — 죽을 때 쓸 전리품 표(D3)를 바꿉니다. 내용이 빈 표를 가리키면 아무것도 떨어뜨리지 않습니다.</li>
+<li><code>active_effects:[{id:&quot;minecraft:speed&quot;,amplifier:1,duration:-1,show_particles:0b}]</code> — 처음부터 걸려 있는 효과. <code>amplifier</code> 는 &quot;단계 - 1&quot;(1이면 II), <code>duration</code> 은 틱이며 -1 은 무한, <code>show_particles:0b</code> 는 소용돌이 입자 숨김, <code>show_icon:0b</code> 는 화면의 효과 아이콘 숨김입니다.</li>
+</ul>
+<p>맵에서 소환한 적이 썩은 살점이나 들고 있던 칼을 떨어뜨려 게임의 균형이 깨지는 것을 막는 데 <code>drop_chances</code> 와 <code>DeathLootTable</code> 을 씁니다.</p>
+<h3>1-3. 디스플레이의 보이는 방식</h3>
+<ul>
+<li><code>view_range:&lt;소수&gt;f</code> — 얼마나 멀리서까지 보일지. 기본 1.0 이고, 0.5 면 절반 거리에서 사라집니다(기준 거리는 &quot;값 × 64칸 × 설정의 개체 거리 배율&quot;로 알려져 있으나 위키에서 찾지 못함 — 미확인). 0 이면 보이지 않습니다. 조각이 많은 모델을 멀리서 그리지 않게 하거나, 가까이 가야 보이는 안내 글자를 만들 때 씁니다.</li>
+<li><code>shadow_radius:&lt;소수&gt;f</code> — 바닥에 드리우는 둥근 그림자의 반지름. 기본 0(그림자 없음).</li>
+<li><code>Glowing:1b</code> 와 <code>glow_color_override:&lt;정수&gt;</code> — <code>Glowing</code> 은 C3에서 켜 본, 벽 너머로도 보이는 윤곽선입니다. <code>glow_color_override</code> 는 디스플레이 전용으로 윤곽선 색을 정합니다. 색은 빨강×65536 + 초록×256 + 파랑(각 0~255)입니다. 빨강은 16711680, 초록은 65280, 노랑은 16776960. 기본 -1 은 &quot;팀 색을 따름&quot;입니다.</li>
+<li><code>brightness:{sky:15,block:15}</code> — 주변 밝기와 상관없이 이 밝기로 그립니다(각 0~15). E3 원본에서 읽기만 했던 것입니다.</li>
+<li>(한 줄 소개) <code>text_display</code> 에는 <code>text_opacity</code>(글자의 불투명도 0~255. 기본 -1 은 완전 불투명), <code>see_through:1b</code>(벽 너머로도 보임), <code>default_background:1b</code>(채팅창과 같은 기본 배경 사용)도 있습니다. 교재 맵에서는 <code>text_opacity:0</code> 처럼 글자를 숨기는 데 씁니다.</li>
+</ul>
+<h3>1-4. 대역 개체 — mannequin 과 armor_stand</h3>
+<p><strong>mannequin</strong> 은 플레이어 모습을 한 개체입니다(자바 에디션 1.21.9 추가). 자연적으로는 나오지 않고 <code>summon</code> 으로만 만듭니다. 체력 20, 크기는 플레이어와 같고, 맞으면 피해를 입으며, 장비·효과·능력치를 가질 수 있지만 스스로 움직이지 않습니다. 컷신의 배우, 상점 주인, 3인칭 시점에서 &quot;내 캐릭터 대신 보이는 몸&quot;으로 씁니다.</p>
+<table>
+<thead>
+<tr>
+<th>NBT</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>profile</code></td>
+<td>겉모습(스킨). 적지 않으면 기본 스킨</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>이름 아래에 뜨는 설명 글자(글자 조각). 기본은 &quot;NPC&quot;</td>
+</tr>
+<tr>
+<td><code>hide_description:1b</code></td>
+<td>설명 글자 숨김</td>
+</tr>
+<tr>
+<td><code>immovable:1b</code></td>
+<td>밀리거나 떨어지지 않고 그 자리에 고정</td>
+</tr>
+<tr>
+<td><code>pose</code></td>
+<td>자세. <code>standing</code>, <code>crouching</code>, <code>swimming</code>, <code>fall_flying</code>, <code>sleeping</code></td>
+</tr>
+<tr>
+<td><code>main_hand</code>, <code>hidden_layers</code></td>
+<td>주로 쓰는 손, 숨길 스킨 겉옷 부위</td>
+</tr>
+</tbody>
+</table>
+<p><strong>armor_stand</strong>(갑옷 거치대)는 디스플레이 개체가 생기기 전부터 &quot;보이지 않는 기준점&quot;으로 쓰였고 지금도 교재 맵에 남아 있습니다. <code>Invisible:1b</code>(몸 숨김), <code>Marker:1b</code>(판정 상자를 없애 맞지도 밀리지도 않음), <code>Small:1b</code>(작은 크기), <code>NoBasePlate:1b</code>(받침 숨김), <code>NoGravity:1b</code> 를 함께 줍니다. 눈에 보이지 않지만 선택자로 고르고 <code>at</code> 으로 위치를 빌릴 수 있습니다. 기준점만 필요하면 지금은 <code>marker</code> 개체(C7)를 더 많이 씁니다. <code>armor_stand</code> 는 옛 맵과, 카메라처럼 &quot;화면에 전달되는 개체&quot;가 필요한 곳에 남아 있습니다.</p>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 위치 차이를 속도로 써넣기</h3>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/nether_structures/function/blaze_rod_tower.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @e[tag=rod_BuPos] store result score @s rod_MotionX1 run data get entity @s Pos[0] 100000
+…
+execute as @e[tag=rod_BuPos] run scoreboard players operation @s rod_MotionX2 -= @s rod_MotionX1
+…
+execute at @e[scores={rod_tower=20}] as @e[tag=rod_Bu,limit=1,sort=nearest] store result entity @s Motion[0] double 0.00001 run scoreboard players get @e[tag=rod_BuPos,limit=1,sort=nearest] rod_MotionX2
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>탑이 불덩이를 쏘는 부분입니다. 첫 줄은 조준용 개체(<code>rod_BuPos</code>)의 X 좌표를 100000배 해서 점수 <code>rod_MotionX1</code> 에 읽습니다(C3). 소수 다섯 자리까지 살립니다.</li>
+<li>원본은 그 뒤 조준용 개체를 목표 쪽으로 옮기고 같은 방법으로 <code>rod_MotionX2</code> 를 읽습니다(인용 생략). 둘째 줄이 뺄셈을 해서 <code>rod_MotionX2</code> 에 &quot;옮긴 뒤 - 옮기기 전&quot;, 즉 <strong>X 방향 이동량</strong>을 남깁니다.</li>
+<li>셋째 줄이 이번 회차의 주제입니다. 탄 개체(<code>rod_Bu</code>)의 <code>Motion[0]</code> 에 그 점수를 배율 0.00001 로 써넣습니다. 100000배 했던 것을 되돌리는 배율입니다. 탄이 그 방향으로 날아갑니다. 원본에는 Y, Z 에 대한 같은 줄이 더 있습니다.</li>
+<li><code>scores={rod_tower=20}</code> 은 E2에서 배운 선택자 인자입니다. 탑의 타이머가 20 인 순간에만 실행됩니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: <code>execute store result entity &lt;대상&gt; &lt;경로&gt; &lt;자료형&gt; &lt;배율&gt;</code> 문법과 자료형 6가지, 대상은 개체 하나, 플레이어 불가(위키 Commands/execute). <code>store</code> 는 1.13 부터 이 형태입니다. 26.4 동일.</li>
+<li>미확인: 정수 자료형으로 저장할 때 소수 부분을 버리는지 반올림하는지(위키 설명이 엇갈림), 경로가 아직 없을 때 새로 만들어지는지. 실습은 <code>double</code>/<code>float</code> 로 이미 있는 경로에만 씁니다.</li>
+</ul>
+<h3>2-2. 장비를 떨어뜨리지 않는 적</h3>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/player_system/function/raid_spawn.mcfunction</code></p>
+<pre><code class="language-mcfunction">summon piglin ~1 ~ ~ {drop_chances:{mainhand:0f},DeathLootTable:&quot;&quot;,IsImmuneToZombification:1b,CannotHunt:1b,equipment:{mainhand:{id:golden_sword}},attributes:[{id:follow_range,base:60f}],Tags:['summoned_piglin']}
+</code></pre>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/player_system/function/piglin_raid_system.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @e[tag=raid_spawn] at @s run spreadplayers ~ ~ 18 40 false @s
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>습격 때 나오는 피글린입니다. <code>equipment:{mainhand:{id:golden_sword}}</code> 로 금 검을 들리고, <code>drop_chances:{mainhand:0f}</code> 로 그 검을 떨어뜨리지 않게 했습니다.</li>
+<li><code>DeathLootTable:&quot;&quot;</code> 는 전리품 표를 빈 이름으로 바꿔 금 조각 등을 떨어뜨리지 않게 하려는 것입니다. <code>IsImmuneToZombification</code> 은 오버월드에서 좀비화되지 않게, <code>CannotHunt</code> 는 호글린을 사냥하러 가지 않게 하는 피글린 전용 NBT 입니다. <code>attributes</code> 는 E5에서 배웠습니다(추적 거리 60칸).</li>
+<li><code>id:golden_sword</code>, <code>id:follow_range</code> 처럼 <code>minecraft:</code> 와 따옴표를 생략했습니다. 동작하지만 실습에서는 다 적습니다.</li>
+<li>(한 줄 소개) 둘째 인용의 <code>spreadplayers &lt;중심 x z&gt; &lt;서로 간 최소 거리&gt; &lt;최대 범위&gt; &lt;팀 단위 여부&gt; &lt;대상&gt;</code> 은 대상을 중심 주변의 <strong>땅 위 무작위 지점</strong>으로 흩어 놓는 명령어입니다. 이름과 달리 플레이어가 아닌 개체에도 됩니다. 여기서는 소환 지점 표시 개체가 자기 자리에서 40칸 안의 임의 지점으로 옮겨 가, 습격대가 매번 다른 곳에서 나옵니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>형식은 확인, 도입 버전은 미확인: <code>equipment</code>(칸 8종)와 <code>drop_chances</code> 의 현재 형식은 위키 Entity format 과 같습니다. 1.21.5 부터 이 형식이라는 것은 이번에 확인하지 못했습니다. 그 전에는 <code>HandItems:[{},{}]</code>, <code>ArmorItems:[{},{},{},{}]</code>, <code>HandDropChances:[0f,0f]</code>, <code>ArmorDropChances:[…]</code> 목록이었습니다. 옛 형식은 26.4 에서 읽히지 않습니다.</li>
+<li>확인: 칸 이름과 <code>drop_chances</code> 기본값 0.085, <code>active_effects</code> 의 항목 이름, <code>spreadplayers</code> 문법(위키 Entity format, Commands/spreadplayers). 26.3 부터 <code>spreadplayers</code> 가 개체를 내려놓을 수 있는 블록은 블록 태그 <code>#minecraft:entities_can_teleport_to</code> 가 정합니다. <code>active_effects</code> 는 1.20.2 이전에 <code>ActiveEffects</code>(숫자 <code>Id</code>, <code>Amplifier</code>, <code>Duration</code>)였습니다.</li>
+<li>미확인: <code>DeathLootTable:&quot;&quot;</code>(빈 문자열)이 26.4 에서 오류 없이 &quot;아무것도 안 떨어뜨림&quot;으로 동작하는지. 실습은 직접 만든 빈 전리품 표 <code>ec:empty</code> 를 가리킵니다.</li>
+</ul>
+<h3>2-3. 플레이어 대역 mannequin 과 좌석</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — 데이터팩 <code>gun/data/gun/function/core/p/new_rig.mcfunction</code> (30줄 중 2, 7, 13번째 줄)</p>
+<pre><code class="language-mcfunction">summon mannequin ~ ~ ~ {Tags:[&quot;gun.rig&quot;,&quot;gun.new&quot;,&quot;gun.body&quot;],Invulnerable:1b,Silent:1b,hide_description:1b,active_effects:[{id:&quot;minecraft:invisibility&quot;,duration:-1,show_particles:0b,show_icon:0b}],attributes:[{id:&quot;minecraft:gravity&quot;,base:0.0},{id:&quot;minecraft:step_height&quot;,base:0.6},{id:&quot;minecraft:movement_speed&quot;,base:0.0},{id:&quot;minecraft:knockback_resistance&quot;,base:1.0}]}
+summon item_display ~ ~ ~ {Tags:[&quot;gun.rig&quot;,&quot;gun.new&quot;,&quot;gun.seat&quot;],teleport_duration:1,Rotation:[0f,0f]}
+ride @e[tag=gun.new,limit=1] mount @e[tag=gun.mount.seat,limit=1]
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>플레이어마다 &quot;몸&quot; 역할의 mannequin 을 하나 만듭니다. <code>hide_description:1b</code> 로 &quot;NPC&quot; 글자를 숨기고, <code>active_effects</code> 의 무한 투명화(<code>duration:-1</code>, 입자와 아이콘 숨김)로 몸도 숨깁니다. 보이는 모습은 E8처럼 부품 모델이 따로 맡고, mannequin 은 <strong>맞는 판정과 물리</strong>만 담당합니다. E5의 &quot;보이지 않는 몹 + 모델&quot; 구조에서 몹 자리에 mannequin 을 쓴 것입니다.</li>
+<li><code>attributes</code> 로 중력 0, 이동 속도 0, 밀려남 저항 1 을 주어 스스로는 움직이지 않게 했습니다. 위치는 명령어가 직접 옮깁니다.</li>
+<li>둘째 줄의 <code>item_display</code> 는 아이템이 없어 보이지 않는 &quot;좌석&quot;입니다. 원본은 인용하지 않은 줄(<code>tag @e[tag=gun.new] add gun.mount.seat</code>)에서 좌석에 <code>gun.mount.seat</code> 태그를 더 붙이고, 그 뒤 새로 소환한 클릭 상자(<code>interaction</code>, 이때의 <code>gun.new</code>)를 셋째 줄의 E3 <code>ride</code> 로 그 좌석에 태웁니다. 좌석에 타는 것은 mannequin 이 아니라 이 클릭 상자입니다. 두 태그 이름이 다른 것은 이 때문입니다. 좌석에 <code>teleport_duration:1</code> 이 있으므로, 좌석을 <code>tp</code> 하면 탄 개체가 끊김 없이 따라 움직입니다. 플레이어를 좌석에 태워 시점을 고정하는 데에도 같은 방법을 씁니다.</li>
+<li><code>gun.new</code> 는 E3에서 본 &quot;방금 소환한 개체&quot; 임시 태그입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: mannequin 은 자바 에디션 1.21.9 에 추가되었고 <code>summon</code> 으로만 만들 수 있습니다. <code>profile</code>, <code>hidden_layers</code>, <code>main_hand</code>, <code>pose</code>, <code>immovable</code>, <code>description</code>, <code>hide_description</code> 이 고유 NBT 입니다(위키 Mannequin). 26.x 에서 바뀐 점은 위키에 없습니다. 1.21.8 이하에는 이 개체가 없습니다.</li>
+<li>미확인: <code>profile</code> 로 리소스팩의 그림을 스킨으로 지정하는 정확한 형식(커맨드 대소동은 <code>profile:{texture:&quot;map_r6:blank_skin&quot;}</code> 을 씀). <code>minecraft:gravity</code>·<code>minecraft:step_height</code> 능력치는 이 수업에서 쓰지 않습니다.</li>
+</ul>
+<h3>2-4. 보이지 않는 armor_stand</h3>
+<p><strong>원본: 커맨드 대소동 (26.3 버전 코드)</strong> — 데이터팩 <code>data/map_r6/function/multi/impl/ult/cam/spawn.mcfunction</code> (첫 줄)</p>
+<pre><code class="language-mcfunction">$summon minecraft:armor_stand ~ ~ ~ {Tags:[&quot;map_r6.p$(sid)_ucam&quot;,&quot;map_r6.p$(sid)_ucam_nx&quot;,&quot;map_r6.owned&quot;,&quot;map_r6.owned_new_p&quot;],Invisible:1b,Marker:1b,Small:1b,NoBasePlate:1b,NoGravity:1b,Silent:1b,Invulnerable:1b,attributes:[{id:&quot;minecraft:camera_distance&quot;,base:0.0d},{id:&quot;minecraft:scale&quot;,base:0.0625d}]}
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>필살기 연출용 카메라 기준점입니다. <code>Invisible</code>, <code>Marker</code>, <code>Small</code>, <code>NoBasePlate</code>, <code>NoGravity</code> 다섯 개가 &quot;보이지 않고 맞지 않고 떨어지지 않는 갑옷 거치대&quot;를 만드는 묶음입니다.</li>
+<li>줄 맨 앞의 <code>$</code> 와 <code>$(sid)</code> 는 C4의 매크로입니다. 플레이어 번호를 태그 이름에 끼워 넣어 플레이어마다 다른 태그를 붙입니다.</li>
+<li><code>minecraft:scale</code> 을 0.0625(1/16)로 주어 크기까지 줄였습니다. <code>minecraft:camera_distance</code> 와 이 개체를 카메라로 쓰는 방법은 F8에서 배웁니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: 갑옷 거치대의 <code>Invisible</code>, <code>Marker</code>, <code>Small</code>, <code>NoBasePlate</code> 는 1.8 부터 있는 NBT 이고 26.4 에서도 같습니다. 디스플레이 개체(1.19.4)와 <code>marker</code> 개체(1.17)가 생기기 전에는 기준점·모델 표시를 모두 이것으로 했습니다.</li>
+<li>미확인: <code>minecraft:camera_distance</code> 를 갑옷 거치대에 주는 것의 효과(F8에서 다룸).</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>네 가지를 차례로 만듭니다. 모든 개체에 공통 태그 <code>ec_e9</code> 를 붙여 마지막에 한 번에 지웁니다. 난이도가 평화로움이면 좀비가 나오지 않으므로 <code>difficulty easy</code> 로 바꿉니다(E5). 실습 월드는 크리에이티브 그대로 둡니다. 크리에이티브에서는 몹이 나를 쫓지 않습니다.</p>
+<ol start="0">
+<li>
+<p>준비. 채팅에 입력합니다.</p>
+<pre><code class="language-mcfunction">scoreboard objectives add ec_pow dummy
+scoreboard players set #pow ec_pow 8
+</code></pre>
+</li>
+<li>
+<p><strong>튀어 오르는 돼지와 힘 막대.</strong> <code>e_class/data/ec/function/extra/toy.mcfunction</code>:</p>
+<pre><code class="language-mcfunction">kill @e[tag=ec_toy]
+kill @e[tag=ec_gauge]
+summon pig ~ ~ ~2 {Tags:[&quot;ec_e9&quot;,&quot;ec_toy&quot;]}
+summon block_display ~1 ~ ~2 {Tags:[&quot;ec_e9&quot;,&quot;ec_gauge&quot;],block_state:{Name:&quot;minecraft:red_concrete&quot;},transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[0.2f,0.8f,0.2f],right_rotation:[0f,0f,0f,1f]}}
+</code></pre>
+<p><code>extra/launch.mcfunction</code>:</p>
+<pre><code class="language-mcfunction">execute as @e[tag=ec_toy,limit=1] store result entity @s Motion[1] double 0.1 run scoreboard players get #pow ec_pow
+execute as @e[tag=ec_gauge,limit=1] store result entity @s transformation.scale[1] float 0.1 run scoreboard players get #pow ec_pow
+</code></pre>
+<p><code>/reload</code> 후 <code>function ec:extra/toy</code>, 이어서 <code>function ec:extra/launch</code> 를 실행합니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 돼지가 위로 몇 칸 튀어 올랐다가 떨어집니다(점수 8 × 0.1 = 틱당 0.8칸의 속도). 빨간 막대의 높이는 0.8칸입니다.</li>
+<li><code>scoreboard players set #pow ec_pow 15</code> 후 다시 <code>launch</code> 를 실행하면 돼지가 더 높이 뛰고 막대가 1.5칸으로 늘어납니다. 점수 하나가 두 개체의 NBT 를 바꾼 것입니다.</li>
+</ul>
+</li>
+<li>
+<p><strong>아무것도 떨어뜨리지 않는 졸병.</strong> 빈 전리품 표 <code>e_class/data/ec/loot_table/empty.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:entity&quot;,
+  &quot;pools&quot;: []
+}
+</code></pre>
+<p><code>extra/minion.mcfunction</code>:</p>
+<pre><code class="language-mcfunction">summon zombie ~ ~ ~3 {Tags:[&quot;ec_e9&quot;,&quot;ec_minion&quot;],PersistenceRequired:1b,equipment:{head:{id:&quot;minecraft:iron_helmet&quot;,count:1},mainhand:{id:&quot;minecraft:iron_sword&quot;,count:1}},drop_chances:{head:0f,mainhand:0f},DeathLootTable:&quot;ec:empty&quot;,active_effects:[{id:&quot;minecraft:speed&quot;,amplifier:1,duration:-1,show_particles:0b}]}
+</code></pre>
+<p><code>/reload</code> 후 <code>function ec:extra/minion</code> 을 실행하고, 좀비를 잡습니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 철 투구를 쓰고 철 검을 든 좀비가 나옵니다. 신속 II 가 걸려 있지만 소용돌이 입자는 없습니다. 투구 덕분에 낮에도 불타지 않습니다. 크리에이티브에서는 나를 쫓아오지 않으므로 빠르기는 눈에 띄지 않습니다(보고 싶으면 <code>gamemode survival</code> 로 잠깐 바꿨다가 <code>gamemode creative</code> 로 돌아옴). 잡으면 썩은 살점도, 투구도, 검도 떨어지지 않습니다. 경험치 구슬은 전리품 표와 상관없이 나옵니다.</li>
+<li>비교: <code>summon zombie</code> 로 보통 좀비를 잡으면 썩은 살점이 나옵니다.</li>
+</ul>
+</li>
+<li>
+<p><strong>멀리서는 안 보이는 표적 표시.</strong> 채팅에 입력하기에는 길므로 <code>extra/mark.mcfunction</code> 으로 만듭니다.</p>
+<pre><code class="language-mcfunction">kill @e[tag=ec_mark]
+summon block_display ~ ~2 ~3 {Tags:[&quot;ec_e9&quot;,&quot;ec_mark&quot;],block_state:{Name:&quot;minecraft:gold_block&quot;},transformation:{translation:[-0.25f,0f,-0.25f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]},Glowing:1b,glow_color_override:16711680,view_range:0.25f,shadow_radius:0.5f,brightness:{sky:15,block:15}}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 반 칸짜리 금 블록이 떠 있고 <strong>빨간</strong> 윤곽선이 벽 너머로도 보입니다. 바닥에 둥근 그림자가 보일 수 있습니다(미확인 — 땅에서 2칸 떠 있어 그림자가 닿지 않을 수 있음. 소환 줄의 <code>~ ~2 ~3</code> 을 <code>~ ~ ~3</code> 으로 바꾸면 땅 바로 위라 확인하기 쉬움). 밤에도 금 블록이 환합니다. 뒤로 물러나면 약 16칸 근처에서 사라집니다(<code>view_range:0.25f</code>. 정확한 거리는 설정의 개체 거리에 따라 다름 — 미확인).</li>
+<li><code>data merge entity @e[tag=ec_mark,limit=1] {glow_color_override:65280}</code> 을 입력하면 윤곽선이 초록으로 바뀝니다.</li>
+</ul>
+</li>
+<li>
+<p><strong>문지기 mannequin 과 기준점.</strong> <code>extra/npc.mcfunction</code>:</p>
+<pre><code class="language-mcfunction">kill @e[tag=ec_npc]
+kill @e[tag=ec_point]
+summon mannequin ~ ~ ~3 {Tags:[&quot;ec_e9&quot;,&quot;ec_npc&quot;],description:&quot;문지기&quot;,immovable:1b,Invulnerable:1b,equipment:{mainhand:{id:&quot;minecraft:iron_sword&quot;,count:1}}}
+summon armor_stand ~2 ~ ~3 {Tags:[&quot;ec_e9&quot;,&quot;ec_point&quot;],Invisible:1b,Marker:1b,Small:1b,NoBasePlate:1b,NoGravity:1b}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 기본 스킨의 플레이어 모습이 철 검을 들고 서 있고, &quot;NPC&quot; 대신 &quot;문지기&quot;라는 글자가 붙어 있습니다. 밀어도 움직이지 않습니다. 서바이벌 모드에서는 때려도 피해를 입지 않습니다. <strong>크리에이티브에서는 때리지 않습니다</strong> — <code>Invulnerable:1b</code> 는 크리에이티브 플레이어의 공격을 막지 못해 문지기가 피해를 입고(체력 20), 여러 번 맞으면 죽습니다. 2칸 옆에는 아무것도 보이지 않습니다.</li>
+</ul>
+<p>채팅에 차례로 입력합니다. &quot;개체를 찾을 수 없다&quot;고 나오면 문지기가 여러 번 맞아 죽은 것이므로 <code>function ec:extra/npc</code> 를 다시 실행한 뒤 입력합니다.</p>
+<pre><code class="language-mcfunction">data merge entity @e[tag=ec_npc,limit=1] {pose:&quot;crouching&quot;}
+data merge entity @e[tag=ec_npc,limit=1] {hide_description:1b}
+execute at @e[tag=ec_point] run particle minecraft:flame ~ ~1 ~ 0 0 0 0 1
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 문지기가 웅크린 자세가 되고, 글자가 사라지고, 보이지 않는 갑옷 거치대 자리의 한 칸 위에 불꽃 입자가 하나 나옵니다. 그 자리를 때려 봐도 아무것도 맞지 않습니다(<code>Marker:1b</code>).</li>
+</ul>
+</li>
+<li>
+<p>정리 함수 <code>extra/clear.mcfunction</code>:</p>
+<pre><code class="language-mcfunction">kill @e[tag=ec_e9]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>function ec:extra/clear</code> 한 번으로 돼지, 막대, 좀비, 금 블록, 문지기, 기준점이 모두 사라집니다.</li>
+</ul>
+</li>
+</ol>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li><strong>옆으로 밀기.</strong> <code>launch</code> 의 첫 줄을 복사해 <code>Motion[1]</code> 을 <code>Motion[0]</code> 으로 바꾼 줄을 추가합니다. 돼지가 위로 뜨면서 동쪽(+X)으로 날아갑니다. <code>#pow</code> 를 음수로 하면 어떻게 되는지도 봅니다(Y 는 아래로, X 는 서쪽으로).</li>
+<li><strong>반드시 떨어뜨리는 졸병.</strong> <code>minion</code> 의 <code>drop_chances</code> 를 <code>{head:1f,mainhand:0f}</code> 로 바꾸면 투구만 반드시 떨어집니다. 그리고 D3에서 배운 대로 에메랄드 하나를 주는 전리품 표 <code>ec:minion</code> 을 만들어 <code>DeathLootTable</code> 에 적어 봅니다.</li>
+<li><strong>흩어 놓기.</strong> 졸병을 세 번 소환한 뒤 <code>spreadplayers ~ ~ 3 10 false @e[tag=ec_minion]</code> 을 입력합니다. 세 마리가 내 주변 10칸 안에서 서로 3칸 이상 떨어진 땅 위로 옮겨집니다.</li>
+<li><strong>(한 줄 소개) 다른 개체도 소환해 보기.</strong> <code>summon</code> 으로 만들 수 있는 것은 몹과 디스플레이만이 아닙니다. 교재 맵에는 떨어진 아이템 <code>summon item ~ ~1 ~ {Item:{id:&quot;minecraft:diamond&quot;,count:1}}</code>, 떨어지는 블록 <code>falling_block</code>(<code>BlockState:{Name:&quot;minecraft:sand&quot;}</code>), 경험치 구슬 <code>experience_orb</code>, 구름 모양 효과 범위 <code>area_effect_cloud</code>, 폭죽 <code>firework_rocket</code> 도 나옵니다. 위의 아이템 소환을 입력해 다이아몬드가 떨어지는지 확인합니다(다른 개체의 NBT 는 미확인 — 위키의 각 개체 문서 참고).</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li>점수 <code>#v ec_pow</code> 가 25 일 때, 개체의 <code>Motion[1]</code> 에 0.25 를 넣으려면 <code>&lt;자료형&gt; &lt;배율&gt;</code> 을 어떻게 적습니까?
+<ul>
+<li>답: <code>double 0.01</code>. (<code>execute as &lt;개체&gt; store result entity @s Motion[1] double 0.01 run scoreboard players get #v ec_pow</code>)</li>
+</ul>
+</li>
+<li><code>execute store result entity @a[limit=1] Motion[1] double 1 run …</code> 은 왜 안 됩니까?
+<ul>
+<li>답: 플레이어의 NBT 는 명령어로 고칠 수 없기 때문입니다. 플레이어가 아닌 개체 하나를 대상으로 해야 합니다.</li>
+</ul>
+</li>
+<li>소환한 적이 든 다이아몬드 검을 플레이어가 얻지 못하게 하려면 어떤 NBT 를 줍니까? 적지 않으면 어떻게 됩니까?
+<ul>
+<li>답: <code>drop_chances:{mainhand:0f}</code>. 적지 않으면 8.5% 확률로 떨어뜨립니다.</li>
+</ul>
+</li>
+<li>mannequin 과 <code>Marker:1b</code> 갑옷 거치대는 각각 어떤 때 씁니까?
+<ul>
+<li>답: mannequin 은 플레이어 모습이 보여야 하거나 맞는 판정이 있는 몸이 필요할 때(배우, 상인, 대역). <code>Marker</code> 갑옷 거치대는 보이지도 맞지도 않는 기준점이 필요할 때(위치 기억, 카메라 자리). 위치만 기억하면 되는 기준점은 <code>marker</code>(C7)로도 됩니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li>확인: <code>execute store result entity</code> 문법·자료형·플레이어 불가(위키 Commands/execute), <code>Motion</code> 은 절댓값 10을 넘으면 0으로 되돌려짐(위키 Entity format), <code>text_opacity</code> 0~255·기본 -1 불투명(위키 Display), 26.3 부터 <code>spreadplayers</code> 착지 블록은 <code>#minecraft:entities_can_teleport_to</code> 태그, <code>equipment</code>/<code>drop_chances</code> 의 현재 형식(기본 확률 0.085. 1.21.5 도입이라는 것은 미확인), <code>active_effects</code>(<code>duration:-1</code> 무한), 디스플레이 <code>view_range</code>(기본 1.0)·<code>shadow_radius</code>·<code>glow_color_override</code>(기본 -1)·<code>brightness</code>(위키 Display), mannequin 의 추가 버전(1.21.9)과 고유 NBT(위키 Mannequin), <code>spreadplayers</code> 문법.</li>
+<li>옛 버전: (도입 버전 미확인) 예전 장비는 <code>HandItems</code>/<code>ArmorItems</code>/<code>HandDropChances</code>/<code>ArmorDropChances</code>. 1.20.1 이하의 효과는 <code>ActiveEffects</code>. 1.21.8 이하에는 mannequin 이 없어 플레이어 머리를 씌운 갑옷 거치대 등으로 대신했습니다. 1.19.3 이하에는 디스플레이 개체가 없습니다.</li>
+<li>미확인: <code>store result entity</code> 의 정수형 반올림 방식과 없는 경로 처리, <code>DeathLootTable:&quot;&quot;</code> 의 동작, <code>view_range</code> 의 거리 계산식, 떠 있는 디스플레이의 그림자가 바닥에 닿는지, mannequin 의 <code>description</code> 이 화면에 표시되는 위치와 <code>profile</code> 의 그림 지정 형식, 4번 변형에 이름만 적은 개체들의 NBT, 이 회차 실습 전체의 실제 모습(게임에서 실행해 보지 못함).</li>
+</ul>
+<nav class="bottom"><a href="E8.html">← E8</a><a href="index.html">목차</a><a href="F1.html">F1 →</a></nav></main></body></html>

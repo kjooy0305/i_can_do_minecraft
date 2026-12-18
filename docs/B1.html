@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B1 잔디의 신 해부</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="A3.html">← A3</a><a href="index.html">목차</a><a href="B2.html">B2 →</a></nav><h1>B1 잔디의 신 해부</h1>
+<ul>
+<li>구간: B. 명령 블록</li>
+<li>교재: 잔디의 신 (원본 26.2)</li>
+<li>이번에 새로 배우는 것: 명령 블록이 무엇인지(얻는 법 <code>give @s minecraft:command_block</code>, 창 열기, 버튼으로 한 번 실행), 명령 블록 덤프 읽는 법, ID 앞의 <code>minecraft:</code> 접두사(생략 가능), 맵의 명령어를 역할별로 묶어 보는 법, 블록 ID <code>short_grass</code>·<code>tall_grass</code></li>
+<li>미리 알아야 하는 것: A1(명령어 구조, 좌표 세 종류, 명령어 허용 켜기), A2(선택자 <code>@a @p @s</code>), A3(<code>give</code>, <code>tp</code>, <code>effect</code>, <code>say</code>)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 이 맵은 무엇을 하는가</h3>
+<p>&quot;잔디의 신&quot;은 잔디를 베어 돈(맵 안에서는 단위가 &quot;잔디&quot;)을 모으고, 그 돈으로 상점에서 능력을 사서 더 빨리 베는 <strong>수집형 타이쿤</strong> 맵입니다. 흐름은 다음 한 줄로 요약됩니다.</p>
+<pre><code>웅크리기 → 주변 잔디가 베임 → 돈이 오름 → 상점에서 구매 → 더 넓게·더 빨리 벰 → (반복) → 마지막 구역 해금 → 엔딩
+</code></pre>
+<p>이 맵에는 데이터팩이 없습니다. 모든 동작이 월드 안에 놓인 <strong>명령 블록 606개</strong>로 만들어져 있습니다. 그래서 B 구간의 교재로 알맞습니다.</p>
+<h3>1-2. 명령 블록이란</h3>
+<p>지금까지는 채팅창에 명령어를 직접 입력했습니다. <strong>명령 블록</strong>은 명령어 한 줄을 안에 넣어 두는 블록입니다. 레드스톤 신호(버튼, 레버 등)를 받으면 안에 든 명령어를 대신 실행합니다. 플레이어가 아무것도 입력하지 않아도 맵이 스스로 움직이는 것은 이 블록 덕분입니다.</p>
+<ul>
+<li>명령 블록은 크리에이티브 보관함에 기본으로 보이지 않습니다. <code>give</code> 로 받습니다.</li>
+<li>크리에이티브 모드이고 명령어가 허용된 플레이어만 창을 열어 내용을 고칠 수 있습니다.</li>
+<li>명령 블록 한 개에는 명령어가 <strong>한 줄만</strong> 들어갑니다. 그래서 큰 맵은 블록이 수백 개가 됩니다.</li>
+</ul>
+<p>명령 블록의 종류와 설정은 B2에서 자세히 배웁니다. 이번 회에서는 &quot;블록 하나 = 명령어 한 줄&quot;이라는 것만 알면 됩니다.</p>
+<h3>1-3. 덤프란 무엇이고, 무엇을 알 수 없는가</h3>
+<p>이 수업에서 보는 자료는 맵 파일에서 명령 블록 안의 명령어만 뽑아 한 줄에 하나씩 적은 목록(덤프)입니다. 덤프에는 한계가 있습니다. 아래 표를 꼭 기억해 두십시오. B 구간 내내 &quot;덤프만으로는 알 수 없음&quot;이라는 말이 나옵니다.</p>
+<table>
+<thead>
+<tr>
+<th>덤프에서 알 수 있는 것</th>
+<th>덤프만으로는 알 수 없는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>각 명령 블록에 든 명령어 문장</td>
+<td>그 블록이 놓인 좌표</td>
+</tr>
+<tr>
+<td>명령어가 몇 개인지(606개)</td>
+<td>블록의 종류(B2에서 배우는 세 종류 중 무엇인지)</td>
+</tr>
+<tr>
+<td>명령어 안에 적힌 좌표·점수·가격</td>
+<td>블록끼리 어떤 순서로 이어져 있는지</td>
+</tr>
+<tr>
+<td></td>
+<td>레드스톤이 어떻게 연결되어 있는지</td>
+</tr>
+<tr>
+<td></td>
+<td>줄의 순서(덤프의 줄 순서는 실행 순서가 아님)</td>
+</tr>
+</tbody>
+</table>
+<p>따라서 &quot;이 명령어들은 한 묶음일 것이다&quot;라는 말은 대부분 <strong>명령어 내용이 서로 맞물리는 것을 보고 한 추정</strong>입니다. 수업에서는 추정일 때 추정이라고 적습니다.</p>
+<h3>1-4. 맨 앞의 <code>/</code></h3>
+<p>덤프를 보면 어떤 줄은 <code>/tp ...</code> 처럼 <code>/</code> 로 시작하고 어떤 줄은 <code>setblock ...</code> 처럼 <code>/</code> 없이 시작합니다. 명령 블록 안에서는 둘 다 똑같이 동작합니다. 채팅창에서는 <code>/</code> 가 &quot;이것은 명령어다&quot;라는 표시이지만, 명령 블록은 어차피 명령어만 받으므로 없어도 됩니다. 606줄 중 133줄이 <code>/</code> 로 시작합니다.</p>
+<h3>1-4-2. ID 앞의 <code>minecraft:</code></h3>
+<p>덤프와 이 수업의 명령어에는 <code>minecraft:short_grass</code>, <code>minecraft:speed</code> 처럼 ID 앞에 <code>minecraft:</code> 가 붙은 것이 있습니다. 이것은 &quot;게임이 기본으로 가진 것&quot;이라는 표시(네임스페이스)이며, 생략해도 같은 뜻입니다. <code>minecraft:air</code> 와 <code>air</code>, <code>minecraft:speed</code> 와 <code>speed</code>, <code>minecraft:command_block</code> 과 <code>command_block</code> 은 각각 같습니다. A 구간에서는 붙이지 않고 썼고, 원본과 이 수업의 B 구간은 두 모양을 섞어 씁니다. <code>minecraft:</code> 가 아닌 다른 네임스페이스는 C 구간(데이터팩)에서 배웁니다.</p>
+<h3>1-5. 606개를 역할별로 묶기</h3>
+<p>명령어 문장의 모양으로 분류하면 다음과 같습니다(개수는 덤프를 직접 센 값).</p>
+<table>
+<thead>
+<tr>
+<th>묶음</th>
+<th>개수</th>
+<th>알아보는 표시</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>잔디 베기(웅크리기 조건)</td>
+<td>153</td>
+<td><code>if score @s sneak... matches 1..</code></td>
+<td>웅크린 플레이어 주변의 풀을 바꾸거나 없애고 돈을 올림</td>
+</tr>
+<tr>
+<td>잔디 베기(웅크리기 조건 없음)</td>
+<td>98</td>
+<td>좌표에 <code>~-1.01</code> 이 들어 있음</td>
+<td>플레이어 아래쪽 7×7 범위의 짧은 풀을 없애고 돈을 올림</td>
+</tr>
+<tr>
+<td>상점 구매 처리</td>
+<td>190</td>
+<td><code>execute if score money game matches &lt;가격&gt;..</code></td>
+<td>돈이 가격 이상이면 효과 지급, 문 열기, 표시 바꾸기, 돈 차감</td>
+</tr>
+<tr>
+<td>스위치 끄기</td>
+<td>38</td>
+<td><code>setblock ~ ~ ~6 air</code> 같은 상대 좌표 한 줄</td>
+<td>구매 처리를 시작시킨 블록을 치움(추정)</td>
+</tr>
+<tr>
+<td>초기화</td>
+<td>약 110</td>
+<td>조건 없는 <code>setblock</code>·<code>clone</code>·<code>fill</code>·<code>scoreboard players set</code>·<code>clear</code>·<code>effect clear</code></td>
+<td>맵을 처음 상태로 되돌림</td>
+</tr>
+<tr>
+<td>초당 수익</td>
+<td>3</td>
+<td><code>tick game</code></td>
+<td>1초마다 돈을 자동으로 올림</td>
+</tr>
+<tr>
+<td>화면 표시·엔딩·기타</td>
+<td>약 14</td>
+<td><code>title</code>, <code>tellraw</code>, <code>tp</code>, <code>playsound</code> 등</td>
+<td>점수 표시, 엔딩 문구, 순간이동</td>
+</tr>
+</tbody>
+</table>
+<p>표에 나온 명령어 이름 가운데 <code>clone</code>·<code>fill</code>·<code>tellraw</code>·<code>title</code> 은 B5, <code>setblock</code> 은 B2, <code>scoreboard</code> 는 B4, <code>playsound</code>(소리 재생)는 D7에서 배웁니다. <code>clear</code> 는 플레이어의 보관함 아이템을 지우는 명령어이며(<code>clear @a</code> 는 모든 플레이어의 아이템을 지움) 이 구간의 실습에서는 쓰지 않습니다. 지금은 이름으로 묶음을 알아보는 데만 씁니다.</p>
+<p>상점 물품은 38개입니다. &quot;~를 구매하였습니다&quot; 안내 문구가 38개이고, &quot;스위치 끄기&quot; 줄도 정확히 38개라는 점에서 <strong>물품 하나마다 명령어 묶음이 하나씩</strong> 있다고 볼 수 있습니다.</p>
+<h3>1-6. 상점 물품 (안내 문구에서 읽어 낸 것)</h3>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>물품과 가격(단위: 잔디)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>구역 해금</td>
+<td>정문 30, 안방 상점 1000, 오르막 1~5 (2000, 6000, 18000, 45000, 10000000), 화장실 상점 5000, 2층 상점 30000, 서재 상점 70000, 다락방 상점 300000</td>
+</tr>
+<tr>
+<td>이동 속도</td>
+<td>이동 속도 증가 I~IV (300, 2000, 15000, 300000), 신속한 잠행 5000, 신속한 잠행 + 100000</td>
+</tr>
+<tr>
+<td>베는 범위</td>
+<td>범위 증가 3×3 (500), 5×5 (2000), 7×7 (10000), 한번에 베기 100000, 자동 베기 500000</td>
+</tr>
+<tr>
+<td>개당 수익</td>
+<td>수익 +1 (1000) 부터 +72 (2000000) 까지 8단계</td>
+</tr>
+<tr>
+<td>초당 수익</td>
+<td>초당 수익 +5 (2000) 부터 +900 (1300000) 까지 7단계</td>
+</tr>
+<tr>
+<td>기타</td>
+<td>심심한 사과 1</td>
+</tr>
+</tbody>
+</table>
+<h2>2. 원본 코드 풀이</h2>
+<p>이번 회는 읽기 중심입니다. 아래 명령어에는 아직 배우지 않은 것(<code>execute</code>, <code>scoreboard</code>, <code>setblock</code>, <code>title</code>)이 많이 섞여 있습니다. 지금은 &quot;대략 이런 뜻&quot;만 알면 되고, 각 조각을 배우는 회차를 함께 적었습니다.</p>
+<h3>2-1. 잔디 베기</h3>
+<p><strong>원본: 잔디의 신 (26.2 버전 코드)</strong> — 명령 블록</p>
+<pre><code>execute as @a at @s if score @s sneak2 matches 1.. if block ~ ~1 ~ minecraft:tall_grass run setblock ~ ~ ~ minecraft:short_grass
+execute as @a at @s if score @s sneak4 matches 1.. if block ~ ~ ~ minecraft:short_grass run scoreboard players operation money game += plus game
+execute as @a at @s if score @s sneak4 matches 1.. if block ~ ~ ~ minecraft:short_grass run setblock ~ ~ ~ air destroy
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>execute as @a at @s</code> : &quot;모든 플레이어 각자에 대해, 그 플레이어가 서 있는 자리에서&quot;라는 뜻입니다. B3에서 배웁니다.</li>
+<li><code>if score @s sneak2 matches 1..</code> : &quot;그 플레이어의 <code>sneak2</code> 점수가 1 이상이면&quot;, 즉 <strong>웅크린 적이 있으면</strong>이라는 뜻입니다. B4에서 배웁니다.</li>
+<li><code>if block ~ ~1 ~ minecraft:tall_grass</code> : &quot;한 칸 위가 큰 풀이면&quot;. <code>tall_grass</code> 는 두 칸 높이의 큰 풀, <code>short_grass</code> 는 한 칸짜리 짧은 풀의 블록 ID입니다. B3에서 배웁니다.</li>
+<li><code>run setblock ~ ~ ~ minecraft:short_grass</code> : &quot;그 자리에 짧은 풀을 놓는다&quot;. <code>setblock</code> 은 B2에서 배웁니다.</li>
+<li>첫 줄: 웅크리면 플레이어가 서 있는 칸의 큰 풀이 짧은 풀로 바뀝니다(1단계 베기).</li>
+<li>둘째 줄: 서 있는 칸이 짧은 풀이면 <code>money</code> 에 <code>plus</code> 만큼 더합니다. <code>money</code> 는 보유한 돈, <code>plus</code> 는 풀 한 개당 수익입니다.</li>
+<li>셋째 줄: 그 짧은 풀을 공기로 바꿉니다(2단계 베기). <code>destroy</code> 는 부서지는 소리가 나게 하는 방식입니다.</li>
+<li>주의: 둘째 줄과 셋째 줄은 둘 다 &quot;짧은 풀이면&quot;을 검사합니다. 풀을 먼저 없애면 돈이 오르지 않으므로 둘째 줄이 먼저 실행되어야 합니다. 실제로 그렇게 놓여 있는지는 <strong>덤프만으로는 알 수 없음</strong>. 맵이 정상 동작하므로 그렇게 놓여 있다고 추정할 뿐입니다.</li>
+</ul>
+<p>같은 모양의 줄이 좌표만 바뀌어 수백 번 반복됩니다. 좌표 묶음을 세어 보면 다음과 같습니다.</p>
+<table>
+<thead>
+<tr>
+<th>점수 이름</th>
+<th>다루는 칸</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sneak2</code></td>
+<td>서 있는 칸 1개</td>
+<td>큰 풀 → 짧은 풀</td>
+</tr>
+<tr>
+<td><code>sneak1</code></td>
+<td>주변 8칸(3×3의 테두리)</td>
+<td>큰 풀 → 짧은 풀</td>
+</tr>
+<tr>
+<td><code>sneak</code></td>
+<td>5×5의 테두리 16칸</td>
+<td>큰 풀 → 짧은 풀</td>
+</tr>
+<tr>
+<td><code>sneak3</code></td>
+<td>7×7의 테두리 24칸</td>
+<td>큰 풀 → 짧은 풀</td>
+</tr>
+<tr>
+<td><code>sneak4</code>, <code>sneak5</code></td>
+<td>7×7 전체 49칸을 둘이 나눠 맡음</td>
+<td>짧은 풀 → 공기, 돈 올리기</td>
+</tr>
+</tbody>
+</table>
+<p>상점의 &quot;범위 증가 3×3 / 5×5 / 7×7&quot;이 <code>sneak1</code> / <code>sneak</code> / <code>sneak3</code> 묶음을 차례로 켜는 것으로 보입니다(추정. 어떤 스위치가 어떤 묶음에 붙어 있는지는 덤프만으로는 알 수 없음).</p>
+<p>좌표에 <code>~-1.01</code> 이 들어간 98줄은 웅크리기 조건 없이 플레이어 아래쪽을 검사합니다. 이 묶음이 언제 켜지는지(예: &quot;한번에 베기&quot; 구매 뒤인지, 쓰이지 않는 옛 버전인지)는 <strong>덤프만으로는 알 수 없음</strong>.</p>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>short_grass</code> 는 1.20.3에서 생긴 이름입니다. 그 전에는 <code>grass</code> 였습니다(확인: minecraft.wiki Short Grass). 1.20.2 이하용 자료의 <code>minecraft:grass</code> 는 26.4에서 동작하지 않습니다.</li>
+<li><code>execute ... if ... run</code> 문법은 1.13부터입니다(확인). 26.2와 26.4 사이에 이 세 줄에 쓰인 문법이 바뀐 것은 없습니다(확인: 26.3·26.4 변경 목록에 해당 항목 없음).</li>
+<li>아래쪽 큰 풀 칸을 짧은 풀로 바꾸면 위쪽 절반이 저절로 사라지는지는 미확인 — 직접 실행해 확인 필요.</li>
+</ul>
+<h3>2-2. 상점 구매 한 묶음</h3>
+<p><strong>원본: 잔디의 신 (26.2 버전 코드)</strong> — 명령 블록</p>
+<pre><code>execute if score money game matches 300.. run effect give @a minecraft:speed infinite 1 true
+execute if score money game matches 300.. run scoreboard players remove money game 300
+setblock ~ ~ ~6 air
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>execute if score money game matches 300.. run</code> : &quot;돈이 300 이상이면 뒤의 명령어를 실행한다&quot;. <code>300..</code> 은 &quot;300 이상&quot;입니다(B4).</li>
+<li><code>effect give @a minecraft:speed infinite 1 true</code> : A3에서 배운 <code>effect</code> 입니다. 모든 플레이어에게 신속을 끝없이(<code>infinite</code>) 줍니다. 강도 숫자 1은 <strong>2단계</strong>입니다(0이 1단계). <code>true</code> 는 입자와 화면 아이콘을 숨깁니다.</li>
+<li>둘째 줄: 돈에서 300을 뺍니다(B4).</li>
+<li>셋째 줄: 이 명령 블록에서 z 방향으로 6칸 떨어진 블록을 공기로 바꿉니다. 구매 처리를 시작시킨 레드스톤 블록을 치우는 것으로 보입니다(추정, B2에서 다시 봅니다).</li>
+<li>세 줄이 같은 묶음이라는 것은 가격 300이 같다는 점에서 추정한 것입니다. 블록이 실제로 이어져 있는지는 덤프만으로는 알 수 없음.</li>
+<li>순서가 중요합니다. 돈을 먼저 빼면 그 뒤의 &quot;300 이상이면&quot;이 거짓이 될 수 있으므로, 돈을 빼는 줄은 같은 조건을 쓰는 줄들 가운데 맨 마지막이어야 합니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>effect give ... infinite</code> 는 1.19.4부터입니다(확인). 그 전에는 큰 초 숫자를 적었습니다.</li>
+<li>26.4에서는 <code>effect</code> 가 효과 태그도 받도록 늘어났지만 위 문장은 그대로 동작합니다(확인: minecraft.wiki &quot;Java Edition 26.4&quot; 변경 목록의 Commands 항목과 Commands/effect 역사 항목 &quot;The /effect command now accepts mob effect tags&quot;).</li>
+</ul>
+<h3>2-3. 초기화와 엔딩</h3>
+<p><strong>원본: 잔디의 신 (26.2 버전 코드)</strong> — 명령 블록</p>
+<pre><code>scoreboard players set money game 0
+/scoreboard players set sec game 0
+effect clear @a
+/tp @p 3 -58 -14
+title @a title &quot;THE END !!&quot;
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 두 줄: 돈과 초당 수익을 0으로 만듭니다(B4). <code>/</code> 가 있는 줄과 없는 줄이 섞여 있지만 동작은 같습니다.</li>
+<li><code>effect clear @a</code> : 모든 플레이어의 효과를 지웁니다(A3).</li>
+<li><code>/tp @p 3 -58 -14</code> : 가장 가까운 플레이어를 좌표 3 -58 -14로 보냅니다(A3). 시작 지점으로 보입니다(추정).</li>
+<li><code>title @a title &quot;THE END !!&quot;</code> : 화면 가운데에 큰 글자를 띄웁니다(B5).</li>
+<li>이 줄들이 &quot;초기화 버튼&quot; 하나에 묶여 있는지, 여러 곳에 흩어져 있는지는 덤프만으로는 알 수 없음.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>다섯 줄 모두 26.4에서 그대로 동작하는 문법입니다(확인: <code>scoreboard</code>, <code>effect</code>, <code>title</code> 문서에 26.x 변경 없음).</li>
+<li><code>title</code> 의 글자 부분은 1.21.5부터 JSON이 아니라 SNBT로 적습니다. 따옴표로 감싼 단순 문자열은 두 방식에서 똑같이 쓸 수 있습니다(확인: 1.21.5 변경 내용. 단순 문자열이 26.4에서 되는지는 원본 26.2 코드가 이렇게 쓰고 있다는 점으로 판단, 직접 실행은 미확인).</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>B 구간 전체에서 쓸 연습 세계를 만들고, 명령 블록 한 개를 직접 실행해 봅니다.</p>
+<ol>
+<li><strong>연습 세계 만들기.</strong> 새로운 세계 만들기에서 게임 모드는 크리에이티브, 명령어 허용은 켬, 세계 유형은 &quot;평지&quot;로 합니다. 구조물 생성은 끕니다(마을이 실습 자리를 가리지 않게 하기 위해서입니다).
+<ul>
+<li>이렇게 보이면 성공: 끝없이 평평한 잔디 땅에 서 있습니다.</li>
+</ul>
+</li>
+<li><strong>기준 위치로 이동.</strong> 채팅창에 입력합니다.<pre><code>/tp @s 0 -60 0
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 땅 위에 그대로 서 있습니다. 평지 세계는 땅 표면에 섰을 때 발 높이가 Y = -60입니다. 땅속이나 공중으로 갔다면 세계 유형이 평지가 아닙니다.</li>
+</ul>
+</li>
+<li><strong>명령 블록과 버튼 받기.</strong><pre><code>/give @s minecraft:command_block
+/give @s minecraft:stone_button
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 주황색 무늬의 명령 블록과 돌 버튼이 손에 들어옵니다.</li>
+</ul>
+</li>
+<li><strong>명령 블록 놓고 명령어 넣기.</strong> 기준 위치에서 10칸쯤 걸어간 곳의 땅에 명령 블록을 놓고 우클릭합니다. 창이 열리면 맨 위 입력칸에 아래 내용을 적고 &quot;완료&quot;를 누릅니다.<pre><code>say 안녕하세요, 명령 블록입니다
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 창이 닫히고 아무 일도 일어나지 않습니다. 아직 신호를 주지 않았기 때문입니다.</li>
+<li>창이 열리지 않으면 크리에이티브 모드인지, 명령어 허용이 켜져 있는지 확인합니다(A1).</li>
+</ul>
+</li>
+<li><strong>버튼 붙이고 누르기.</strong> 돌 버튼을 들고 <strong>웅크린 채(Shift)</strong> 명령 블록 옆면을 우클릭해 붙입니다. 웅크리지 않으면 버튼이 붙지 않고 창이 열립니다. 그다음 버튼을 누릅니다.
+<ul>
+<li>이렇게 보이면 성공: 채팅창에 <code>[@] 안녕하세요, 명령 블록입니다</code> 가 한 번 나옵니다. <code>@</code> 는 명령 블록의 기본 이름입니다.</li>
+</ul>
+</li>
+<li><strong>원본 흉내: 시작 지점으로 돌아가는 버튼.</strong> 명령 블록을 다시 우클릭해 내용을 아래로 바꿉니다. 원본의 <code>/tp @p 3 -58 -14</code> 와 같은 모양입니다.<pre><code>tp @p 0 -60 0
+</code></pre>
+&quot;완료&quot;를 누른 뒤 버튼을 누릅니다.
+<ul>
+<li>이렇게 보이면 성공: 버튼을 누르면 2단계의 기준 위치(0 -60 0)로 순간이동합니다. 명령 블록은 10칸쯤 떨어진 곳에 보입니다.</li>
+</ul>
+</li>
+<li><strong><code>/</code> 가 있어도 되는지 확인.</strong> 명령 블록 내용을 <code>/tp @p 0 -60 0</code> 로 바꾸고 다시 누릅니다.
+<ul>
+<li>이렇게 보이면 성공: 똑같이 순간이동합니다.</li>
+</ul>
+</li>
+</ol>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li>3절에서 만든 명령 블록에 지금 들어 있는 명령어를 <code>effect give @a minecraft:speed 10 1</code> 로 바꿔 &quot;누르면 10초 동안 빨라지는 버튼&quot;을 만들어 보십시오. 원본의 &quot;이동 속도 증가&quot;와 무엇이 다른지(시간, 가격 조건) 말해 보십시오.</li>
+<li>6단계의 <code>@p</code> 를 <code>@a</code> 로 바꾸면 무엇이 달라지는지 생각해 보십시오. 혼자 할 때는 차이가 없지만 여럿이 할 때는 모두가 이동합니다. 원본은 <code>@p</code> 를 썼으므로 버튼(또는 그 명령 블록)에 가장 가까운 한 명만 이동합니다.</li>
+<li>1-5의 표를 보지 않고, 2절의 원본 줄 11개가 각각 어느 묶음에 속하는지 적어 보십시오.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li>덤프만으로는 알 수 없는 것을 세 가지 말해 보십시오.
+<ul>
+<li>정답: 명령 블록의 좌표, 블록의 종류, 블록끼리 이어진 순서, 레드스톤 연결 중 세 가지.</li>
+</ul>
+</li>
+<li>명령 블록 안에 <code>/say 안녕</code> 과 <code>say 안녕</code> 을 넣으면 결과가 다릅니까?
+<ul>
+<li>정답: 같습니다. 명령 블록에서는 맨 앞 <code>/</code> 가 있어도 없어도 됩니다.</li>
+</ul>
+</li>
+<li>원본에서 <code>money</code>, <code>plus</code>, <code>sec</code> 는 각각 무엇을 뜻합니까?
+<ul>
+<li>정답: 보유한 돈, 풀 한 개당 수익, 초당 자동 수익.</li>
+</ul>
+</li>
+<li>구매 처리에서 &quot;돈을 빼는 줄&quot;이 같은 가격 조건을 쓰는 줄들 중 맨 마지막이어야 하는 까닭은 무엇입니까?
+<ul>
+<li>정답: 줄마다 &quot;돈이 가격 이상이면&quot;을 다시 검사하므로, 먼저 돈을 빼면 뒤의 줄들이 조건을 통과하지 못할 수 있기 때문입니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li>교재 맵은 26.2에서 만들어졌고, 이 수업의 실습은 26.4 기준입니다.</li>
+<li><code>short_grass</code> 는 1.20.3부터의 이름이며 그 전에는 <code>grass</code> (확인).</li>
+<li><code>execute if/unless ... run</code> 문법은 1.13부터 (확인).</li>
+<li><code>effect give ... infinite</code> 는 1.19.4부터 (확인). 강도 0이 1단계 (확인).</li>
+<li><code>title</code>·<code>tellraw</code> 의 글자 형식은 1.21.5부터 SNBT (확인).</li>
+<li>원본 상점은 표지판을 눌러 구매하는 방식으로 보입니다(덤프에 표지판을 만드는 명령어 3개가 남아 있음). 26.3부터 표지판은 <code>allow_op_features</code> 값이 켜져 있어야 눌렀을 때 명령어를 실행합니다(확인: minecraft.wiki Sign 문서의 역사 항목 &quot;26.3 Snapshot 4: Added allow_op_features&quot;, &quot;Signs no longer execute click events in custom text unless allow_op_features is set to true&quot;). 26.3 변경 내역에는 이전 버전에서 저장된 표지판은 이 값이 켜진 상태로 바뀐다고 적혀 있습니다(확인: minecraft.wiki Java Edition 26.3 문서). 다만 이 맵을 26.4에서 실제로 열어 확인하지는 못했습니다(미확인 — 직접 실행해 확인 필요).</li>
+<li>평지 세계의 땅 표면 발 높이 Y = -60 은 1.18 이후 기본 평지 기준입니다. 26.4에서 직접 실행해 확인한 것은 아니므로, 3절 2단계에서 눈으로 확인합니다.</li>
+<li>명령 블록 창의 한국어 글자(&quot;완료&quot; 등)는 버전에 따라 다를 수 있습니다(미확인).</li>
+</ul>
+<nav class="bottom"><a href="A3.html">← A3</a><a href="index.html">목차</a><a href="B2.html">B2 →</a></nav></main></body></html>

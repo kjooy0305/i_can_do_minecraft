@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B5 fill, clone, title, tellraw — 상점 해금 연출</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="B4.html">← B4</a><a href="index.html">목차</a><a href="B6.html">B6 →</a></nav><h1>B5 fill, clone, title, tellraw — 상점 해금 연출</h1>
+<ul>
+<li>구간: B. 명령 블록</li>
+<li>교재: 잔디의 신 (원본 26.2)</li>
+<li>이번에 새로 배우는 것: <code>fill</code> (방식 <code>replace</code>·<code>destroy</code>·<code>keep</code>, <code>replace &lt;걸러낼 블록&gt;</code>), <code>clone</code> (원본 영역 → 목적지, 견본 블록 창고 기법), <code>title</code> (<code>title</code>·<code>subtitle</code>·<code>times</code>·<code>clear</code>), <code>tellraw</code> 기초(단순 문자열, <code>{text, color, bold}</code>, 목록으로 이어 붙이기), 구매 한 묶음의 구성</li>
+<li>미리 알아야 하는 것: B2(충격·연쇄, 조건부, <code>setblock</code>, 블록 상태), B3(<code>execute if ... run</code>), B4(<code>scoreboard players</code>, <code>if score ... matches</code>, B4에서 만든 <code>game</code> 목표와 탑 두 개)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. fill — 상자 모양으로 채우기</h3>
+<p><code>setblock</code> 은 한 칸만 놓습니다. <code>fill</code> 은 두 꼭짓점 사이의 상자 전체를 한 번에 채웁니다.</p>
+<pre><code>fill &lt;꼭짓점 1&gt; &lt;꼭짓점 2&gt; &lt;블록&gt; [방식]
+fill &lt;꼭짓점 1&gt; &lt;꼭짓점 2&gt; &lt;블록&gt; replace &lt;걸러낼 블록&gt;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>replace</code> (기본값)</td>
+<td>상자 안을 전부 그 블록으로 바꿉니다.</td>
+</tr>
+<tr>
+<td><code>destroy</code></td>
+<td>원래 블록을 부순 것처럼 처리하고(아이템이 떨어짐) 채웁니다.</td>
+</tr>
+<tr>
+<td><code>keep</code></td>
+<td>공기인 칸만 채웁니다.</td>
+</tr>
+<tr>
+<td><code>replace &lt;걸러낼 블록&gt;</code></td>
+<td>상자 안에서 <strong>그 블록인 칸만</strong> 바꿉니다.</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>두 꼭짓점은 상자의 마주 보는 모서리 두 곳입니다. 어느 쪽을 먼저 적어도 됩니다.</li>
+<li>한 칸도 바뀌지 않으면 <code>fill</code> 은 <strong>실패</strong>합니다(이미 다 채워져 있거나, 걸러낼 블록이 하나도 없을 때).</li>
+<li>한 번에 바꿀 수 있는 칸 수에는 제한이 있습니다(게임 규칙 <code>max_block_modifications</code>, 기본 32768칸).</li>
+<li><code>hollow</code>, <code>outline</code>, <code>strict</code> 방식도 있지만 이 수업 B 구간에서는 쓰지 않습니다.</li>
+</ul>
+<p>문을 여는 연출은 &quot;유리 벽을 <code>fill ... air</code> 로 없애기&quot;, 닫는 것은 &quot;다시 유리로 채우기&quot;입니다.</p>
+<h3>1-2. clone — 복사해 붙이기</h3>
+<pre><code>clone &lt;원본 꼭짓점 1&gt; &lt;원본 꼭짓점 2&gt; &lt;목적지&gt;
+</code></pre>
+<p>원본 상자 안의 블록을 그대로 복사해 목적지에 붙입니다. <code>&lt;목적지&gt;</code> 는 붙여질 상자에서 <strong>좌표가 가장 작은 모서리</strong>(x, y, z가 모두 가장 작은 곳)입니다.</p>
+<ul>
+<li>한 칸만 복사하려면 원본 꼭짓점 두 개에 같은 좌표를 적습니다.</li>
+<li>표지판의 글자, 상자의 내용물처럼 블록 안에 든 정보도 함께 복사됩니다. <code>setblock</code> 으로 글자가 적힌 표지판을 놓으려면 아직 배우지 않은 문법이 필요하지만, <code>clone</code> 은 <strong>손으로 만들어 둔 것을 그대로</strong> 가져올 수 있습니다.</li>
+<li>원본과 목적지가 겹치면 실패합니다.</li>
+<li><code>masked</code>, <code>filtered</code>, <code>move</code> 같은 추가 방식은 이 수업 B 구간에서는 쓰지 않습니다.</li>
+</ul>
+<p><strong>견본 창고 기법.</strong> 플레이어가 볼 수 없는 곳에 &quot;판매 중 표지판&quot;, &quot;판매 완료 표지판&quot; 같은 견본을 미리 만들어 두고, 필요할 때 <code>clone</code> 으로 가게 자리에 덮어씁니다. 잔디의 신이 이 방식입니다.</p>
+<h3>1-3. title — 화면 가운데 큰 글자</h3>
+<pre><code>title &lt;대상&gt; title &lt;글자&gt;          큰 제목
+title &lt;대상&gt; subtitle &lt;글자&gt;       제목 아래 작은 글자
+title &lt;대상&gt; times &lt;나타남&gt; &lt;머묾&gt; &lt;사라짐&gt;   시간(틱). 기본 10 70 20
+title &lt;대상&gt; clear                 지우기
+</code></pre>
+<ul>
+<li><code>subtitle</code> 만 보내면 화면에 아무것도 나오지 않습니다. 다음 <code>title</code> 이 뜰 때 함께 나옵니다. 그래서 <strong>subtitle을 먼저, title을 나중에</strong> 보냅니다.</li>
+<li><code>title &lt;대상&gt; actionbar &lt;글자&gt;</code> 는 화면 아래쪽에 작은 글자를 띄웁니다. D7에서 배웁니다.</li>
+</ul>
+<h3>1-4. tellraw — 꾸민 채팅 글자</h3>
+<p><code>say</code> 는 앞에 <code>[이름]</code> 이 붙고 색을 넣을 수 없습니다. <code>tellraw</code> 는 원하는 글자만, 색을 넣어 보여 줍니다.</p>
+<pre><code>tellraw &lt;대상&gt; &quot;그냥 글자&quot;
+tellraw &lt;대상&gt; {text:&quot;초록 굵은 글자&quot;,color:&quot;green&quot;,bold:true}
+tellraw &lt;대상&gt; [{text:&quot;첫 조각&quot;,color:&quot;green&quot;},{text:&quot; 둘째 조각&quot;,color:&quot;white&quot;}]
+</code></pre>
+<ul>
+<li>중괄호 <code>{ }</code> 하나가 글자 한 조각입니다. <code>text</code> 는 내용, <code>color</code> 는 색(<code>white</code>, <code>yellow</code>, <code>green</code>, <code>red</code>, <code>gold</code>, <code>aqua</code> 등), <code>bold</code> 는 굵게(<code>true</code>/<code>false</code>)입니다.</li>
+<li>대괄호 <code>[ ]</code> 안에 조각을 쉼표로 이어 적으면 한 줄로 이어집니다. 이때 <strong>둘째 조각부터는 첫 조각의 꾸밈을 물려받습니다.</strong> 첫 조각이 굵으면 뒤도 굵어지므로, 뒤 조각에서 <code>bold:false</code> 로 꺼 줍니다.</li>
+<li><code>title</code> 의 <code>&lt;글자&gt;</code> 자리에도 같은 형식을 씁니다.</li>
+<li>글자 조각에는 누르면 반응하는 기능, 점수를 보여 주는 기능 등이 더 있습니다. D7에서 배웁니다.</li>
+</ul>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 구매 한 묶음: 정문 해금 (30 잔디)</h3>
+<p><strong>원본: 잔디의 신 (26.2 버전 코드)</strong> — 명령 블록</p>
+<pre><code>execute if score money game matches 30.. run fill 16 -56 -9 16 -58 -6 air destroy
+execute if score money game matches 30.. run clone 5 -62 -7 5 -62 -7 4 -57 -1
+/execute if score money game matches 30.. run tellraw @a [{&quot;bold&quot;:true,&quot;color&quot;:&quot;green&quot;,&quot;italic&quot;:false,&quot;text&quot;:&quot;[정문 해금]&quot;},{&quot;bold&quot;:false,&quot;color&quot;:&quot;white&quot;,&quot;italic&quot;:false,&quot;text&quot;:&quot; 를 구매하였습니다.&quot;},{&quot;bold&quot;:false,&quot;color&quot;:&quot;yellow&quot;,&quot;italic&quot;:false,&quot;text&quot;:&quot; (-30 잔디)&quot;}]
+execute if score money game matches 30.. run scoreboard players remove money game 30
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>네 줄 모두 &quot;돈이 30 이상이면&quot;으로 시작합니다. 같은 가격과 같은 장소 좌표를 쓰므로 한 묶음으로 봅니다(추정. 이어진 순서는 덤프만으로는 알 수 없음). 이 묶음에는 B2에서 본 표시등 줄(<code>setblock 4 -56 -2 minecraft:yellow_stained_glass</code>)과 스위치 끄기 줄(<code>setblock ~ ~ ~6 air</code>)도 함께 있을 것으로 보입니다.</li>
+<li>첫 줄 <code>fill 16 -56 -9 16 -58 -6 air destroy</code> : x는 16으로 같고, y는 -58~-56(3칸), z는 -9~-6(4칸)인 얇은 벽 12칸을 부숩니다. 정문을 막고 있던 벽이 사라집니다.</li>
+<li>둘째 줄 <code>clone 5 -62 -7 5 -62 -7 4 -57 -1</code> : 5 -62 -7에 있는 블록 한 칸을 4 -57 -1로 복사합니다. Y = -62는 땅속의 견본 창고입니다. 가게 자리의 블록을 &quot;구매한 뒤 모습&quot;으로 바꾸는 것입니다.</li>
+<li>셋째 줄 <code>tellraw</code> : 초록 굵은 글자 <code>[정문 해금]</code>, 흰 글자 <code> 를 구매하였습니다.</code>, 노란 글자 <code> (-30 잔디)</code> 세 조각을 이어 채팅에 보여 줍니다. 둘째·셋째 조각의 <code>&quot;bold&quot;:false</code> 는 첫 조각의 굵기를 물려받지 않게 끄는 것입니다. <code>&quot;italic&quot;:false</code> 는 기울임을 끈다는 뜻인데, 채팅 글자는 원래 기울어지지 않으므로 없어도 결과는 같습니다.</li>
+<li>원본은 <code>&quot;text&quot;</code> 처럼 이름에도 따옴표를 붙였습니다. 1절의 <code>text:</code> 와 같은 뜻이고 둘 다 쓸 수 있습니다.</li>
+<li>넷째 줄: 돈을 뺍니다. 묶음에서 맨 뒤여야 합니다.</li>
+<li>4 -57 -1과 견본 창고에 실제로 어떤 블록이 있는지는 <strong>덤프만으로는 알 수 없음</strong>. 덤프에 &quot;누르면 명령어가 실행되는 글자가 적힌 벽 표지판&quot;을 놓는 줄이 3개 남아 있어서, 가게 자리는 표지판이고 구매 뒤에는 눌러도 반응하지 않는 표지판으로 바꿔 <strong>두 번 사지 못하게</strong> 하는 것으로 추정합니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>글자 형식은 1.21.5에서 JSON에서 SNBT로 바뀌었습니다(확인). 원본처럼 이름에 따옴표를 붙인 모양은 두 형식에서 모두 통합니다. 1.21.4 이하에서는 <code>{text:&quot;...&quot;}</code> 처럼 따옴표 없는 이름을 쓸 수 없었습니다(1.21.4 이하의 세부는 미확인).</li>
+<li><code>fill ... destroy</code>, <code>clone</code> 의 이 형태는 26.4에서 그대로 동작합니다(확인: 두 문서 모두 26.x 변경 없음).</li>
+<li>26.3에서 <code>tellraw</code> 의 <code>nbt</code> 조각 처리 횟수 제한이 생겼습니다(확인: minecraft.wiki Commands/tellraw 문서의 역사 항목 26.3 Snapshot 1). 위 줄과는 관계없습니다.</li>
+</ul>
+<h3>2-2. 초기화: 되돌리기</h3>
+<p><strong>원본: 잔디의 신 (26.2 버전 코드)</strong> — 명령 블록</p>
+<pre><code>/fill 16 -56 -9 16 -58 -6 minecraft:red_stained_glass
+/clone 4 -62 -7 4 -62 -7 4 -57 -1
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 2-1에서 부순 것과 <strong>같은 상자</strong>를 빨간 유리로 다시 채웁니다. 정문을 막는 벽은 빨간 유리였음을 알 수 있습니다.</li>
+<li>둘째 줄: 같은 목적지 4 -57 -1에, 이번에는 4 -62 -7의 블록을 복사합니다. 구매 때는 5 -62 -7이었습니다. 즉 창고에 <strong>&quot;처음 모습&quot;(x=4)과 &quot;구매 뒤 모습&quot;(x=5)이 나란히</strong> 보관되어 있습니다.</li>
+<li>덤프 전체에서 <code>clone</code> 은 78줄이고, 그 가운데 조건 없는 40줄은 초기화, <code>if score</code> 가 붙은 38줄은 구매입니다(38은 상점 물품 수와 같습니다). 구매용의 원본 좌표는 초기화용 바로 옆 칸인 경우가 대부분입니다.</li>
+<li>조건이 없는 줄이므로 초기화 버튼(또는 그에 해당하는 장치)에 이어져 있을 것입니다(추정).</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>clone</code> 은 1.19.4부터 다른 차원 사이의 복사(<code>from</code>, <code>to</code>)를, 1.21.5부터 <code>strict</code> 를 지원합니다(확인). 위 기본 형태는 변함없습니다.</li>
+<li><code>fill</code>·<code>clone</code> 의 칸 수 제한은 1.19.4에 게임 규칙이 되었고, 1.21.11에 이름이 <code>max_block_modifications</code> 로 바뀌었습니다(확인).</li>
+</ul>
+<h3>2-3. 걸러서 채우기, 엔딩 글자</h3>
+<p><strong>원본: 잔디의 신 (26.2 버전 코드)</strong> — 명령 블록</p>
+<pre><code>execute as @a at @s run fill ~20 ~ ~20 ~-20 ~ ~-20 air replace minecraft:tall_grass
+title @a title &quot;THE END !!&quot;
+title @a subtitle &quot;당신은 잔디의 신!&quot;
+/title @a actionbar [{&quot;bold&quot;:true,&quot;color&quot;:&quot;green&quot;,&quot;italic&quot;:false,&quot;text&quot;:&quot;개당 수익 : &quot;},{&quot;bold&quot;:true,&quot;color&quot;:&quot;yellow&quot;,&quot;italic&quot;:false,&quot;score&quot;:{&quot;name&quot;:&quot;plus&quot;,&quot;objective&quot;:&quot;game&quot;}},…
+</code></pre>
+<p>(마지막 줄은 길어서 <code>…</code> 뒤를 줄였습니다.)</p>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 플레이어마다, 그 자리에서 사방 20칸(41×41칸, 발 높이 한 층) 안의 <strong>큰 풀만</strong> 공기로 바꿉니다. <code>replace minecraft:tall_grass</code> 가 걸러 내는 부분입니다. 걸러 내지 않으면 그 층의 벽과 장치까지 사라집니다. 이 줄이 맵의 어느 장면에서 쓰이는지는 덤프만으로는 알 수 없음.</li>
+<li>둘째·셋째 줄: 엔딩 문구입니다. 큰 글자 &quot;THE END !!&quot; 아래에 &quot;당신은 잔디의 신!&quot;이 나옵니다. 어느 줄이 먼저 실행되는지는 덤프만으로는 알 수 없음.</li>
+<li>넷째 줄: 화면 아래쪽에 &quot;개당 수익 : (plus 점수) | 초당 수익 : … | 보유 잔디 : …&quot;를 계속 보여 주는 줄입니다. <code>&quot;score&quot;:{...}</code> 조각이 점수를 글자로 바꿔 줍니다. 이 부분은 D7에서 배웁니다. 지금은 &quot;원본은 사이드바 대신 이 줄로 돈을 보여 준다&quot;는 것만 알면 됩니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>title</code> 은 1.8, <code>actionbar</code> 는 1.11에서 추가되었습니다. <code>times</code> 의 숫자는 1.19.4부터 <code>10t</code>, <code>1s</code> 처럼 단위를 붙일 수도 있습니다(확인).</li>
+<li><code>fill ... replace &lt;걸러낼 블록&gt;</code> 은 1.21.5부터 뒤에 방식을 더 붙일 수 있게 되었습니다(확인). 위 형태는 그대로입니다.</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>B4에서 만든 <code>game</code> 목표, 베기 탑(18 -60 2), 초당 수익 탑(21 -60 2)이 그대로 있어야 합니다. <code>/tp @s 28 -60 0</code> 으로 이동합니다.</p>
+<ol>
+<li><strong>채팅창에서 fill 연습: 문 만들기.</strong><pre><code>/fill 24 -60 8 26 -58 8 minecraft:red_stained_glass
+/fill 24 -60 8 26 -58 8 minecraft:red_stained_glass
+/setblock 27 -58 8 minecraft:white_stained_glass
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 가로 3, 세로 3의 빨간 유리 벽이 생기고 &quot;9개의 블록을 채웠습니다&quot; 같은 문구가 나옵니다. 둘째 줄은 실패 문구가 나옵니다(바뀐 칸이 없음). 벽의 맨 윗줄 옆, x = 27 쪽(기준 위치에서 벽을 바라볼 때 왼쪽)에 흰 유리 한 칸(표시등)이 생깁니다.</li>
+</ul>
+</li>
+<li><strong>견본 표지판 두 개 만들기.</strong> 받침 블록을 놓고 그 위에 표지판을 손으로 세웁니다.<pre><code>/setblock 30 -61 8 minecraft:lime_concrete
+/setblock 32 -61 8 minecraft:red_concrete
+/give @s minecraft:oak_sign 4
+</code></pre>
+연두색 블록 위에 표지판을 세우고 <code>정문 해금</code> / <code>가격 : 30</code> 이라고 적습니다. 빨간색 블록 위에 표지판을 세우고 <code>판매 완료</code> 라고 적습니다.
+<ul>
+<li>이렇게 보이면 성공: 30 -60 8과 32 -60 8에 글자가 적힌 표지판이 하나씩 서 있습니다. 이곳이 견본 창고입니다(원본은 땅속에 숨겼지만 연습에서는 보이는 곳에 둡니다).</li>
+</ul>
+</li>
+<li><strong>clone 연습: 가게 자리에 표지판 놓기.</strong><pre><code>/clone 30 -60 8 30 -60 8 28 -60 5
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 28 -60 5에 <code>정문 해금</code> 표지판이 글자까지 그대로 복사됩니다.</li>
+</ul>
+</li>
+<li><strong>title과 tellraw 연습.</strong><pre><code>/tellraw @a &quot;꾸미지 않은 글자&quot;
+/tellraw @a [{text:&quot;[알림]&quot;,color:&quot;green&quot;,bold:true},{text:&quot; 굵기를 물려받은 글자&quot;,color:&quot;white&quot;}]
+/tellraw @a [{text:&quot;[알림]&quot;,color:&quot;green&quot;,bold:true},{text:&quot; 굵기를 끈 글자&quot;,color:&quot;white&quot;,bold:false}]
+/title @a subtitle &quot;아래 작은 글자&quot;
+/title @a title {text:&quot;큰 글자&quot;,color:&quot;gold&quot;}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 채팅 둘째 줄은 전체가 굵고 셋째 줄은 <code>[알림]</code> 만 굵습니다. 화면 가운데에 금색 &quot;큰 글자&quot;와 그 아래 &quot;아래 작은 글자&quot;가 3~4초 보입니다.</li>
+</ul>
+</li>
+<li><strong>구매 탑 세우기.</strong> 충격 블록 하나와 조건부 연쇄 블록 다섯 개입니다. <code>conditional=true</code> 는 B2에서 배운 &quot;조건적&quot; 설정을 블록 상태로 적은 것입니다.<pre><code>/setblock 28 -60 2 minecraft:command_block[facing=up]
+/setblock 28 -59 2 minecraft:chain_command_block[conditional=true,facing=up]
+/setblock 28 -58 2 minecraft:chain_command_block[conditional=true,facing=up]
+/setblock 28 -57 2 minecraft:chain_command_block[conditional=true,facing=up]
+/setblock 28 -56 2 minecraft:chain_command_block[conditional=true,facing=up]
+/setblock 28 -55 2 minecraft:chain_command_block[conditional=true,facing=up]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 주황 하나 위에 청록 다섯 개가 쌓입니다. 청록 블록을 열어 보면 &quot;조건적&quot;으로 되어 있습니다(아니면 눌러서 바꿉니다).</li>
+</ul>
+</li>
+<li><strong>구매 탑에 명령어 넣기.</strong> 청록 다섯 개는 모두 **&quot;항상 활성화&quot;**로 바꿉니다. 주황은 설정을 그대로 둡니다. 아래에서 위로 넣습니다.<pre><code>execute if score money game matches 30.. run fill 24 -60 8 26 -58 8 minecraft:air replace minecraft:red_stained_glass
+clone 32 -60 8 32 -60 8 28 -60 5
+setblock 27 -58 8 minecraft:yellow_stained_glass
+tellraw @a [{text:&quot;[정문 해금]&quot;,color:&quot;green&quot;,bold:true},{text:&quot; 를 구매하였습니다.&quot;,color:&quot;white&quot;,bold:false},{text:&quot; (-30 잔디)&quot;,color:&quot;yellow&quot;,bold:false}]
+title @a title {text:&quot;정문 해금&quot;,color:&quot;gold&quot;}
+scoreboard players remove money game 30
+</code></pre>
+그리고 주황 블록(28 -60 2) 옆면에 버튼을 붙입니다(웅크린 채 우클릭).
+<ul>
+<li>원본과 다른 점: 원본은 줄마다 <code>if score</code> 를 되풀이했습니다. 여기서는 첫 줄에만 조건을 두고, 나머지는 조건부 블록이라 &quot;앞 블록이 성공했을 때만&quot; 실행됩니다. 첫 줄은 돈이 30 이상이고 <strong>빨간 유리가 남아 있을 때만</strong> 성공하므로, 두 번 사는 것도 막아 줍니다.</li>
+</ul>
+</li>
+<li><strong>초기화 탑 세우기.</strong> 이번에는 조건부가 아닙니다.<pre><code>/setblock 31 -60 2 minecraft:command_block[facing=up]
+/setblock 31 -59 2 minecraft:chain_command_block[facing=up]
+/setblock 31 -58 2 minecraft:chain_command_block[facing=up]
+/setblock 31 -57 2 minecraft:chain_command_block[facing=up]
+</code></pre>
+청록 세 개를 **&quot;항상 활성화&quot;**로 바꾸고, 아래에서 위로 넣은 뒤 주황 블록에 버튼을 붙입니다.<pre><code>fill 24 -60 8 26 -58 8 minecraft:red_stained_glass
+clone 30 -60 8 30 -60 8 28 -60 5
+setblock 27 -58 8 minecraft:white_stained_glass
+scoreboard players set money game 0
+</code></pre>
+<ul>
+<li>조건부로 하지 않는 까닭: 벽이 이미 막혀 있으면 첫 줄 <code>fill</code> 이 실패하는데, 그래도 나머지 초기화는 되어야 하기 때문입니다.</li>
+</ul>
+</li>
+<li><strong>시험.</strong><pre><code>/scoreboard players set money game 10
+</code></pre>
+구매 버튼을 누릅니다. → 아무 일도 없어야 합니다.<pre><code>/scoreboard players set money game 50
+</code></pre>
+구매 버튼을 누릅니다.
+<ul>
+<li>이렇게 보이면 성공: 빨간 유리 벽이 사라지고, 가게 표지판이 <code>판매 완료</code> 로 바뀌고, 표시등이 노란색이 되고, 채팅에 세 가지 색의 안내가 나오고, 화면에 &quot;정문 해금&quot;이 뜨고, <code>money</code> 가 20이 됩니다.</li>
+<li>구매 버튼을 한 번 더 누르면 아무 일도 없고 <code>money</code> 도 20 그대로입니다.</li>
+<li>초기화 버튼을 누르면 벽·표지판·표시등이 처음으로 돌아가고 <code>money</code> 가 0이 됩니다.</li>
+<li>일부만 실행되고 멈추면, 멈춘 자리 바로 아래 블록의 명령어가 실패한 것입니다. 그 블록을 열어 &quot;이전 출력&quot; 칸의 문구를 읽어 봅니다.</li>
+</ul>
+</li>
+</ol>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li>6단계 탑을 원본 방식으로 바꿔 보십시오. 청록 블록을 모두 &quot;무조건적&quot;으로 바꾸고, 줄마다 앞에 <code>execute if score money game matches 30.. run </code> 을 붙입니다. 그런 다음 초기화 버튼을 누르고 <code>/scoreboard players set money game 100</code> 을 입력한 뒤 구매 버튼을 두 번 누릅니다. <code>money</code> 가 100 → 70 → 40으로 두 번 빠지고 안내와 제목도 두 번 나옵니다(벽은 이미 없어서 둘째 누름에서는 첫 줄이 실패하고, 이미 놓인 블록을 다시 놓으려는 <code>setblock</code> 줄도 B2에서 배운 대로 실패합니다). 이 문제를 원본이 어떻게 피했을지(구매 뒤 표지판을 바꿔 다시 누를 수 없게 함 — 추정) 설명해 보십시오.</li>
+<li>구매 탑의 <code>title</code> 블록 바로 아래에 블록을 하나 더 끼워 <code>title @a subtitle &quot;이제 밖으로 나갈 수 있습니다&quot;</code> 를 넣어 보십시오. 탑을 한 칸 늘려야 하므로 <code>setblock</code> 으로 맨 위에 조건부 연쇄 블록을 하나 더 놓고, 명령어를 한 칸씩 위로 옮겨 적습니다.</li>
+<li>구매 탑 첫 줄 끝에 <code> destroy</code> 를 붙여 <code>... replace minecraft:red_stained_glass destroy</code> 로 바꾸면 유리 깨지는 소리가 나는지 확인해 보십시오(1.21.5 이후 가능한 형태. 직접 실행은 미확인).</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li><code>fill 0 -60 0 4 -58 0 minecraft:stone</code> 은 몇 칸을 채웁니까?
+<ul>
+<li>정답: x 5칸 × y 3칸 × z 1칸 = 15칸.</li>
+</ul>
+</li>
+<li><code>clone 10 -60 10 10 -60 10 20 -60 20</code> 은 무엇을 합니까?
+<ul>
+<li>정답: 10 -60 10의 블록 한 칸을(안에 든 글자·내용물까지) 20 -60 20에 복사합니다.</li>
+</ul>
+</li>
+<li><code>tellraw @a [{text:&quot;A&quot;,bold:true},{text:&quot;B&quot;}]</code> 에서 B는 굵게 나옵니까?
+<ul>
+<li>정답: 굵게 나옵니다. 목록의 둘째 조각부터는 첫 조각의 꾸밈을 물려받습니다. 끄려면 <code>bold:false</code> 를 적습니다.</li>
+</ul>
+</li>
+<li>원본의 초기화가 <code>setblock</code> 으로 표지판을 새로 놓지 않고 <code>clone</code> 을 쓰는 것으로 보이는 까닭은 무엇입니까?
+<ul>
+<li>정답: 글자와 기능이 들어 있는 블록을 견본으로 한 번 만들어 두면 <code>clone</code> 한 줄로 그대로 되돌릴 수 있기 때문입니다. (견본이 무엇인지는 덤프만으로는 알 수 없으므로 추정입니다.)</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li><code>fill</code>·<code>clone</code> 은 1.8에서 추가. 칸 수 제한 게임 규칙의 이름은 1.21.11부터 <code>max_block_modifications</code> (그 전 <code>commandModificationBlockLimit</code>), 기본 32768 (확인).</li>
+<li><code>fill</code>·<code>clone</code>·<code>setblock</code> 의 <code>strict</code> 는 1.21.5에서 추가 (확인). 이 수업 B 구간에서는 쓰지 않습니다.</li>
+<li><code>title</code>·<code>tellraw</code> 의 글자 형식은 1.21.5부터 SNBT (확인). 3절의 <code>{text:&quot;...&quot;,color:&quot;green&quot;}</code> 은 1.21.5 이후 형식이며, minecraft.wiki의 <code>tellraw</code> 예시와 같은 모양입니다(확인). 26.4에서 직접 실행한 것은 아닙니다.</li>
+<li>목록의 뒤 조각이 첫 조각의 꾸밈을 물려받는다는 설명은 원본이 <code>&quot;bold&quot;:false</code> 를 일부러 적고 있다는 점과 일반적인 글자 조각 규칙에 따른 것입니다(공식 문서로는 미확인 — 3절 4단계에서 직접 확인).</li>
+<li>명령 블록에 블록 상태 <code>conditional</code>(기본 false)이 있다는 것은 확인(minecraft.wiki Command Block 의 블록 상태 표). 26.4에서 직접 실행한 것은 아니므로 3절 5단계에서 창을 열어 봅니다.</li>
+<li>원본 상점의 &quot;눌러서 사는 표지판&quot;은 26.3부터 표지판에 <code>allow_op_features</code> 값이 켜져 있어야 동작합니다(확인: minecraft.wiki Sign 문서의 역사 항목 26.3 Snapshot 4). 그래서 26.4용 실습에서는 표지판 대신 버튼을 썼습니다.</li>
+<li>명령 블록 창의 &quot;이전 출력&quot; 칸 이름은 미확인.</li>
+</ul>
+<nav class="bottom"><a href="B4.html">← B4</a><a href="index.html">목차</a><a href="B6.html">B6 →</a></nav></main></body></html>

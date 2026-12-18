@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E6 구조물 파일과 place, worldgen 구조물 개요, 레시피, 태그</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="E5.html">← E5</a><a href="index.html">목차</a><a href="E7.html">E7 →</a></nav><h1>E6 구조물 파일과 place, worldgen 구조물 개요, 레시피, 태그</h1>
+<ul>
+<li>구간: E. 애니메이션과 보스</li>
+<li>교재: Nether Invasion - Horde of the Hunt (원본 데이터팩 형식 94.1, 1.21.11 무렵)</li>
+<li>이번에 새로 배우는 것: <code>place template</code>(회전 포함. <code>place structure</code> 는 개요만), 구조물 블록 저장의 세부(개체 포함 Include entities, 상대 위치, 한 변 48 제한), 구조물 이름을 찾는 순서(월드에 저장된 것 → 데이터팩), 구조물 안에 표시용 개체 심기, worldgen 구조물 3종 파일(<code>worldgen/structure</code>, <code>structure_set</code>, <code>template_pool</code>)과 직소 블록 개요, 레시피 파일(<code>recipe/*.json</code>, <code>crafting_shaped</code>), 블록 태그·개체 종류 태그 파일과 <code>#태그</code> 사용. 복습(D10): 구조물 블록의 Save/Load, 저장 위치 <code>generated/&lt;ns&gt;/structure</code>, 파일을 데이터팩 <code>structure/</code> 로 옮기기</li>
+<li>미리 알아야 하는 것: B5(<code>fill</code>), C1(데이터팩 폴더), C2(함수 태그 파일 — 태그 JSON의 <code>values</code>), D3(아이템 컴포넌트), D10(구조물 블록 Save/Load 와 그 NBT, <code>generated/&lt;ns&gt;/structure</code> 저장 위치, 구조물 파일을 데이터팩으로 옮기기), D5(디스플레이 개체), E5(<code>ec:boss/summon</code>, <code>ec:boss/hit</code>)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 구조물 파일</h3>
+<p><strong>구조물 파일</strong>은 블록 덩어리(와 그 안의 개체)를 통째로 저장한 <code>.nbt</code> 파일입니다. 데이터팩에서는 <code>data/&lt;네임스페이스&gt;/structure/&lt;이름&gt;.nbt</code> 에 두고 <code>&lt;네임스페이스&gt;:&lt;이름&gt;</code> 으로 부릅니다. D10에서 배운 대로, 사람이 글로 쓰는 파일이 아니라 게임 안의 <strong>구조물 블록</strong>으로 저장해서 만듭니다(한 번에 최대 48×48×48). D10에서는 구조물 블록의 Load 모드와 레드스톤 신호로 불러왔고, 이번에는 명령어 한 줄로 놓습니다.</p>
+<p>구조물 파일을 월드에 놓는 명령어:</p>
+<pre><code>place template &lt;구조물 이름&gt; [&lt;위치&gt;] [&lt;회전&gt;] [&lt;대칭&gt;]
+</code></pre>
+<ul>
+<li>위치는 구조물의 한쪽 아래 모서리가 놓일 자리입니다.</li>
+<li>회전은 <code>none</code>, <code>clockwise_90</code>, <code>counterclockwise_90</code>, <code>180</code> 가운데 하나입니다.</li>
+</ul>
+<p>구조물을 저장할 때 &quot;개체 포함&quot;을 켜면 그 안의 개체도 같이 저장됩니다. 이것을 이용해 <strong>태그가 붙은 보이지 않는 개체</strong>를 심어 두면, 구조물을 놓은 뒤 함수가 <code>@e[tag=...]</code> 로 &quot;구조물의 특정 지점&quot;을 찾을 수 있습니다. 원본의 모든 구조물이 이 방법을 씁니다(E1).</p>
+<h3>1-2. worldgen 구조물 (개요)</h3>
+<p>월드가 만들어질 때 구조물이 <strong>저절로</strong> 생기게 하려면 JSON 파일 세 종류가 더 필요합니다. 이 수업에서는 읽는 법만 익힙니다.</p>
+<table>
+<thead>
+<tr>
+<th>파일 위치</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>worldgen/structure/&lt;이름&gt;.json</code></td>
+<td>구조물 정의. 어느 생물 군계에, 어떤 방식으로, 어느 풀에서 시작해 만드는가</td>
+</tr>
+<tr>
+<td><code>worldgen/structure_set/&lt;이름&gt;.json</code></td>
+<td>배치 규칙. 얼마나 띄엄띄엄 생기는가</td>
+</tr>
+<tr>
+<td><code>worldgen/template_pool/&lt;이름&gt;.json</code></td>
+<td>조각 풀. 후보 구조물 파일 목록과 뽑힐 비중</td>
+</tr>
+</tbody>
+</table>
+<p>여러 조각을 이어 붙이는 방식을 <strong>직소(jigsaw)</strong> 라고 합니다. 구조물 파일 안에 넣어 둔 <strong>직소 블록</strong>이 &quot;여기에 <code>&lt;풀 이름&gt;</code> 에서 하나 뽑아 이어 붙여라&quot;라는 연결점 노릇을 합니다. 마을이 길과 집으로 이어지는 것과 같은 원리입니다.</p>
+<p>worldgen 파일로 정의한 구조물은 <code>place structure &lt;이름&gt;</code> 으로 직접 놓아 볼 수도 있습니다. <code>place template</code> 은 구조물 파일 하나만 놓고, <code>place structure</code> 는 정의에 따라 직소 연결까지 실행한다는 점이 다릅니다. worldgen 파일은 <code>/reload</code> 로 다시 읽히지 않고 <strong>월드를 나갔다 들어와야</strong> 반영됩니다(미확인 — 직접 확인 필요).</p>
+<h3>1-3. 태그 파일 (블록, 개체 종류)</h3>
+<p>C2에서 <code>tags/function/tick.json</code> 은 &quot;함수 여러 개에 붙이는 이름표&quot;였습니다. 같은 형식으로 블록, 개체 종류에도 이름표를 붙일 수 있습니다.</p>
+<ul>
+<li><code>data/&lt;ns&gt;/tags/block/&lt;이름&gt;.json</code> — 블록 묶음</li>
+<li><code>data/&lt;ns&gt;/tags/entity_type/&lt;이름&gt;.json</code> — 개체 종류 묶음</li>
+</ul>
+<p>내용은 <code>{&quot;values&quot;: [...]}</code> 이고, 목록에는 아이디(<code>&quot;minecraft:dirt&quot;</code>)나 다른 태그(<code>&quot;#minecraft:sand&quot;</code>)를 적습니다. <code>&quot;replace&quot;: false</code> 는 같은 이름의 태그가 다른 팩에도 있으면 합친다는 뜻입니다(기본값).</p>
+<p>쓸 때는 앞에 <code>#</code> 을 붙입니다.</p>
+<ul>
+<li>블록 태그: <code>execute if block ~ ~-1 ~ #ns:이름</code>, <code>fill ... replace #ns:이름</code></li>
+<li>개체 종류 태그: <code>@e[type=#ns:이름]</code>, <code>@e[type=!#ns:이름]</code></li>
+</ul>
+<p><code>type=!a,type=!b,type=!c</code> 처럼 길게 늘어놓던 조건을 태그 하나로 줄일 수 있고, 목록을 고칠 때 파일 하나만 고치면 됩니다. 스코어보드 태그(<code>tag</code> 명령어, <code>tag=</code>)와는 이름만 같고 다른 것입니다.</p>
+<h3>1-4. 레시피 파일</h3>
+<p><code>data/&lt;ns&gt;/recipe/&lt;이름&gt;.json</code> 은 제작법 하나입니다. 가장 기본인 모양 있는 조합(<code>minecraft:crafting_shaped</code>)은 이렇게 구성됩니다.</p>
+<ul>
+<li><code>pattern</code> — 제작대의 줄을 문자열로. 글자 하나가 칸 하나, 빈칸은 공백.</li>
+<li><code>key</code> — 글자마다 어떤 아이템인지. 아이템 아이디 문자열이나 <code>#아이템태그</code>.</li>
+<li><code>result</code> — 결과물. <code>id</code>, <code>count</code>(생략하면 1), <code>components</code>(D3에서 배운 아이템 컴포넌트).</li>
+<li><code>category</code> — (선택) 제작법 책의 어느 탭에 보일지. <code>equipment</code>, <code>building</code>, <code>misc</code>, <code>redstone</code> 가운데 하나이고, 만들어지는 결과에는 영향이 없습니다.</li>
+</ul>
+<p><code>data/minecraft/recipe/</code> 에 <strong>기본 레시피와 같은 이름</strong>의 파일을 두면 기본 레시피를 덮어씁니다.</p>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 구조물 정의 → 풀 → 구조물 파일</h3>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/nether_invasion/worldgen/structure/nether_portal.json</code></p>
+<pre><code class="language-json">  &quot;start_pool&quot;: &quot;nether_invasion:nether_portal&quot;,
+  &quot;size&quot;: 8,
+</code></pre>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/nether_invasion/worldgen/template_pool/nether_portal.json</code></p>
+<pre><code class="language-json">        &quot;element_type&quot;: &quot;minecraft:single_pool_element&quot;,
+        &quot;projection&quot;: &quot;rigid&quot;,
+        &quot;location&quot;: &quot;nether_invasion:nether_portal&quot;,
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>이 구조물 정의는 첫머리의 <code>&quot;type&quot;: &quot;minecraft:jigsaw&quot;</code> 로 직소 방식임을 밝힙니다. <code>start_pool</code> 은 &quot;첫 조각을 뽑을 풀&quot;, <code>size</code> 는 &quot;연결을 몇 단계까지 이어 갈지&quot;(0~20)입니다. 생략한 줄에는 생성될 생물 군계(<code>minecraft:plains</code>, <code>minecraft:savanna</code>, <code>minecraft:desert</code>)와 높이 설정이 있습니다.</li>
+<li>풀 파일의 한 요소입니다. <code>single_pool_element</code> 는 &quot;구조물 파일 하나&quot;, <code>location</code> 이 그 파일 이름입니다. <code>nether_invasion:nether_portal</code> 은 <code>data/nether_invasion/structure/nether_portal.nbt</code> 를 가리킵니다. 같은 이름이 세 군데(구조물 정의, 풀, 구조물 파일)에 쓰이지만 폴더가 달라 서로 다른 것입니다.</li>
+<li><code>projection</code> 의 <code>rigid</code> 는 &quot;모양 그대로&quot;, <code>terrain_matching</code> 은 &quot;지형 높이를 따라 눕힘&quot;입니다.</li>
+<li>같은 요소의 <code>&quot;processors&quot;: &quot;nether_invasion:netherrack&quot;</code> 는 <code>worldgen/processor_list/netherrack.json</code> 을 가리킵니다. <strong>프로세서 목록</strong>은 구조물을 놓는 순간 블록을 바꿔치기하는 규칙 모음으로, 이 파일은 &quot;잔디 블록·흙·모래 등을 네더랙으로&quot; 같은 규칙 11개를 담고 있습니다. 이 수업에서는 이름만 알아 둡니다.</li>
+<li>차원문 구조물 파일 안에는 직소 블록 4개가 있고 풀 <code>nether_invasion:streets</code> 를 가리킵니다. <code>streets</code> 풀의 조각들은 블록 없이 직소 블록만 든 &quot;길&quot;이며, 다시 <code>streets</code> 와 <code>tower</code> 풀을 가리킵니다. <code>tower</code> 풀에서는 빈 조각(비중 4), 화염 탑(비중 2), 네더 확산 장치(비중 2) 가운데 하나가 뽑힙니다. 그래서 차원문마다 주변 탑의 수와 배치가 다릅니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: 폴더 위치 <code>worldgen/structure</code>, <code>worldgen/structure_set</code>, <code>worldgen/template_pool</code> 과 필드 <code>start_pool</code>, <code>size</code>(0~20), <code>element_type</code>, <code>projection</code>, <code>location</code>, <code>processors</code> 는 위키 Structure definition / Template pool 문서에서 확인했습니다.</li>
+<li>확인: 원본의 <code>&quot;max_distance_from_center&quot;: 90</code> 처럼 숫자 하나로 쓰는 필드는 1.21.9 부터 <code>horizontal</code>/<code>vertical</code> 로 나눠 쓸 수도 있게 되었습니다. 숫자 하나 표기가 26.4에서 그대로 받아들여지는지는 미확인입니다.</li>
+<li>확인: 26.4 에서 풀 요소에 선택 필드 <code>corner_constraint</code> 가 추가되었습니다(쓰지 않아도 됨).</li>
+<li>미확인: 원본 풀 파일에 있는 <code>&quot;name&quot;</code> 필드는 현재 위키 문서의 필드 목록에 없습니다. 옛 형식의 흔적으로 보입니다.</li>
+</ul>
+<h3>2-2. 배치 규칙</h3>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/nether_invasion/worldgen/structure_set/nether_portal.json</code></p>
+<pre><code class="language-json">    &quot;spacing&quot;: 44,
+    &quot;separation&quot;: 13,
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>단위는 청크(16칸)입니다. <code>spacing</code> 은 생성 시도 지점 사이의 평균 거리, <code>separation</code> 은 최소 거리입니다. 평균 44청크(약 700칸)마다 하나씩 시도하고, 아무리 가까워도 13청크는 떨어집니다.</li>
+<li><code>separation</code> 은 <code>spacing</code> 보다 작아야 합니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: 필드의 뜻과 제약은 위키 Structure set 문서에서 확인했습니다. 26.4에서 달라진 점은 확인된 것이 없습니다.</li>
+</ul>
+<h3>2-3. 블록 태그</h3>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/nether_invasion/tags/block/netherrack_change.json</code></p>
+<pre><code class="language-json">    &quot;minecraft:grass_block&quot;,
+    &quot;#minecraft:sand&quot;,
+    &quot;#minecraft:dirt&quot;
+</code></pre>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/nether_structures/function/netherrack_spreader.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @s[tag=netherrack_spread] at @s run fill ~-3 ~-2 ~-3 ~3 ~2 ~3 minecraft:netherrack replace #nether_invasion:netherrack_change
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>태그 <code>nether_invasion:netherrack_change</code> 는 &quot;네더랙으로 바뀔 블록&quot; 묶음입니다. 잔디 블록 하나와, 게임 기본 태그 두 개(<code>#minecraft:sand</code> 모래류, <code>#minecraft:dirt</code> 흙류)를 넣었습니다. 원본 형식(94.1)의 <code>#minecraft:dirt</code> 에는 흙뿐 아니라 잔디 블록·회백토·이끼·진흙 등도 들어 있었습니다. 태그 안에 태그를 넣을 수 있습니다.</li>
+<li>함수 줄: 번짐 담당 개체가 자기 주변 7×5×7 범위에서 <strong>그 태그에 속한 블록만</strong> 네더랙으로 바꿉니다(<code>fill ... replace</code> 는 B5). 돌이나 건물은 건드리지 않습니다.</li>
+<li>개체 종류 태그 <code>nether_invasion:piglin</code>(피글린, 피글린 야수, 호글린 등 6종)은 E5의 <code>type=!#nether_invasion:piglin</code> 에서 &quot;피글린 무리는 피해에서 제외&quot;하는 데 쓰였습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: 태그 파일 형식(<code>replace</code>, <code>values</code>, <code>#</code> 로 다른 태그 넣기)과 폴더 이름 <code>tags/block</code>, <code>tags/entity_type</code> (1.21 부터 단수형)은 위키 Tag 문서에서 확인했습니다.</li>
+<li>26.4에서 다른 점(확인): 게임 기본 태그 <code>#minecraft:dirt</code> 의 내용이 26.1 에서 바뀌어 <strong>흙, 거친 흙, 뿌리 내린 흙 3종만</strong> 가리킵니다. 잔디 블록·회백토·균사체는 <code>#minecraft:grass_blocks</code>, 이끼는 <code>#minecraft:moss_blocks</code>, 진흙은 <code>#minecraft:mud</code> 로 나뉘었고, 예전의 넓은 범위는 <code>#minecraft:substrate_overworld</code> 입니다(위키 Java Edition 26.1 Snapshot 6). 따라서 원본의 태그 파일을 26.4에 그대로 쓰면 잔디 블록은 첫 줄(<code>minecraft:grass_block</code>) 덕분에 바뀌지만 회백토·이끼 등은 빠집니다. 태그 파일의 형식과 폴더는 그대로이고, 26.x 에서 새 종류의 태그 폴더가 몇 가지 추가되었습니다.</li>
+</ul>
+<h3>2-4. 레시피</h3>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/nether_invasion/recipe/horn_of_courage.json</code></p>
+<pre><code class="language-json">    &quot;pattern&quot;: [
+        &quot;#D#&quot;,
+        &quot;I#I&quot;,
+        &quot; I &quot;
+    ],
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>pattern</code> 세 줄이 제작대의 세 줄입니다. 이어지는 <code>key</code> 에서 <code>#</code> = 금 조각(<code>minecraft:gold_nugget</code>), <code>D</code> = 다이아몬드, <code>I</code> = 철 조각으로 정합니다. 여기서 <code>#</code> 은 태그 표시가 아니라 그냥 칸을 나타내는 글자입니다.</li>
+<li>결과물(<code>result</code>)은 염소 뿔(<code>&quot;id&quot;: &quot;minecraft:goat_horn&quot;</code>)이고, <code>components</code> 에서 이름(<code>item_name</code>), 설명(<code>lore</code>), 마법 부여 등을 넣어 &quot;용기의 나팔&quot;로 만듭니다. <code>player_system:horn_of_courage</code> 함수가 이 뿔의 사용을 감지해 주변 아군 몹을 불러 모읍니다.</li>
+<li>이 팩은 <code>data/minecraft/recipe/golden_helmet.json</code> 등 4개 파일로 금 갑옷의 기본 레시피를 덮어씁니다. 네 파일 모두 <code>&quot;pattern&quot;: []</code> (빈 패턴)이어서, 금 갑옷을 <strong>만들 수 없게</strong> 하려는 것으로 보입니다(피글린이 금 갑옷 착용자를 공격하지 않는 규칙을 막으려는 의도로 추정).</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: <code>crafting_shaped</code> 의 <code>pattern</code>, <code>key</code>(아이디 문자열 / <code>#태그</code> / 배열), <code>result</code>(<code>id</code>, <code>count</code>, <code>components</code>)는 위키 Recipe (Java Edition) 문서의 현재 형식과 같습니다. 폴더는 <code>recipe</code>(단수)입니다.</li>
+<li>이전 버전과 다른 점: 1.21.2 에서 재료 표기가 단순해졌습니다(확인). 그 전에는 <code>{&quot;item&quot;: &quot;minecraft:diamond&quot;}</code> 같은 객체로 적었습니다(미확인 — 기억에 따른 것).</li>
+<li>26.4에서 다른 점: 26.1 에서 <code>result</code> 표기가 종류 간에 통일되고 일부 특수 레시피 종류가 정리되었습니다(확인). <code>crafting_shaped</code> 를 쓰는 방법은 같습니다.</li>
+<li>미확인: 빈 <code>pattern</code> 의 레시피가 &quot;불러오기 오류로 사라지는지&quot; &quot;정상 등록되지만 만들 수 없는지&quot;. 어느 쪽이든 기본 레시피는 없어집니다.</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<h3>가. 태그</h3>
+<ol>
+<li>
+<p><code>e_class/data/ec/tags/entity_type/no_hit.json</code> — 판정에서 뺄 개체 종류</p>
+<pre><code class="language-json">{
+  &quot;values&quot;: [
+    &quot;minecraft:block_display&quot;,
+    &quot;minecraft:item_display&quot;,
+    &quot;minecraft:text_display&quot;,
+    &quot;minecraft:item&quot;,
+    &quot;minecraft:experience_orb&quot;,
+    &quot;minecraft:armor_stand&quot;
+  ]
+}
+</code></pre>
+</li>
+<li>
+<p><code>e_class/data/ec/tags/block/arena_floor.json</code> — 내려찍기에 부서질 바닥 블록</p>
+<pre><code class="language-json">{
+  &quot;values&quot;: [
+    &quot;minecraft:stone_bricks&quot;,
+    &quot;minecraft:polished_andesite&quot;,
+    &quot;#minecraft:substrate_overworld&quot;
+  ]
+}
+</code></pre>
+<ul>
+<li><code>#minecraft:substrate_overworld</code> 는 흙·잔디 블록·이끼·진흙 등 &quot;오버월드의 땅&quot; 묶음입니다. 26.1 부터 <code>#minecraft:dirt</code> 는 흙 3종만 가리키므로(2-3 버전 메모) 평지의 잔디 땅까지 넣으려면 이 태그를 씁니다.</li>
+</ul>
+</li>
+<li>
+<p><code>ec/function/boss/hit.mcfunction</code> 을 아래로 바꿉니다(셋째 줄의 선택자가 짧아지고, 넷째 줄이 새로 생김).</p>
+<pre><code class="language-mcfunction">particle minecraft:explosion ~ ~0.5 ~ 0 0 0 0 1
+playsound minecraft:entity.iron_golem.attack hostile @a ~ ~ ~ 2 0.6
+execute as @e[distance=..2.5,team=!ec_boss,type=!#ec:no_hit] run damage @s 8 minecraft:mob_attack by @e[tag=ec_boss,limit=1,sort=nearest]
+fill ~-1 ~-1 ~-1 ~1 ~-1 ~1 minecraft:cobblestone replace #ec:arena_floor
+</code></pre>
+</li>
+<li>
+<p><code>/reload</code> 한 뒤 채팅으로 태그를 시험합니다.</p>
+<pre><code class="language-mcfunction">execute if block ~ ~-1 ~ #ec:arena_floor run say 바닥 태그에 속함
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 평지 월드의 땅(잔디 블록) 위에서 입력하면 <code>바닥 태그에 속함</code> 이 나오고, 다른 블록(예: 유리) 위에서는 <code>검사 실패</code> 류의 안내가 나옵니다.</li>
+</ul>
+</li>
+</ol>
+<h3>나. 구조물</h3>
+<ol start="5">
+<li>
+<p><code>ec/function/arena/build.mcfunction</code> — 전투장을 한 번에 짓는 함수. 실행한 사람의 자리가 한쪽 모서리가 됩니다.</p>
+<pre><code class="language-mcfunction"># 바닥 15x15
+fill ~ ~-1 ~ ~14 ~-1 ~14 minecraft:stone_bricks
+# 벽 4면 (높이 3)
+fill ~ ~ ~ ~14 ~2 ~ minecraft:iron_bars
+fill ~ ~ ~14 ~14 ~2 ~14 minecraft:iron_bars
+fill ~ ~ ~ ~ ~2 ~14 minecraft:iron_bars
+fill ~14 ~ ~ ~14 ~2 ~14 minecraft:iron_bars
+# 가운데에 보스 소환 지점 표시 (보이지 않는 블록 디스플레이)
+summon block_display ~7 ~ ~7 {Tags:[&quot;ec_spawn&quot;]}
+# 저장용 구조물 블록 (바닥 모서리 바로 바깥)
+setblock ~-1 ~-1 ~ minecraft:structure_block
+</code></pre>
+</li>
+<li>
+<p><code>/reload</code> 후, 평지의 빈 곳에 서서 실행합니다. 실행 직후 철창 안에 갇히므로 크리에이티브 상태여야 합니다.</p>
+<pre><code class="language-mcfunction">function ec:arena/build
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 석재 벽돌 바닥(15×15)과 철창 벽이 생기고, 서 있던 모서리 바로 옆 땅에 구조물 블록이 박혀 있습니다.</li>
+</ul>
+</li>
+<li>
+<p>구조물 블록을 우클릭해 저장합니다(D10에서 해 본 Save 모드의 복습. 크리에이티브·명령어 허용 필요). 화면의 한글 표기는 다를 수 있으므로 뜻으로 찾습니다(한글 표기는 미확인).</p>
+<ul>
+<li>모드를 <strong>Save(저장)</strong> 로 바꿉니다(왼쪽 아래 모드 버튼을 눌러 바꿈).</li>
+<li>Structure Name(구조물 이름): <code>ec:arena</code></li>
+<li>Relative Position(상대 위치): X <code>1</code>, Y <code>0</code>, Z <code>0</code></li>
+<li>Structure Size(크기): X <code>15</code>, Y <code>4</code>, Z <code>15</code></li>
+<li>Include entities(개체 포함): <strong>ON</strong></li>
+<li>저장 전에 상자 안에 다른 개체(구경용 골렘, 보스, 떨어진 아이템)가 없는지 봅니다. 있으면 같이 저장되어, 놓을 때마다 따라 나옵니다.</li>
+<li><code>SAVE</code> 를 누릅니다.</li>
+<li>이렇게 보이면 성공: 흰 테두리 상자가 전투장 전체(바닥 포함)를 감싸고, 채팅에 구조물이 저장되었다는 안내가 나옵니다. 상자가 어긋나 있으면 상대 위치와 크기의 숫자를 고칩니다.</li>
+</ul>
+</li>
+<li>
+<p>다른 빈 곳으로 가서 놓아 봅니다. 바닥이 발밑에 오도록 한 칸 아래를 지정합니다.</p>
+<pre><code class="language-mcfunction">place template ec:arena ~ ~-1 ~
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 같은 전투장이 내 자리를 모서리로 해서 생깁니다. 이어서 아래 명령어로 표시용 개체까지 복사되었는지 봅니다.</li>
+</ul>
+<pre><code class="language-mcfunction">execute at @e[tag=ec_spawn] run particle minecraft:end_rod ~ ~1 ~ 0.1 0.5 0.1 0 30
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 전투장 <strong>두 곳 모두</strong>의 가운데에 흰 입자가 솟습니다.</li>
+</ul>
+</li>
+<li>
+<p>저장된 파일을 데이터팩으로 옮깁니다(D10에서 한 것과 같은 방법. 다른 월드에서도 쓰기 위해).</p>
+<ul>
+<li>월드 폴더의 <code>generated/ec/structure/arena.nbt</code> 를 찾습니다(26.1 부터 단수 <code>structure</code>. 그 전 버전은 <code>structures</code>).</li>
+<li>그 파일을 <code>datapacks/e_class/data/ec/structure/arena.nbt</code> 로 <strong>복사</strong>합니다(데이터팩 쪽은 단수 <code>structure</code>).</li>
+<li><code>/reload</code> 합니다.</li>
+<li>이렇게 보이면 성공: <code>place template ec:arena ~ ~-1 ~</code> 가 전과 같이 동작합니다. 게임은 월드에 저장된 것을 먼저 찾으므로, 데이터팩 쪽 파일이 맞게 들어갔는지 확실히 보려면 이 팩을 다른 월드에 복사해 시험합니다.</li>
+</ul>
+</li>
+<li>
+<p>전투장에서 보스를 부르는 함수 <code>ec/function/arena/start.mcfunction</code> 을 만듭니다.</p>
+<pre><code class="language-mcfunction">execute at @e[tag=ec_spawn,limit=1,sort=nearest] unless entity @e[tag=ec_boss] run function ec:boss/summon
+</code></pre>
+<ul>
+<li><code>/reload</code> 후 전투장 안에서 <code>function ec:arena/start</code> 를 실행합니다.</li>
+<li>이렇게 보이면 성공: 가장 가까운 전투장의 가운데에 보스가 나타납니다. 이미 보스가 있으면 아무 일도 일어나지 않습니다. 서바이벌로 싸워 보면 내려찍힌 자리의 석재 벽돌이 조약돌로 바뀝니다.</li>
+</ul>
+</li>
+</ol>
+<h3>다. 레시피</h3>
+<ol start="11">
+<li>
+<p><code>e_class/data/ec/recipe/golem_bane.json</code></p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:crafting_shaped&quot;,
+  &quot;category&quot;: &quot;equipment&quot;,
+  &quot;pattern&quot;: [
+    &quot;B&quot;,
+    &quot;B&quot;,
+    &quot;S&quot;
+  ],
+  &quot;key&quot;: {
+    &quot;B&quot;: &quot;minecraft:iron_block&quot;,
+    &quot;S&quot;: &quot;minecraft:stick&quot;
+  },
+  &quot;result&quot;: {
+    &quot;id&quot;: &quot;minecraft:iron_sword&quot;,
+    &quot;count&quot;: 1,
+    &quot;components&quot;: {
+      &quot;minecraft:custom_name&quot;: {&quot;text&quot;: &quot;골렘 사냥검&quot;, &quot;color&quot;: &quot;gold&quot;, &quot;italic&quot;: false},
+      &quot;minecraft:enchantments&quot;: {&quot;minecraft:sharpness&quot;: 3}
+    }
+  }
+}
+</code></pre>
+</li>
+<li>
+<p><code>/reload</code> 후 제작대에 세로로 철 블록, 철 블록, 막대기를 놓습니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 결과 칸에 금색 이름 <code>골렘 사냥검</code> 이 붙은 날카로움 III 철 검이 나옵니다. 결과가 안 나오면 <code>/reload</code> 때 채팅이나 로그에 레시피 오류가 없는지 봅니다(<code>minecraft:enchantments</code> 의 이 모양은 D3에서 <code>enchantments={sharpness:3}</code> 로 쓴 것과 같은 형식을 JSON으로 적은 것입니다).</li>
+</ul>
+</li>
+</ol>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li>
+<p>전투장을 꾸미고 다시 저장합니다. 기둥이나 횃불을 놓은 뒤 같은 이름으로 <code>SAVE</code> 하고, <code>place template ec:arena ~ ~-1 ~ clockwise_90</code> 으로 돌려 놓아 봅니다.</p>
+</li>
+<li>
+<p>기본 레시피를 덮어써 봅니다. <code>e_class/data/minecraft/recipe/stick.json</code> 에 &quot;철 주괴 1개 → 막대기 8개&quot; 레시피(<code>pattern</code> 한 칸, <code>count</code> 8)를 써서 막대기 제작법이 바뀌는지 확인하고, 끝나면 파일을 지웁니다.</p>
+</li>
+<li>
+<p>(도전, 미확인 — 직접 확인 필요) worldgen 으로 전투장을 등록해 <code>place structure ec:arena</code> 로 놓아 봅니다. 아래 파일 세 개를 <code>e_class/data/ec/</code> 아래에 만들고, 월드를 나갔다 들어온 뒤 시험합니다. 원본 <code>nether_portal</code> 의 세 파일에서 풀의 <code>name</code>(옛 형식의 흔적으로 보임)과 <code>override_liquid_settings</code> 를 빼고 값만 바꿨습니다. 26.4에서 오류 없이 읽히는지는 확인하지 못했으므로, 안 되면 로그의 오류 문장을 읽어 어느 필드인지 찾아보는 것까지가 과제입니다. 새 월드에 자연 생성되는 것까지 보려면 월드를 만들 때 이 팩을 넣어야 합니다.</p>
+<p><code>worldgen/template_pool/arena.json</code></p>
+<pre><code class="language-json">{
+  &quot;fallback&quot;: &quot;minecraft:empty&quot;,
+  &quot;elements&quot;: [
+    {
+      &quot;weight&quot;: 1,
+      &quot;element&quot;: {
+        &quot;element_type&quot;: &quot;minecraft:single_pool_element&quot;,
+        &quot;projection&quot;: &quot;rigid&quot;,
+        &quot;location&quot;: &quot;ec:arena&quot;,
+        &quot;processors&quot;: &quot;minecraft:empty&quot;
+      }
+    }
+  ]
+}
+</code></pre>
+<p><code>worldgen/structure/arena.json</code> — <code>biomes</code> 는 생성될 생물 군계, <code>step</code> 은 생성 단계, <code>start_height</code> 와 <code>project_start_to_heightmap</code> 은 &quot;지표면 높이에 맞춰 놓기&quot;입니다.</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:jigsaw&quot;,
+  &quot;biomes&quot;: [&quot;minecraft:plains&quot;],
+  &quot;step&quot;: &quot;surface_structures&quot;,
+  &quot;terrain_adaptation&quot;: &quot;none&quot;,
+  &quot;spawn_overrides&quot;: {},
+  &quot;start_pool&quot;: &quot;ec:arena&quot;,
+  &quot;size&quot;: 1,
+  &quot;start_height&quot;: {&quot;absolute&quot;: 0},
+  &quot;project_start_to_heightmap&quot;: &quot;WORLD_SURFACE_WG&quot;,
+  &quot;max_distance_from_center&quot;: 80,
+  &quot;use_expansion_hack&quot;: false
+}
+</code></pre>
+<p><code>worldgen/structure_set/arena.json</code> — <code>salt</code> 는 배치 난수에 섞는 아무 숫자입니다.</p>
+<pre><code class="language-json">{
+  &quot;structures&quot;: [
+    {&quot;structure&quot;: &quot;ec:arena&quot;, &quot;weight&quot;: 1}
+  ],
+  &quot;placement&quot;: {
+    &quot;type&quot;: &quot;minecraft:random_spread&quot;,
+    &quot;spacing&quot;: 40,
+    &quot;separation&quot;: 12,
+    &quot;salt&quot;: 12345
+  }
+}
+</code></pre>
+<p>나머지 필드의 뜻입니다. <code>fallback</code> 은 풀이 비었을 때 대신 쓸 풀, <code>weight</code> 는 뽑힐 비중, <code>processors</code> 는 놓을 때 블록을 바꾸는 규칙 목록(<code>minecraft:empty</code> = 없음)입니다. <code>terrain_adaptation</code> 은 주변 지형을 구조물에 맞춰 다듬는 방식(<code>none</code> = 다듬지 않음), <code>spawn_overrides</code> 는 구조물 안의 몹 생성 규칙(비워 둠), <code>max_distance_from_center</code> 는 조각이 중심에서 뻗을 수 있는 최대 거리, <code>use_expansion_hack</code> 은 옛 마을용 설정(<code>false</code> 로 둠)입니다. <code>placement.type</code> 의 <code>minecraft:random_spread</code> 는 2-2에서 본 <code>spacing</code>/<code>separation</code> 방식의 배치입니다.</p>
+</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li><code>place template</code> 과 <code>place structure</code> 의 차이는 무엇입니까?
+<ul>
+<li>정답: <code>place template</code> 은 구조물 파일(<code>structure/*.nbt</code>) 하나를 그대로 놓고, <code>place structure</code> 는 <code>worldgen/structure</code> 에 정의된 구조물을 직소 연결까지 실행해 놓습니다.</li>
+</ul>
+</li>
+<li>구조물을 놓은 뒤 함수가 그 구조물의 &quot;가운데&quot;를 찾을 수 있게 하려면 저장할 때 무엇을 해 둡니까?
+<ul>
+<li>정답: 가운데에 태그가 붙은 보이지 않는 개체를 두고, 구조물 블록에서 개체 포함을 켜고 저장합니다. 이후 <code>@e[tag=그태그]</code> 로 찾습니다.</li>
+</ul>
+</li>
+<li><code>type=!#ec:no_hit</code> 은 무슨 뜻입니까?
+<ul>
+<li>정답: 개체 종류 태그 <code>ec:no_hit</code> 에 <strong>속하지 않는</strong> 종류의 개체만 고릅니다.</li>
+</ul>
+</li>
+<li>레시피의 <code>&quot;key&quot;: {&quot;#&quot;: &quot;minecraft:gold_nugget&quot;}</code> 에서 <code>#</code> 은 태그 표시입니까?
+<ul>
+<li>정답: 아닙니다. <code>key</code> 의 왼쪽 글자는 <code>pattern</code> 에 쓴 칸 표시 글자일 뿐입니다. 태그 표시는 오른쪽 값이 <code>&quot;#minecraft:planks&quot;</code> 처럼 <code>#</code> 으로 시작할 때입니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li>확인: <code>/place</code> 는 1.19 추가. <code>place template &lt;이름&gt; [&lt;위치&gt;] [&lt;회전&gt;] [&lt;대칭&gt;] [&lt;완전성&gt;] [&lt;시드&gt;] [strict]</code>, <code>place structure &lt;구조물&gt; [&lt;위치&gt;]</code>. <code>strict</code> 는 1.21.5 추가, 26.3 에서 <code>place feature</code> 에 인라인 정의가 허용됨(위키 Commands/place).</li>
+<li>확인: 구조물 블록 저장 한도 48×48×48, 이름에 네임스페이스를 안 쓰면 <code>minecraft</code> 가 됨, 불러올 때 월드 저장분 → 데이터팩 순으로 찾음(위키 Structure Block).</li>
+<li>확인: 태그·레시피·worldgen 폴더 이름과 필드(각 위키 문서). 26.4 의 <code>corner_constraint</code> 추가.</li>
+<li>확인: 구조물 블록으로 저장한 파일은 26.1 부터 <code>generated/&lt;ns&gt;/structure</code>(단수)에 놓입니다. 그 전에는 <code>generated/&lt;ns&gt;/structures</code> 였습니다(위키 Java Edition 26.1 Snapshot 6).</li>
+<li>미확인: 구조물 블록 화면의 한글 표기, worldgen 파일이 <code>/reload</code> 로 반영되는지, 원본 worldgen JSON 이 26.4에서 오류 없이 읽히는지.</li>
+<li>미확인: 원본의 금 갑옷 레시피 4개(빈 <code>pattern</code>)의 정확한 처리. 네 파일의 내용은 완전히 같고, 결과물이 전부 <code>minecraft:golden_boots</code> 로 적혀 있습니다.</li>
+<li>참고: 원본의 함수에는 <code>/place</code> 명령어가 쓰이지 않습니다. 구조물은 전부 worldgen 으로 생성됩니다.</li>
+</ul>
+<nav class="bottom"><a href="E5.html">← E5</a><a href="index.html">목차</a><a href="E7.html">E7 →</a></nav></main></body></html>

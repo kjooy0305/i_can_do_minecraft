@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F6 HUD: 글꼴 응용, 매크로로 문자열 조립, stopwatch</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="F5.html">← F5</a><a href="index.html">목차</a><a href="F7.html">F7 →</a></nav><h1>F6 HUD: 글꼴 응용, 매크로로 문자열 조립, stopwatch</h1>
+<ul>
+<li>구간: F. 최종 — My_final 세 맵</li>
+<li>교재: ILLAGER SIEGE (원본 26.3)</li>
+<li>이번에 새로 배우는 것: HUD를 &quot;조각 목록&quot;으로 조립하기(C7의 <code>append value</code> 응용), 목록을 매크로로 한 번에 끼워 넣기, 반복을 재귀 함수로 만들기, 숫자를 자릿수로 쪼개기(<code>/=</code>, <code>%=</code>), D7의 글꼴 제공자 응용(음수 너비 <code>space</code>, 게임 기본 텍스처를 가리키는 <code>bitmap</code>), <code>stopwatch create/query/restart/remove</code>, <code>execute if stopwatch</code></li>
+<li>미리 알아야 하는 것: C3(저장소, <code>data modify ... set value</code>, <code>execute store</code>), C7(<code>data modify ... append value</code>), C4(매크로, <code>with storage</code>), D4(점수 연산), D6(리소스팩 구조), D7(글꼴 제공자, <code>title actionbar</code>, 텍스트의 <code>font</code>), F2(타이머), F4(재귀 함수), F5(웨이브 점수)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. HUD는 &quot;매번 새로 조립하는 문장&quot;</h3>
+<p>HUD(화면에 항상 떠 있는 정보)는 D7에서 배운 <code>title actionbar</code> 나 보스바 이름에 글자를 띄워 만듭니다. D7에서는 문장의 모양이 고정되어 있었습니다. 이번에는 <strong>값에 따라 조각의 개수와 색이 달라지는</strong> HUD를 만듭니다. 예를 들어 체력 막대는 체력에 따라 빨간 칸의 수가 달라집니다.</p>
+<p>방법은 세 단계입니다.</p>
+<ol>
+<li>저장소에 빈 목록을 만든다. <code>data modify storage lab:hud bar set value []</code></li>
+<li>조건에 따라 조각(텍스트 컴포넌트)을 하나씩 뒤에 붙인다. <code>data modify storage lab:hud bar append value {text:&quot;█&quot;,color:&quot;red&quot;}</code></li>
+<li>다 붙였으면 매크로 함수에 저장소를 넘겨 한 번에 띄운다. <code>function lab:hud/show with storage lab:hud</code></li>
+</ol>
+<p>2번의 <code>append</code> 는 C7에서 배운 하위 명령어입니다. 짧게 되짚으면, <code>data modify &lt;곳&gt; &lt;경로&gt; append value &lt;값&gt;</code> 은 C3의 <code>set value</code> 와 같은 자리에 <code>append</code> 를 적은 것으로, 그 경로의 목록 맨 뒤에 값을 하나 덧붙입니다. HUD는 매번 처음부터 다시 조립하므로, 먼저 <code>set value []</code> 로 목록을 비워 둡니다.</p>
+<h3>1-2. 목록을 매크로에 끼워 넣기</h3>
+<p>C4에서 매크로의 <code>$(이름)</code> 자리에는 숫자나 글자가 들어갔습니다. 저장소의 값이 <strong>목록이나 묶음</strong>이어도 들어갑니다. 그때는 그 값을 글로 적은 모양(SNBT)이 그대로 끼워집니다.</p>
+<pre><code>$title @a actionbar [{text:&quot;보스 &quot;},$(bar)]
+</code></pre>
+<p><code>bar</code> 가 <code>[{text:&quot;█&quot;,color:&quot;red&quot;},{text:&quot;█&quot;,color:&quot;dark_gray&quot;}]</code> 이면 실행되는 명령어는 다음과 같습니다.</p>
+<pre><code>title @a actionbar [{text:&quot;보스 &quot;},[{text:&quot;█&quot;,color:&quot;red&quot;},{text:&quot;█&quot;,color:&quot;dark_gray&quot;}]]
+</code></pre>
+<p>텍스트 컴포넌트는 목록 안에 목록이 들어 있어도 이어 붙여 보여 주므로 문제없이 표시됩니다.</p>
+<h3>1-3. 반복은 재귀로</h3>
+<p>&quot;칸을 10번 붙인다&quot;처럼 같은 일을 여러 번 하려면, F4의 레이캐스트처럼 <strong>횟수를 세면서 자신을 다시 부르는 함수</strong>를 만듭니다.</p>
+<pre><code># lab:hud/cell
+execute if score #i lab matches 10.. run return 0
+(칸 하나 붙이기)
+scoreboard players add #i lab 1
+function lab:hud/cell
+</code></pre>
+<h3>1-4. 글꼴로 꾸미기</h3>
+<p>D7에서 글꼴 파일(<code>assets/&lt;네임스페이스&gt;/font/&lt;이름&gt;.json</code>)에 제공자를 적어 글자를 그림으로 바꿨습니다. HUD에서 자주 쓰는 응용 두 가지를 더합니다.</p>
+<ul>
+<li><strong><code>space</code> 제공자의 음수 너비</strong>: D7에서 본 대로 <code>space</code> 는 글자에 &quot;너비만&quot; 줍니다. 그 너비를 음수로 주면 그 글자는 <strong>커서를 왼쪽으로 되돌립니다.</strong> 조각 사이 간격을 조절하거나 조각을 겹칠 때 씁니다.</li>
+<li><strong><code>bitmap</code> 제공자의 <code>file</code> 에 게임 기본 텍스처 쓰기</strong>: <code>file</code> 은 <code>네임스페이스:경로</code> 이므로 <code>minecraft:item/nether_star.png</code> 처럼 게임에 원래 있는 그림을 가리킬 수 있습니다. 그림을 직접 그리지 않아도 아이콘을 만들 수 있습니다.</li>
+</ul>
+<p><code>bitmap</code> 의 <code>ascent</code> 는 글자를 얼마나 위에 그릴지 정합니다. 음수로 주면 글줄보다 아래에 그려집니다. 교재 맵은 이 값으로 HUD 조각의 세로 위치를 맞춥니다.</p>
+<h3>1-5. stopwatch</h3>
+<p>F2의 틱 타이머는 &quot;게임 시간&quot;을 잽니다. 게임이 느려지면 타이머도 느려집니다. <strong>실제 시간</strong>을 재려면 <code>stopwatch</code> 를 씁니다.</p>
+<table>
+<thead>
+<tr>
+<th>명령어</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stopwatch create &lt;이름&gt;</code></td>
+<td>스톱워치를 만듭니다. 만들자마자 흐르기 시작합니다</td>
+</tr>
+<tr>
+<td><code>stopwatch query &lt;이름&gt; [&lt;배율&gt;]</code></td>
+<td>만들거나 다시 시작한 뒤 흐른 시간(초). 결과값은 &quot;초 × 배율&quot;을 내림한 정수</td>
+</tr>
+<tr>
+<td><code>stopwatch restart &lt;이름&gt;</code></td>
+<td>0부터 다시 잽니다</td>
+</tr>
+<tr>
+<td><code>stopwatch remove &lt;이름&gt;</code></td>
+<td>지웁니다</td>
+</tr>
+</tbody>
+</table>
+<p>이름은 <code>lab:run</code> 처럼 <code>네임스페이스:이름</code> 모양입니다. <code>query</code> 의 배율에 1을 쓰면 초, 1000을 쓰면 밀리초(1/1000초), 20을 쓰면 틱 단위에 해당하는 값이 나옵니다.</p>
+<pre><code>execute store result score #ms lab run stopwatch query lab:run 1000
+</code></pre>
+<p>스톱워치는 틱 속도와 상관없이 흐릅니다. 게임이 렉에 걸려 틱이 느려져도, 싱글플레이에서 Esc로 일시정지해도 계속 흐릅니다(확인: 위키 <code>/stopwatch</code> 문서). 그래서 클리어 시간 기록이나 &quot;지금 게임이 얼마나 느린지&quot; 재는 데 씁니다(F10).</p>
+<p>조건으로도 쓸 수 있습니다. <code>execute if stopwatch lab:run 10..</code> 은 &quot;10초 이상 흘렀으면&quot;입니다.</p>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 숫자를 자릿수로 쪼개 조각으로 붙이기</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/hud/number_money/10.mcfunction</code> (전체)</p>
+<pre><code>scoreboard players set #divisor lu.game 10
+scoreboard players operation #digit lu.game = #number lu.game
+scoreboard players operation #digit lu.game /= #divisor lu.game
+scoreboard players operation #digit lu.game %= #ten lu.game
+execute store result storage lumina:hud digit int 1 run scoreboard players get #digit lu.game
+function illager_siege:hud/digit_money with storage lumina:hud
+</code></pre>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/hud/digit_money.mcfunction</code> (전체)</p>
+<pre><code>$function illager_siege:hud/digit_money/$(digit)
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>이 맵의 HUD는 돈, 기지 체력, 웨이브 번호를 <strong>직접 그린 숫자 글꼴</strong>로 보여 줍니다. 그래서 숫자를 한 자리씩 떼어 내 자리마다 맞는 글자 조각을 붙입니다.</li>
+<li><code>number_money/10</code> 은 &quot;십의 자리&quot;를 맡습니다. <code>#number</code> 가 347이면: 10으로 나누어 34(<code>/=</code>), 그것을 10으로 나눈 나머지 4(<code>%=</code>). D4에서 배운 연산입니다. <code>#ten</code> 에는 미리 10이 들어 있습니다.</li>
+<li>구한 숫자 4를 저장소 <code>lumina:hud</code> 의 <code>digit</code> 에 넣고, 매크로 함수 <code>digit_money</code> 를 부릅니다. 이 함수는 한 줄짜리로, <code>digit_money/4</code> 를 부릅니다. <strong>매크로로 함수 이름을 고르는</strong> 방법입니다.</li>
+<li><code>digit_money/0</code> ~ <code>9</code> 는 각각 두 줄입니다. 첫 줄은 <code>data modify storage lumina:hud detail append value {…,&quot;font&quot;:&quot;illager_siege:hud&quot;,&quot;color&quot;:&quot;#ffd54a&quot;}</code> 로 그 숫자의 글자 조각을 목록 <code>detail</code> 에 붙이고, 둘째 줄은 <code>scoreboard players add #detail_width lu.game 6</code> 으로 지금까지의 너비를 셉니다. (첫 줄의 <code>&quot;text&quot;</code> 값은 글꼴 전용 특수 문자라서 여기에 옮기지 않았습니다.)</li>
+<li>너비를 세는 이유는 HUD 전체를 화면 가운데에 맞추기 위해서입니다. 다 붙인 뒤 <code>hud/compose.mcfunction</code> 이 <code>$function illager_siege:hud/compose/$(width)</code> 로 너비에 맞는 함수(0~304까지 305개)를 골라 위치를 보정합니다. 이 305개는 찍어낸 파일입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>조각에 <code>&quot;text&quot;</code>, <code>&quot;font&quot;</code> 처럼 키에 따옴표를 붙여도, 떼어도 됩니다(1.21.5 이후, D7에서 다룬 내용, 확인). 교재는 두 모양을 섞어 씁니다.</li>
+<li><code>&quot;shadow_color&quot;</code> 가 붙은 조각도 있습니다. 글자 그림자의 색을 정하는 항목이며, 0을 주면 그림자가 없어집니다(D7에서 배웠습니다. 1.21.4 추가, 확인).</li>
+</ul>
+<h3>2-2. 조립한 목록을 한 번에 띄우기</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/hud/set_names.mcfunction</code> (전체)</p>
+<pre><code>$bossbar set lumina:base name $(title)
+bossbar set lumina:hud visible false
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>이 함수는 <code>function illager_siege:hud/set_names with storage lumina:hud</code> 로 불립니다. 저장소의 <code>title</code> 에는 조립이 끝난 텍스트 컴포넌트가 통째로 들어 있고, <code>$(title)</code> 자리에 그대로 끼워집니다(1-2).</li>
+<li>이 맵은 액션바가 아니라 <strong>보스바의 이름</strong>(D8)에 HUD를 띄웁니다. 보스바는 화면 맨 위에 고정되고, 액션바와 달리 몇 초 뒤 사라지지 않기 때문입니다.</li>
+<li>HUD는 값이 바뀔 때만 다시 조립합니다. <code>hud/refresh</code> 를 부르는 곳을 보면 웨이브 시작, 웨이브 완료, 남은 초가 바뀔 때 등입니다. 매 틱 조립하지 않습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>bossbar set ... name</code> 은 1.13부터 있습니다(D8, 확인). 26.4에서도 같습니다.</li>
+</ul>
+<h3>2-3. 글꼴 파일과 stopwatch</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 리소스팩 <code>assets/illager_siege/font/hud.json</code> (제공자 37개 중 세 번째의 일부)</p>
+<pre><code>      &quot;type&quot;: &quot;bitmap&quot;,
+      &quot;file&quot;: &quot;illager_siege:font/hud/fill_green_0.png&quot;,
+      &quot;height&quot;: 5,
+      &quot;ascent&quot;: -5,
+</code></pre>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/tips/tick.mcfunction</code> (8줄 중 끝 2줄)</p>
+<pre><code>execute store result score #elapsed lu.tips run stopwatch query illager_siege:tips_clock 1000
+execute if score #elapsed lu.tips matches 50000.. run function illager_siege:tips/dispatch
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>글꼴: 체력 막대의 초록 조각입니다. 높이 5픽셀짜리 그림을 <code>ascent: -5</code> 로 글줄보다 아래에 그립니다. 같은 팩의 <code>font/catchup.json</code> 에는 <code>&quot;type&quot;: &quot;space&quot;</code> 제공자도 있어 띄어쓰기의 너비를 3으로 정합니다.</li>
+<li>stopwatch: 도움말을 50초마다 하나씩 보여 주는 부분입니다. 스톱워치를 밀리초(배율 1000)로 읽어 50000 이상이면 <code>tips/dispatch</code> 를 부릅니다. <code>tips/dispatch</code> 의 첫 줄은 <code>stopwatch restart illager_siege:tips_clock</code> 으로 다시 0부터 재게 합니다.</li>
+<li>틱 타이머 대신 스톱워치를 쓴 것은 이 맵이 게임 속도를 바꾸는 기능을 가지고 있어서, 속도와 상관없이 &quot;실제 50초&quot;를 재려는 것으로 보입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>/stopwatch</code> 는 1.21.11(스냅숏 25w41a)에서 추가되었고, <code>query</code> 가 값을 돌려주는 것과 배율 인자는 25w42a에서 들어갔습니다(확인).</li>
+<li>스톱워치가 월드를 껐다 켠 뒤에도 남아 있는지는 문서에 없습니다(미확인). 교재는 <code>load</code> 함수에서 매번 <code>stopwatch create</code> 를 다시 실행합니다. 이미 있으면 실패할 뿐입니다(위키 <code>stopwatch</code> 명령어 결과표로 확인).</li>
+<li>26.4 변경 기록에서 <code>/stopwatch</code> 관련 변경은 찾지 못했습니다(앞부분만 확인).</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p><code>f_lab</code> 팩에 &quot;별 아이콘 + 보스 체력 10칸 막대 + 경과 초&quot; HUD를 만듭니다. 보스 역할은 체력 40짜리 허스크가 합니다.</p>
+<p><strong>1단계. 리소스팩.</strong> <code>resourcepacks</code> 폴더에 아래 모양으로 만듭니다.</p>
+<pre><code>f_lab_rp/
+├─ pack.mcmeta
+└─ assets/lab/font/hud.json
+</code></pre>
+<p><code>pack.mcmeta</code>:</p>
+<pre><code class="language-json">{
+  &quot;pack&quot;: {
+    &quot;description&quot;: &quot;F 구간 실습 리소스팩&quot;,
+    &quot;min_format&quot;: 104,
+    &quot;max_format&quot;: 104
+  }
+}
+</code></pre>
+<p><code>assets/lab/font/hud.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;providers&quot;: [
+    {
+      &quot;type&quot;: &quot;bitmap&quot;,
+      &quot;file&quot;: &quot;minecraft:item/nether_star.png&quot;,
+      &quot;height&quot;: 9,
+      &quot;ascent&quot;: 8,
+      &quot;chars&quot;: [&quot;\uE000&quot;]
+    },
+    {
+      &quot;type&quot;: &quot;space&quot;,
+      &quot;advances&quot;: { &quot; &quot;: 4, &quot;\uE001&quot;: -3 }
+    }
+  ]
+}
+</code></pre>
+<p><code>\uE000</code> 은 네더의 별 그림, 띄어쓰기는 너비 4, <code>\uE001</code> 은 &quot;왼쪽으로 3픽셀&quot;입니다. 설정 → 리소스팩에서 <code>f_lab_rp</code> 를 켭니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 채팅에 <code>/tellraw @s {text:&quot;\uE000&quot;,font:&quot;lab:hud&quot;}</code> 를 입력하면 작은 별 그림 하나가 나옵니다. 네모 상자가 나오면 리소스팩이 꺼져 있거나 JSON이 틀린 것입니다.</li>
+</ul>
+<p><strong>2단계. <code>load.mcfunction</code> 에 추가합니다.</strong></p>
+<pre><code>scoreboard players set #10 lab 10
+stopwatch create lab:run
+</code></pre>
+<p><strong>3단계. <code>lab/function/hud/refresh.mcfunction</code></strong></p>
+<pre><code>execute unless entity @e[tag=lab.boss] run return 0
+execute store result score #boss_hp lab run data get entity @e[tag=lab.boss,limit=1] Health
+execute store result score #boss_max lab run attribute @e[tag=lab.boss,limit=1] minecraft:max_health get
+scoreboard players operation #cells lab = #boss_hp lab
+scoreboard players operation #cells lab *= #10 lab
+scoreboard players operation #cells lab /= #boss_max lab
+data modify storage lab:hud bar set value []
+scoreboard players set #i lab 0
+function lab:hud/cell
+execute store result storage lab:hud sec int 1 run stopwatch query lab:run 1
+function lab:hud/show with storage lab:hud
+</code></pre>
+<p>넷째~여섯째 줄은 &quot;체력 ÷ 최대 체력 × 10&quot;입니다. 점수는 정수라서 먼저 10을 곱한 뒤 나눕니다(D4).</p>
+<p><strong>4단계. <code>lab/function/hud/cell.mcfunction</code></strong> — 칸 하나를 붙이고 자신을 다시 부릅니다.</p>
+<pre><code>execute if score #i lab matches 10.. run return 0
+execute if score #i lab &lt; #cells lab run data modify storage lab:hud bar append value {text:&quot;█&quot;,color:&quot;red&quot;}
+execute unless score #i lab &lt; #cells lab run data modify storage lab:hud bar append value {text:&quot;█&quot;,color:&quot;dark_gray&quot;}
+scoreboard players add #i lab 1
+function lab:hud/cell
+</code></pre>
+<p><strong>5단계. <code>lab/function/hud/show.mcfunction</code></strong> — 매크로 함수입니다.</p>
+<pre><code>$title @a[tag=lab.fighter] actionbar [&quot;&quot;,{text:&quot;\uE000 &quot;,font:&quot;lab:hud&quot;},$(bar),{text:&quot;  $(sec)초&quot;,color:&quot;yellow&quot;}]
+</code></pre>
+<p>첫 칸의 <code>&quot;&quot;</code> 는 D7에서 배운 상속 막기입니다. 목록의 첫 칸이 부모가 되므로, 이것이 없으면 뒤의 막대와 초 숫자까지 <code>lab:hud</code> 글꼴을 물려받아 네모로 깨져 보입니다.</p>
+<p><strong>6단계. <code>tick.mcfunction</code> 끝에 한 줄을 추가합니다.</strong></p>
+<pre><code>function lab:hud/refresh
+</code></pre>
+<p><strong>7단계. 실행.</strong> <code>/reload</code> 한 뒤 차례로 입력합니다. (<code>lab.keys</code> 태그가 붙어 있으면 <code>/tag @s remove lab.keys</code> 로 떼어 액션바를 비웁니다.)</p>
+<pre><code>/function lab:click/setup
+/summon minecraft:husk ~ ~ ~4 {Tags:[&quot;lab.target&quot;,&quot;lab.boss&quot;],NoAI:1b,PersistenceRequired:1b,attributes:[{id:&quot;minecraft:max_health&quot;,base:40d}],Health:40f}
+/stopwatch restart lab:run
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공 ①: 액션바에 <code>★ ██████████  0초</code> 모양(별은 네더의 별 그림, 막대 10칸 모두 빨강)이 보이고 초가 1씩 올라갑니다.</li>
+<li>이렇게 보이면 성공 ②: F4의 좌클릭으로 허스크를 맞힐 때마다 빨간 칸이 오른쪽부터 회색으로 바뀝니다. 첫 타격에 두 칸, 그 뒤로는 한두 칸씩 줄어듭니다(체력과 칸 수를 내림으로 계산하기 때문이며 버그가 아닙니다).</li>
+<li>이렇게 보이면 성공 ③: 허스크가 쓰러지면 HUD가 더 갱신되지 않고 몇 초 뒤 사라집니다(<code>refresh</code> 첫 줄).</li>
+<li>이렇게 보이면 성공 ④: <code>/stopwatch query lab:run</code> 을 입력하면 <code>12.345s</code> 처럼 소수 셋째 자리까지 나옵니다. Esc로 게임을 잠시 멈췄다 돌아오면 그 사이 시간도 더해져 있습니다(스톱워치는 일시정지 중에도 흐릅니다).</li>
+</ul>
+<p><strong>8단계. 저장소 들여다보기.</strong> <code>/data get storage lab:hud</code> 를 입력합니다.</p>
+<ul>
+<li>이렇게 보이면 성공: <code>bar: [{color: &quot;red&quot;, text: &quot;█&quot;}, …]</code> 와 <code>sec: 숫자</code> 가 보입니다. HUD가 이상할 때 가장 먼저 볼 곳입니다.</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li>체력이 3칸 이하일 때 빨간 칸을 금색(<code>gold</code>)으로 바꿔 보세요. <code>cell</code> 의 둘째 줄을 <code>if score #cells lab matches 4..</code> 조건이 붙은 줄과 <code>matches ..3</code> 조건이 붙은 줄 두 개로 나눕니다. ILLAGER SIEGE 의 <code>row1_green / row1_yellow / row1_red</code> 와 같은 생각입니다.</li>
+<li>초 대신 &quot;분:초&quot;로 보여 주세요. <code>#sec</code> 를 점수에 받아 60으로 나눈 몫(<code>/=</code>)과 나머지(<code>%=</code>)를 각각 저장소의 <code>min</code>, <code>s</code> 에 넣고, <code>show</code> 에서 <code>$(min):$(s)</code> 로 씁니다. 초가 한 자리일 때 <code>1:5</code> 처럼 보이는 문제는 2-1의 자릿수 쪼개기로 해결할 수 있습니다.</li>
+<li>액션바 대신 보스바 이름에 띄워 보세요. <code>load</code> 에서 <code>bossbar add lab:hud &quot;&quot;</code> 와 <code>bossbar set lab:hud players @a</code> 를 실행하고, <code>show</code> 의 명령어를 <code>$bossbar set lab:hud name [...]</code> 로 바꿉니다(D8). 이때도 목록의 첫 칸에 <code>&quot;&quot;</code> 를 그대로 둡니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li>저장소의 목록 <code>bar</code> 를 <code>$(bar)</code> 로 매크로에 끼우면 그 자리에 무엇이 들어갑니까?
+<ul>
+<li>정답: 목록을 글로 적은 모양(<code>[{...},{...}]</code>)이 그대로 들어갑니다.</li>
+</ul>
+</li>
+<li><code>#number</code> 가 5283일 때, 백의 자리 숫자를 구하는 연산 순서는 무엇입니까?
+<ul>
+<li>정답: 100으로 나눈다(52) → 10으로 나눈 나머지를 구한다(2).</li>
+</ul>
+</li>
+<li><code>stopwatch query lab:run 1000</code> 의 결과값은 무엇을 뜻합니까?
+<ul>
+<li>정답: 스톱워치를 만들거나 다시 시작한 뒤 흐른 실제 시간을 밀리초로 나타낸 정수입니다.</li>
+</ul>
+</li>
+<li>틱 타이머(F2)와 스톱워치의 가장 큰 차이는 무엇입니까?
+<ul>
+<li>정답: 틱 타이머는 게임이 느려지거나 멈추면 같이 느려지고, 스톱워치는 실제 시간으로 흐릅니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li><code>/stopwatch</code>: 1.21.11 추가(확인). <code>execute if|unless stopwatch &lt;이름&gt; &lt;범위&gt;</code> 도 같은 버전(확인). 스톱워치는 틱 속도, 일시정지, <code>/tick</code>, 서버 지연의 영향을 받지 않습니다(확인: 위키 <code>/stopwatch</code> 문서). Esc 일시정지 중에도 흐릅니다.</li>
+<li><code>query</code> 결과가 32비트 정수 범위를 넘으면 한계값으로 잘립니다(확인). 밀리초로 읽으면 약 24일까지 잴 수 있습니다.</li>
+<li>글꼴의 <code>space</code> 제공자는 1.19 무렵, <code>bitmap</code> 제공자는 1.13부터입니다(D7에서 다룬 내용, 버전은 미확인).</li>
+<li>SNBT 문자열 안의 <code>\uE000</code> 같은 표기는 1.21.5부터 쓸 수 있다고 알려져 있습니다(미확인). 1단계의 확인 명령어에서 별이 나오지 않고 글자 그대로 <code>\uE000</code> 이 보이면, D7에서 한 것처럼 해당 문자를 직접 복사해 붙여 넣습니다. 글꼴 JSON 파일 안의 <code>&quot;\uE000&quot;</code> 은 JSON 표준 표기이므로 문제없습니다(확인).</li>
+<li>매크로에 목록·묶음을 끼우면 SNBT로 들어간다는 것은 교재의 <code>$bossbar set lumina:base name $(title)</code> 로 확인했습니다(26.3). 26.4에서도 같을 것으로 보이나 직접 실행해 확인이 필요합니다(미확인).</li>
+<li><code>█</code> 문자가 게임 기본 글꼴에서 어떤 너비로 보이는지는 언어 설정에 따라 다를 수 있습니다(미확인). 칸 사이가 벌어져 보이면 <code>|</code> 같은 다른 글자로 바꿉니다.</li>
+</ul>
+<nav class="bottom"><a href="F5.html">← F5</a><a href="index.html">목차</a><a href="F7.html">F7 →</a></nav></main></body></html>

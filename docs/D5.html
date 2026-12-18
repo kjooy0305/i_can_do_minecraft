@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D5 디스플레이 개체와 클릭 감지</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="D4.html">← D4</a><a href="index.html">목차</a><a href="D6.html">D6 →</a></nav><h1>D5 디스플레이 개체와 클릭 감지</h1>
+<ul>
+<li>구간: D. 데이터팩 심화 + 리소스팩</li>
+<li>교재: 디멘션 컴프레서 (원본 26.2)</li>
+<li>이번에 새로 배우는 것: <code>summon &lt;개체&gt; &lt;좌표&gt; {NBT}</code>, 개체 공통 NBT <code>Tags</code>(C7에서 <code>summon marker</code> 로 먼저 써 본 것을 모든 개체에 씀), 디스플레이 개체 3종(<code>text_display</code>, <code>block_display</code>, <code>item_display</code>)과 주요 NBT(<code>text</code>, <code>billboard</code>, <code>background</code>, <code>shadow</code>, <code>block_state</code>, <code>item</code>), <code>interaction</code> 개체(<code>width</code>, <code>height</code>, <code>response</code>, <code>interaction</code>, <code>attack</code>), <code>execute on target|attacker</code></li>
+<li>미리 알아야 하는 것: D1(실습 팩), D4(<code>dc:upgrade/tool</code>, <code>dc:calc/upgrade_cost</code>, <code>return</code>), A2(선택자 <code>type</code>, <code>tag</code>, <code>limit</code>, <code>@n</code>), A3(<code>kill</code>), B3(<code>execute as</code>), C3(<code>data modify/remove</code>, <code>execute if data</code>, <code>execute store result storage</code>), C4(매크로), C7(<code>summon marker</code> 의 가장 단순한 형태와 <code>Tags</code>)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. <code>summon</code> 과 <code>Tags</code></h3>
+<p><code>summon</code> 은 개체를 소환하는 명령어입니다.</p>
+<pre><code>summon &lt;개체 종류&gt; &lt;좌표&gt; {NBT}
+</code></pre>
+<p><code>{NBT}</code> 에는 그 개체의 처음 상태를 적습니다. 모든 개체에 쓸 수 있는 <code>Tags:[&quot;이름1&quot;,&quot;이름2&quot;]</code> 는(C7에서 marker를 소환할 때 한 번 썼습니다) A2에서 배운 <code>tag</code> 명령어의 태그를 소환과 동시에 붙여 줍니다. 태그가 있어야 나중에 <code>@e[tag=이름1]</code> 로 그 개체만 골라 고치거나 지울 수 있습니다.</p>
+<h3>1-2. 디스플레이 개체 3종</h3>
+<p>디스플레이 개체는 &quot;보이기만 하는&quot; 개체입니다. 충돌이 없어 통과되고, 맞지도 않고, 움직이지도 않습니다. 글자·블록·아이템을 세계 어디에나 세울 수 있어 간판, 장식, 메뉴에 씁니다.</p>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>보여 주는 것</th>
+<th>핵심 NBT</th>
+<th>기준점</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>text_display</code></td>
+<td>글자</td>
+<td><code>text:{text:&quot;...&quot;,color:&quot;...&quot;}</code></td>
+<td>글자 아래쪽 가운데</td>
+</tr>
+<tr>
+<td><code>block_display</code></td>
+<td>블록 한 개</td>
+<td><code>block_state:{Name:&quot;minecraft:barrel&quot;,Properties:{facing:&quot;up&quot;}}</code></td>
+<td>블록의 모서리. <code>4.0 -60 4.0</code> 처럼 소수점까지 적어 소환하면 칸에 딱 맞음(<code>4</code> 라고만 쓰면 A1에서 배운 가운데 보정 때문에 4.5가 되어 반 칸 밀림)</td>
+</tr>
+<tr>
+<td><code>item_display</code></td>
+<td>아이템 한 개</td>
+<td><code>item:{id:&quot;minecraft:emerald&quot;,count:1}</code></td>
+<td>아이템 가운데</td>
+</tr>
+</tbody>
+</table>
+<p>자주 쓰는 공통 NBT:</p>
+<ul>
+<li><code>billboard</code>: 보는 사람 쪽으로 돌아볼지. <code>&quot;fixed&quot;</code>(안 돎, 기본값), <code>&quot;vertical&quot;</code>(좌우로만 돎), <code>&quot;horizontal&quot;</code>(위아래로만), <code>&quot;center&quot;</code>(항상 정면).</li>
+</ul>
+<p><code>text_display</code> 전용:</p>
+<ul>
+<li><code>background</code>: 글자 뒤 배경색(투명도 포함 숫자). <code>0</code> 이면 배경 없음.</li>
+<li><code>shadow</code>: 글자 그림자(<code>true</code>/<code>false</code>).</li>
+<li><code>line_width</code>: 한 줄 너비(기본 200). 넘으면 줄이 바뀝니다.</li>
+<li><code>alignment</code>: <code>&quot;center&quot;</code>, <code>&quot;left&quot;</code>, <code>&quot;right&quot;</code>.</li>
+</ul>
+<p>크기 바꾸기·회전·움직임(<code>transformation</code> 등)은 E2에서 배웁니다.</p>
+<h3>1-3. <code>interaction</code> 개체: 보이지 않는 클릭 상자</h3>
+<p><code>interaction</code> 은 보이지 않는 상자입니다. 플레이어가 이 상자를 클릭하면 &quot;누가 언제 클릭했는지&quot;가 상자의 NBT에 기록됩니다.</p>
+<table>
+<thead>
+<tr>
+<th>NBT</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>width</code>, <code>height</code></td>
+<td>상자의 가로·세로 크기(기본 1, 1). 기준점은 바닥 가운데</td>
+</tr>
+<tr>
+<td><code>response</code></td>
+<td><code>true</code> 면 클릭할 때 손을 휘두르는 동작이 나옴</td>
+</tr>
+<tr>
+<td><code>interaction</code></td>
+<td>마지막 <strong>우클릭</strong> 기록(누가, 언제)</td>
+</tr>
+<tr>
+<td><code>attack</code></td>
+<td>마지막 <strong>좌클릭</strong> 기록</td>
+</tr>
+</tbody>
+</table>
+<p>클릭을 알아내는 순서:</p>
+<ol>
+<li><code>execute if data entity @s interaction</code> — &quot;이 개체에 interaction 기록이 있으면&quot;. C3에서 배운 <code>execute if data</code> 로 그 NBT 경로에 값이 있는지 검사합니다.</li>
+<li><code>execute on target</code> — 실행자를 &quot;이 상자를 마지막으로 우클릭한 플레이어&quot;로 바꿉니다. 좌클릭한 사람은 <code>execute on attacker</code>.</li>
+<li>처리했으면 <code>data remove entity @s interaction</code> 으로 기록을 지웁니다. 안 지우면 다음 틱에도 &quot;클릭했다&quot;로 보입니다.</li>
+</ol>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 안내 글자 세우고 지우기</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — 명령 블록 (덤프의 50, 43번째 줄)</p>
+<pre><code>execute unless entity @e[tag=entrance,tag=overworld,tag=nether_entrance,type=text_display] positioned -16.5 2.125 -11.9912 run summon minecraft:text_display ~ ~ ~ {Tags:[entrance, overworld, nether_entrance], alignment: &quot;center&quot;, background: -1442840576, default_background: 0b, line_width: 200, see_through: 0b, shadow: 1b, text: {bold: 1b, color: &quot;blue&quot;, text: &quot;우클릭하여 해금&quot;}, text_opacity: -1b}
+kill @e[tag=entrance,tag=overworld,tag=nether_entrance,type=text_display]
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 같은 태그의 글자 개체가 아직 없을 때만 소환합니다. 반복 블록이 매 틱 실행해도 한 개만 유지됩니다.</li>
+<li><code>positioned x y z</code> 는 &quot;그 좌표를 기준점으로 삼아&quot;라는 뜻이고 E2에서 배웁니다. 여기서는 <code>summon ... ~ ~ ~</code> 대신 좌표를 직접 쓴 것과 같습니다.</li>
+<li><code>Tags:[entrance, overworld, nether_entrance]</code>: 태그 셋. 따옴표가 없어도 됩니다.</li>
+<li><code>text: {bold: 1b, color: &quot;blue&quot;, text: &quot;우클릭하여 해금&quot;}</code>: 파란 굵은 글씨. <code>1b</code>, <code>0b</code> 는 참·거짓을 뜻하는 숫자 표기로 <code>true</code>, <code>false</code> 와 같습니다.</li>
+<li><code>background: -1442840576</code>: 반투명 검정 배경. <code>text_opacity: -1b</code> 는 글자 불투명(기본값)입니다.</li>
+<li>둘째 줄: 구역이 해금되면 같은 태그로 골라 지웁니다. 덤프에는 <code>execute unless score #nether_entrance unlock matches 1</code> 과 <code>execute if score #nether_entrance unlock matches 1</code> 이라는 조건 블록도 있어, D1에서 본 &quot;조건 블록 + 조건부 연쇄&quot;로 소환과 삭제를 나눈 것으로 보입니다(덤프에 위치가 없어 연결은 추정).</li>
+<li>함수 쪽을 보면 <code>entrance</code> 태그가 붙은 <code>interaction</code> 상자를 우클릭했을 때 해금 메뉴를 띄우는 처리가 있습니다(2-3). 글자는 그 상자의 안내판입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>디스플레이 개체는 1.19.4에 추가되었습니다. <code>text</code> 를 <code>{...}</code> 로 바로 쓰는 것은 1.21.5부터이고, 그 전에는 <code>text:'{&quot;text&quot;:&quot;...&quot;}'</code> 처럼 따옴표로 감싼 JSON이었습니다. (확인: 위키의 현재 예시가 <code>{...}</code> 꼴. 바뀐 시점은 글자 형식 전체가 바뀐 1.21.5)</li>
+<li>26.4에서 형식이 같습니다. (확인)</li>
+</ul>
+<h3>2-2. 블록 디스플레이, 아이템 디스플레이</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/scene/ending3/portal/open.mcfunction</code></p>
+<pre><code>execute unless entity @e[tag=end_portal,type=block_display] positioned -8.5 1.5 -163.5 run summon block_display ~ ~ ~ {Tags:[end_portal], block_state: {Name: &quot;end_portal&quot;}, transformation: {left_rotation: [0.0f, 0.0f, 0.0f, 1.0f], right_rotation: [0.0f, 0.0f, 0.0f, 1.0f], scale: [3.0f, 1.0f, 3.0f], translation: [-1.5f, -0.5f, -1.5f]}}
+</code></pre>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — 명령 블록 (덤프의 54번째 줄)</p>
+<pre><code>data modify entity @n[type=item_display] item.id set value &quot;minecraft:obsidian&quot;
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 엔드 포탈 블록을 &quot;보이기만 하는&quot; 모습으로 세웁니다. 진짜 포탈 블록이 아니라서 들어가도 엔드로 가지 않습니다. 컷신용 장식입니다. <code>transformation</code> 은 3×1×3 크기로 늘리는 설정이며 E2에서 배웁니다.</li>
+<li>둘째 줄: 가장 가까운 아이템 디스플레이가 보여 주는 아이템의 종류(<code>item.id</code>)를 흑요석으로 바꿉니다. 이미 있는 디스플레이는 <code>data modify</code>(C3)로 내용만 갈아 끼울 수 있습니다. 덤프에는 같은 꼴에 블록 이름만 다른 줄이 여럿 있어, 상황에 따라 아이콘을 바꾸는 용도로 보입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>block_state</code> 의 <code>Name</code>/<code>Properties</code> 표기는 1.19.4부터 같습니다. (확인)</li>
+<li>아이템 디스플레이의 <code>item</code> 은 1.20.5부터 <code>{id:..., count:..., components:{...}}</code> 형식입니다. (확인)</li>
+</ul>
+<h3>2-3. 클릭 감지</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/interaction/detect.mcfunction</code></p>
+<pre><code>execute as @e[type=interaction] if data entity @s interaction.player at @s run function interaction/right
+execute as @e[type=interaction] if data entity @s attack.player at @s run function interaction/left
+</code></pre>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/interaction/right.mcfunction</code> (세 줄만 골랐습니다)</p>
+<pre><code>execute if entity @s[tag=npc] run function npc/npc_interaction_manager
+execute if entity @s[tag=drill] on target run function dimensions/overworld/drill/interact
+data remove entity @s interaction
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>detect</code> 는 매 틱 실행됩니다. 세계의 모든 <code>interaction</code> 상자를 하나씩 실행자로 삼아, 우클릭 기록(<code>interaction.player</code>)이 있으면 <code>right</code> 함수를, 좌클릭 기록(<code>attack.player</code>)이 있으면 <code>left</code> 함수를 그 상자 위치에서 실행합니다.</li>
+<li><code>right</code> 안에서 <code>@s</code> 는 <strong>상자</strong>입니다. <code>@s[tag=npc]</code> 처럼 상자의 태그를 보고 어떤 상자인지 나눕니다. 이 맵의 클릭은 전부 이 한 함수로 들어와 태그에 따라 갈라집니다.</li>
+<li><code>on target run function ...</code> : 여기서 실행자가 상자에서 &quot;클릭한 플레이어&quot;로 바뀝니다. 그래서 불린 함수 안의 <code>tellraw @s</code> 는 그 플레이어에게 갑니다.</li>
+<li>마지막 줄에서 기록을 지웁니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>interaction</code> 개체와 <code>execute on</code> 은 1.19.4부터입니다. 26.4에서 같습니다. (확인)</li>
+<li><code>execute on attacker</code> 는 보통의 몹에서는 &quot;최근 5초 안에 때린 개체&quot;이고, <code>interaction</code> 상자는 시간이 지나도 마지막으로 좌클릭한 사람을 기억합니다. (확인)</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>D4까지 만든 <code>dclass</code> 팩에 &quot;글자 간판, 장식, 클릭하면 강화되는 강화소&quot;를 붙입니다. (<code>pack.mcmeta</code> 는 형식 129. D4의 <code>dc:upgrade/tool</code>, <code>dc:calc/upgrade_cost</code> 가 있어야 합니다.)</p>
+<p><strong>1단계. 명령어로 하나씩 소환해 보기.</strong> 좌표 0 -60 0 근처에서 입력합니다.</p>
+<pre><code>/summon text_display 0.5 -57.5 2.5 {Tags:[&quot;dc_test&quot;],billboard:&quot;center&quot;,text:{text:&quot;안녕하세요&quot;,color:&quot;yellow&quot;}}
+/summon block_display 2.0 -60 2.0 {Tags:[&quot;dc_test&quot;],block_state:{Name:&quot;minecraft:barrel&quot;,Properties:{facing:&quot;up&quot;}}}
+/summon item_display 2.5 -58.5 2.5 {Tags:[&quot;dc_test&quot;],billboard:&quot;vertical&quot;,item:{id:&quot;minecraft:emerald&quot;,count:1}}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 공중에 노란 글자가 떠 있고 어느 쪽에서 봐도 정면입니다. 통이 하나 놓여 있는데 걸어서 통과됩니다. 그 위에 에메랄드가 떠서 내가 도는 방향을 따라 돕니다.</li>
+<li><code>/kill @e[tag=dc_test]</code> 로 셋을 한꺼번에 지웁니다. 태그를 붙여 둔 이유입니다.</li>
+</ul>
+<p><strong>2단계. 설치 함수.</strong> 여러 번 실행해도 겹치지 않게 &quot;지우고 다시 소환&quot;으로 짭니다. <code>dclass/data/dc/function/display/setup.mcfunction</code>:</p>
+<pre><code>kill @e[tag=dc_disp]
+summon text_display 0.5 -58.2 4.5 {Tags:[&quot;dc_disp&quot;,&quot;dc_wood_label&quot;],billboard:&quot;center&quot;,text:{text:&quot;나무&quot;,color:&quot;green&quot;,bold:true}}
+summon block_display 4.0 -60 4.0 {Tags:[&quot;dc_disp&quot;],block_state:{Name:&quot;minecraft:barrel&quot;,Properties:{facing:&quot;up&quot;}}}
+summon item_display 4.5 -58.4 4.5 {Tags:[&quot;dc_disp&quot;],billboard:&quot;vertical&quot;,item:{id:&quot;minecraft:emerald&quot;,count:1}}
+summon text_display 4.5 -57.8 4.5 {Tags:[&quot;dc_disp&quot;],billboard:&quot;center&quot;,background:0,shadow:true,text:{text:&quot;강화소 (우클릭: 강화 / 좌클릭: 비용)&quot;,color:&quot;yellow&quot;}}
+summon interaction 4.5 -60 4.5 {Tags:[&quot;dc_disp&quot;,&quot;dc_upgrade&quot;],width:1.4f,height:2.2f,response:true}
+</code></pre>
+<p><code>/reload</code> 한 뒤 <code>/function dc:display/setup</code> 을 입력합니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 나무 위에 &quot;나무&quot; 글자, 옆(4 -60 4)에 통과 에메랄드와 배경 없는 노란 글자가 보입니다. 통 쪽을 보고 클릭하면 손이 휘둘러집니다(<code>response:true</code>). F3+B 를 누르면 개체의 상자가 보여 <code>interaction</code> 의 범위를 확인할 수 있습니다.</li>
+</ul>
+<p><strong>3단계. 클릭 감지 함수.</strong> <code>dclass/data/dc/function/click/detect.mcfunction</code>:</p>
+<pre><code>execute as @e[type=interaction,tag=dc_upgrade] if data entity @s interaction on target run function dc:upgrade/tool
+execute as @e[type=interaction,tag=dc_upgrade] if data entity @s interaction run data remove entity @s interaction
+execute as @e[type=interaction,tag=dc_upgrade] if data entity @s attack on attacker run function dc:upgrade/info
+execute as @e[type=interaction,tag=dc_upgrade] if data entity @s attack run data remove entity @s attack
+</code></pre>
+<p><strong>4단계. 비용 안내 함수(좌클릭).</strong> 점수를 문장에 넣기 위해 C4의 매크로를 씁니다. <code>dclass/data/dc/function/upgrade/info.mcfunction</code>:</p>
+<pre><code>execute store result storage dc:tmp info.cost int 1 run function dc:calc/upgrade_cost
+function dc:upgrade/info_text with storage dc:tmp info
+</code></pre>
+<p><code>dclass/data/dc/function/upgrade/info_text.mcfunction</code>:</p>
+<pre><code>$tellraw @s &quot;다음 강화 비용: 나무 $(cost)개&quot;
+</code></pre>
+<p><strong>5단계. 나무 글자에 개수 보여 주기.</strong> <code>dclass/data/dc/function/display/update.mcfunction</code>:</p>
+<pre><code>execute store result storage dc:tmp label.wood int 1 run scoreboard players get #wood dc.mat
+function dc:display/set_label with storage dc:tmp label
+</code></pre>
+<p><code>dclass/data/dc/function/display/set_label.mcfunction</code>:</p>
+<pre><code>$data modify entity @e[type=text_display,tag=dc_wood_label,limit=1] text set value {text:&quot;나무 $(wood)개&quot;,color:&quot;green&quot;,bold:true}
+</code></pre>
+<p><strong>6단계. tick에 연결.</strong> <code>dclass/data/dc/function/tick.mcfunction</code> 을 이렇게 맞춥니다(D2, D3에서 넣은 줄이 있다면 그대로 둡니다).</p>
+<pre><code>function dc:wood/ticking
+function dc:click/detect
+function dc:display/update
+</code></pre>
+<p><code>/reload</code> 합니다.</p>
+<ul>
+<li>이렇게 보이면 성공:
+<ul>
+<li>나무 위 글자가 &quot;나무 N개&quot;로 바뀌고, 나무를 부술 때마다 숫자가 오릅니다.</li>
+<li>강화소를 <strong>좌클릭</strong>하면 &quot;다음 강화 비용: 나무 5개&quot;가 나옵니다.</li>
+<li>나무가 5개 이상일 때 <strong>우클릭</strong>하면 &quot;도구를 강화했습니다.&quot;가 나오고 글자의 숫자가 줄어듭니다. 모자라면 &quot;나무가 부족합니다.&quot;가 나옵니다.</li>
+<li>한 번 클릭에 문장이 한 번만 나옵니다. 계속 반복해서 나오면 3단계의 <code>data remove</code> 줄을 확인합니다.</li>
+</ul>
+</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li>강화소 글자의 <code>billboard</code> 를 <code>&quot;fixed&quot;</code> 로 바꿔 <code>/function dc:display/setup</code> 을 다시 실행합니다. 옆에서 보면 글자가 납작하게 보이고 뒤에서는 뒤집혀 보입니다.</li>
+<li>통 대신 다른 블록으로 바꿉니다. 예: <code>block_state:{Name:&quot;minecraft:oak_stairs&quot;,Properties:{facing:&quot;south&quot;,half:&quot;bottom&quot;}}</code>. 상자·표지판처럼 특별하게 그려지는 블록은 블록 디스플레이에서 보이지 않을 수 있습니다. (미확인 — 직접 실행해 확인 필요)</li>
+<li>D4의 <code>dc:compress</code> 를 부르는 &quot;압축기&quot;를 하나 더 만듭니다. 다른 좌표에 <code>interaction</code> 을 소환하고 태그를 <code>dc_compress</code> 로 붙인 뒤, <code>click/detect</code> 에 두 줄(우클릭 처리, 기록 지우기)을 추가합니다. <code>setup</code> 에 소환 줄을 넣을 때 <code>dc_disp</code> 태그도 같이 붙여야 다시 설치할 때 지워집니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li>블록 디스플레이로 세운 통 위에 올라설 수 있습니까?
+<ul>
+<li>정답: 없습니다. 디스플레이 개체는 충돌이 없어 통과됩니다.</li>
+</ul>
+</li>
+<li>3단계에서 <code>on target</code> 을 빼고 <code>... if data entity @s interaction run function dc:upgrade/info</code> 로 쓰면 <code>info_text</code> 의 <code>tellraw @s</code> 는 누구에게 갑니까?
+<ul>
+<li>정답: 실행자가 <code>interaction</code> 상자 그대로이므로 플레이어에게 가지 않습니다(상자는 채팅을 볼 수 없으니 아무에게도 보이지 않습니다).</li>
+</ul>
+</li>
+<li><code>data remove entity @s interaction</code> 을 지우면 어떤 일이 생깁니까?
+<ul>
+<li>정답: 기록이 남아 매 틱 &quot;클릭했다&quot;로 판단되어 함수가 계속 실행됩니다.</li>
+</ul>
+</li>
+<li><code>setup</code> 함수의 첫 줄 <code>kill @e[tag=dc_disp]</code> 는 왜 필요합니까?
+<ul>
+<li>정답: 함수를 다시 실행할 때 이전에 소환한 개체가 남아 같은 자리에 겹쳐 쌓이는 것을 막기 위해서입니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li>디스플레이 개체, <code>interaction</code>, <code>execute on</code>: 1.19.4부터. (확인)</li>
+<li>디스플레이의 <code>text</code> 를 <code>{text:&quot;...&quot;}</code> 로 바로 쓰기: 1.21.5부터(그 전은 따옴표로 감싼 JSON). (확인)</li>
+<li><code>item</code> 의 <code>{id, count, components}</code> 형식: 1.20.5부터. (확인)</li>
+<li><code>billboard</code> 의 값 네 가지(<code>fixed</code>, <code>vertical</code>, <code>horizontal</code>, <code>center</code>)는 이번에 위키에서 직접 확인하지 못하고 알고 있는 대로 적었습니다. (미확인 — 오타가 있으면 소환 명령어가 빨간 오류로 알려 줍니다)</li>
+<li>글자 디스플레이 안에 점수를 넣는 글자 조각(<code>score</code>)은 소환·수정하는 순간에만 계산되고 저절로 갱신되지 않는 것으로 알고 있습니다. (미확인) 그래서 5단계는 매크로로 숫자를 직접 써넣는 방식을 썼습니다.</li>
+<li>매 틱 매크로 함수를 부르는 것은 작은 맵에서는 괜찮지만 큰 맵에서는 비용이 됩니다. 최적화는 F10에서 다룹니다.</li>
+<li>원본의 <code>positioned</code>, <code>transformation</code> 은 E2에서 배웁니다.</li>
+</ul>
+<nav class="bottom"><a href="D4.html">← D4</a><a href="index.html">목차</a><a href="D6.html">D6 →</a></nav></main></body></html>

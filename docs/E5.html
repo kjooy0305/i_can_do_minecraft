@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E5 보스 패턴 — 몹 + 디스플레이, 공격 타이머, 히트 판정, 보스바</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="E4.html">← E4</a><a href="index.html">목차</a><a href="E6.html">E6 →</a></nav><h1>E5 보스 패턴 — 몹 + 디스플레이, 공격 타이머, 히트 판정, 보스바</h1>
+<ul>
+<li>구간: E. 애니메이션과 보스</li>
+<li>교재: Nether Invasion - Horde of the Hunt (원본 데이터팩 형식 94.1, 1.21.11 무렵)</li>
+<li>이번에 새로 배우는 것: &quot;보이지 않는 몹 + 따라다니는 모델&quot; 구조, <code>summon</code> 의 몹 NBT로 능력치 정하기(<code>attributes</code>, <code>CustomName</code>, 그리고 C3에서 읽기만 했던 <code>Health</code> 를 소환할 때 지정), <code>damage</code>, <code>team</code>(add / join / leave / modify)과 선택자 인자 <code>team=</code>, 히트 판정(<code>distance</code> 원형, <code>dx/dy/dz</code> 상자), 점수 타이머로 공격 순서 짜기, <code>execute store result bossbar ... max</code>, 대상을 비운 <code>bossbar set &lt;이름&gt; players</code>(숨기기), A3의 <code>tp &lt;대상&gt; &lt;개체&gt;</code> 가 <strong>방향도 복사한다</strong>는 점, <code>difficulty</code> 명령어</li>
+<li>미리 알아야 하는 것: A3(<code>tp &lt;대상&gt; &lt;개체&gt;</code>, <code>effect give ... infinite</code>, <code>gamemode</code>), B4(스코어보드, <code>if score</code>), C3(<code>data get/modify</code>, <code>Health</code> 읽기, <code>execute store</code>), D4(<code>execute store result score</code>), D5(<code>summon</code> NBT, <code>Tags</code>), D7(<code>playsound</code>), D8(<code>bossbar set ... players &lt;대상&gt;</code>, <code>execute store result bossbar ... value</code>, <code>attribute ... get</code> / <code>base set</code>, <code>particle</code>, 몹 NBT <code>PersistenceRequired</code>·<code>Silent</code>·<code>Rotation</code>), E2(<code>rotated</code>, <code>positioned</code>, <code>tp facing</code>, <code>scores=</code>), E3(모델·<code>on passengers</code>), E4(애니메이션 <code>ec:golem/smash/play</code>)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 보스는 두 겹이다</h3>
+<p>움직이는 큰 모델을 만들었어도, 디스플레이 개체는 걷지도 맞지도 못합니다. 그래서 보스는 두 겹으로 만듭니다.</p>
+<table>
+<thead>
+<tr>
+<th>겹</th>
+<th>무엇</th>
+<th>맡는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>몸</td>
+<td>진짜 몹 (보이지 않게 함)</td>
+<td>길 찾기, 걷기, 체력, 맞는 판정, 죽음</td>
+</tr>
+<tr>
+<td>겉</td>
+<td>디스플레이 모델</td>
+<td>보이는 모습, 애니메이션</td>
+</tr>
+</tbody>
+</table>
+<p>매 틱 &quot;겉을 몸의 자리로 옮기고 몸이 보는 방향으로 돌린다&quot;만 하면, 플레이어 눈에는 모델이 걸어 다니며 싸우는 것처럼 보입니다. 몹의 기본 공격은 꺼 두고(공격력 0), 공격은 명령어로 직접 만듭니다.</p>
+<h3>1-2. 몹을 원하는 능력치로 소환하기</h3>
+<p><code>summon</code> 의 NBT로 몹의 속성을 정합니다.</p>
+<ul>
+<li><code>attributes:[{id:&quot;minecraft:max_health&quot;,base:100d}, ...]</code> — 속성 목록. D8의 <code>attribute</code> 명령어로 바꾸던 값을 소환할 때 한꺼번에 정합니다. 자주 쓰는 것: <code>max_health</code>(최대 체력), <code>scale</code>(크기 배율), <code>movement_speed</code>(이동 속도), <code>attack_damage</code>(기본 공격력), <code>knockback_resistance</code>(밀려나지 않는 정도, 1이면 전혀 안 밀림), <code>follow_range</code>(추적 거리).</li>
+<li><code>Health:100f</code> — 현재 체력. C3에서 <code>data get</code> 으로 읽던 그 값을 소환할 때 정합니다. <code>max_health</code> 만 올리면 현재 체력은 기본값 그대로이므로 같이 적습니다.</li>
+<li><code>CustomName:&quot;이름&quot;</code> — 이름표.</li>
+<li><code>PersistenceRequired:1b</code>, <code>Silent:1b</code> — D8에서 배운 대로 &quot;멀어져도 사라지지 않음&quot;, &quot;소리를 내지 않음&quot;.</li>
+<li><code>Tags:[...]</code> — 찾기 위한 태그(D5).</li>
+</ul>
+<h3>1-3. damage</h3>
+<pre><code>damage &lt;대상&gt; &lt;양&gt; [&lt;피해 종류&gt;] [by &lt;가해자&gt;]
+</code></pre>
+<p>대상에게 피해를 줍니다. 대상은 <strong>한 개체</strong>여야 하므로, 여럿에게 줄 때는 <code>execute as &lt;여럿&gt; run damage @s ...</code> 로 씁니다. 피해 종류는 <code>minecraft:mob_attack</code>(몹의 근접 공격), <code>minecraft:magic</code>(마법, 방어구 무시), <code>minecraft:on_fire</code> 등이 있고 생략하면 <code>minecraft:generic</code> 입니다. <code>by &lt;가해자&gt;</code> 를 붙이면 &quot;누가 때렸는지&quot;가 기록되어 사망 메시지와 넉백 방향에 쓰입니다. 실제로 깎이는 체력은 방어구 등으로 줄어들 수 있고, 크리에이티브 플레이어는 대부분의 피해를 받지 않습니다.</p>
+<h3>1-4. team</h3>
+<p>팀은 개체를 편으로 묶는 기능입니다. 플레이어뿐 아니라 몹도 넣을 수 있습니다.</p>
+<ul>
+<li><code>team add &lt;팀&gt;</code> — 팀 만들기</li>
+<li><code>team join &lt;팀&gt; &lt;대상&gt;</code> / <code>team leave &lt;대상&gt;</code> — 넣기 / 빼기</li>
+<li><code>team modify &lt;팀&gt; &lt;옵션&gt; &lt;값&gt;</code> — 옵션. <code>color red</code>(이름·발광 테두리 색), <code>friendlyFire false</code>(같은 팀끼리 피해 없음), <code>collisionRule never</code>(서로 밀지 않음) 등</li>
+<li>선택자 인자: <code>@e[team=boss]</code>(그 팀), <code>@e[team=!boss]</code>(그 팀이 아닌 개체, 팀 없는 개체 포함), <code>@e[team=]</code>(팀이 없는 개체)</li>
+</ul>
+<p>보스 맵에서는 &quot;보스 편&quot;과 &quot;플레이어 편&quot;을 팀으로 나누고, 판정할 때 <code>team=!보스팀</code> 으로 자기편을 빼는 데 씁니다.</p>
+<h3>1-5. 히트 판정 두 가지</h3>
+<p><strong>원형(구) — <code>distance</code></strong>: 기준 위치에서 반지름 안의 개체. E2의 <code>rotated ~ 0 positioned ^ ^ ^2</code> 로 기준 위치를 &quot;보스 앞 2칸&quot;으로 옮긴 뒤 <code>@e[distance=..2.5]</code> 를 쓰면 &quot;앞쪽 원&quot; 판정이 됩니다.</p>
+<p><strong>상자 — <code>dx</code>, <code>dy</code>, <code>dz</code></strong>: 기준 위치에서 각 축으로 뻗는 직육면체 안의 개체(A2). 상자는 기준 위치에서 <code>(dx, dy, dz)</code> 만큼 뻗고 거기에 1칸이 더해집니다. <code>dx=3</code> 이면 X 방향 폭이 4칸입니다. 음수도 됩니다. 셋 중 일부만 적으면 나머지는 0으로 칩니다. 상자는 항상 동서남북에 나란하므로 &quot;방 전체&quot;, &quot;긴 복도&quot; 같은 판정에 맞습니다.</p>
+<h3>1-6. 점수 타이머로 공격 순서 짜기</h3>
+<p>공격 하나는 &quot;준비 → 애니메이션 시작 → 맞는 순간 → 마무리&quot;로 이어집니다. 보스에게 점수 하나를 두고 매 틱 1씩 올리면서, 점수가 특정 값일 때 특정 일을 합니다. E4의 애니메이션이 몇 틱째에 땅을 치는지 계산해서 그 틱에 판정을 넣습니다.</p>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 몸: 몹 소환</h3>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/nether_mobs/function/the_beast_summon.mcfunction</code></p>
+<pre><code class="language-mcfunction">summon piglin_brute ~ ~ ~ {IsImmuneToZombification:1b,CustomName:[&quot;비스트&quot;],Health:700,PersistenceRequired:1b,Silent:1b,Tags:[&quot;the_beast&quot;],attributes:[{id:attack_damage,base:0f},{id:armor,base:10f},{id:follow_range,base:80f},{id:scale,base:3.7f},{id:step_height,base:2f},{id:knockback_resistance,base:1f},{id:movement_speed,base:0.465f},{id:max_health,base:700f},{id:fall_damage_multiplier,base:0f}]}
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>몸은 피글린 야수입니다. <code>IsImmuneToZombification:1b</code> 는 오버월드에서 좀비화되지 않게 하는 피글린 전용 값입니다.</li>
+<li><code>attributes</code> 를 차례로 읽으면: 기본 공격력 0, 방어 10, 추적 거리 80칸, 크기 3.7배, 2칸 높이까지 걸어 오름, 넉백 완전 저항, 이동 속도 0.465, 최대 체력 700, 낙하 피해 0배.</li>
+<li><code>Health:700</code> 으로 현재 체력도 700에 맞췄습니다.</li>
+<li><code>Tags:[&quot;the_beast&quot;]</code> — 이후 모든 함수가 <code>@e[tag=the_beast]</code> 로 몸을 찾습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: 현재 형식에서 속성은 <code>attributes</code> 목록이고 항목은 <code>id</code>, <code>base</code> 입니다(위키 Entity format). <code>CustomName</code> 은 텍스트 컴포넌트입니다.</li>
+<li>이전 버전과 다른 점(미확인 — 기억에 따른 것, 직접 확인 필요): 1.20.x 까지는 <code>Attributes:[{Name:&quot;generic.max_health&quot;,Base:...}]</code> 형태였고, <code>CustomName</code> 은 JSON 문자열(<code>'&quot;비스트&quot;'</code>)로 적었습니다.</li>
+<li>26.4에서 다른 점: 확인된 차이 없음. 실습에서는 <code>id</code> 에 <code>minecraft:</code> 를 붙이고 숫자에 <code>d</code> 를 붙여 적습니다(원본처럼 생략하거나 <code>f</code> 를 써도 받아들여지는지는 26.4에서 미확인).</li>
+</ul>
+<h3>2-2. 겉을 몸에 붙이기</h3>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/nether_mobs/function/the_beast_setting.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @e[tag=the_beast] at @s run tp @e[tag=beast_display] ~ ~ ~
+execute as @e[tag=the_beast_animation_camera] at @s run data modify entity @s Rotation[0] set from entity @e[tag=the_beast,limit=1,sort=nearest] Rotation[0]
+execute as @e[tag=beast_display,tag=!the_beast_animation_camera] at @s run tp @s @e[tag=the_beast_animation_camera,limit=1,sort=nearest]
+effect give @e[tag=the_beast] invisibility infinite 0 true
+</code></pre>
+<p><strong>풀이:</strong> 매 틱 실행됩니다.</p>
+<ul>
+<li>1줄: 몸의 자리로 <code>beast_display</code> 태그가 붙은 모든 것(뿌리, 묶음, 조각 78개, 표시용 갑옷 거치대)을 옮깁니다. 위치만 주는 <code>tp</code> 라서 방향은 그대로입니다.</li>
+<li>2줄: 기준 개체(camera)의 <code>Rotation[0]</code>(좌우 방향)에 몸의 좌우 방향을 복사합니다. 상하 방향은 복사하지 않습니다. 몹이 위아래를 봐도 모델이 기울지 않습니다.</li>
+<li>3줄: 나머지 모든 조각을 기준 개체에게 <code>tp</code> 합니다. A3에서 배운 <code>tp &lt;대상&gt; &lt;도착 개체&gt;</code> 형태인데, 이 형태는 위치뿐 아니라 <strong>방향도</strong> 그 개체와 같게 만듭니다. 이것으로 모델 전체가 몸이 보는 쪽으로 돕니다.</li>
+<li>4줄: 몸에게 투명화를 무한(<code>infinite</code>, A3)으로, 입자 없이(<code>true</code>) 겁니다.</li>
+<li>조각마다 <code>teleport_duration:2</code> 가 있어서(E3) 이 매 틱 이동이 매끄럽게 보입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: <code>tp &lt;대상&gt; &lt;목적지 개체&gt;</code> 는 대상의 방향도 목적지 개체와 같게 만듭니다. <code>tp &lt;대상&gt; &lt;위치&gt;</code> 는 방향을 바꾸지 않습니다(위키 Commands/teleport).</li>
+<li>미확인: 이 팩은 조각을 묶음에 태운 채로 조각마다 직접 <code>tp</code> 합니다. 이때 조각이 탈것에서 내려지는지는 확인하지 못했습니다. 실습에서는 이 문제를 피하려고 뿌리만 <code>tp</code> 하고 조각은 방향 값만 바꿉니다.</li>
+<li>확인: <code>effect give ... infinite</code> 는 26.4에서도 같습니다.</li>
+</ul>
+<h3>2-3. 편 가르기</h3>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/nether_structures/function/team.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @a[gamemode=!spectator,gamemode=!creative] at @s unless entity @s[team=player_mob] run team join player_mob @s
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>팀 <code>player_mob</code> 은 <code>load</code> 함수에서 <code>team add player_mob player_mob</code> 으로 만들어 둡니다.</li>
+<li>서바이벌·모험 모드 플레이어 가운데 아직 그 팀이 아닌 사람을 팀에 넣습니다. 같은 파일의 다른 줄은 좀비·스켈레톤·주민 같은 오버월드 몹도 이 팀에 넣습니다(개체 종류 태그를 쓰며 E6에서 배움).</li>
+<li>이후 보스와 탑은 <code>@e[team=player_mob,...]</code> 으로 &quot;공격할 상대&quot;를 고릅니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: <code>team add/join/leave/modify</code> 문법과 옵션 이름은 위키 Commands/team 에서 확인했습니다. 26.2 에서 <code>color</code> 값의 내부 형식이 바뀌고 <code>reset</code> 을 받게 되었고, 26.3 에서 <code>join</code>/<code>leave</code> 의 결과 숫자 계산이 바뀌었습니다. 쓰는 방법은 같습니다.</li>
+<li>참고: <code>team modify</code> 에는 이 수업에서 쓰지 않은 옵션도 있습니다. <code>nametagVisibility never</code>(이름표 숨김. 값은 <code>never</code>, <code>hideForOtherTeams</code>, <code>hideForOwnTeam</code>, <code>always</code>)와 <code>seeFriendlyInvisibles false</code>(투명한 같은 팀이 반투명하게 보이는 것을 끔)는 F 구간 교재 맵에 나옵니다(위키 Commands/team 으로 확인).</li>
+<li>확인: <code>team=</code> 선택자는 1.21.5 무렵(25w05a)부터 살아 있지 않은 개체도 고를 수 있습니다(위키 Target selectors).</li>
+</ul>
+<h3>2-4. 맞는 순간</h3>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/nether_mobs/function/the_beast_attacks.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @e[scores={the_beast_big_smash=42}] at @s rotated ~ 0 positioned ^ ^ ^6 run execute as @e[type=!item,distance=..4.85,type=!#nether_invasion:piglin] at @s run damage @s 20.5 mace_smash by @e[tag=the_beast,limit=1,sort=nearest]
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>내려찍기 공격의 점수 <code>the_beast_big_smash</code> 는 공격이 시작되면 매 틱 1씩 오릅니다. 15에서 애니메이션을 시작하고(E4), <strong>42</strong> 에서 이 줄이 실행됩니다. 60에서 공격이 끝납니다.</li>
+<li><code>rotated ~ 0 positioned ^ ^ ^6</code> — 보스 앞 수평 6칸 지점으로 기준을 옮깁니다.</li>
+<li><code>run execute as @e[...]</code> — 그 지점에서 반지름 4.85칸 안의, 아이템이 아니고 피글린 무리가 아닌 모든 개체 각각이 실행자가 됩니다. <code>#nether_invasion:piglin</code> 은 개체 종류 태그입니다(E6).</li>
+<li><code>damage @s 20.5 mace_smash by @e[tag=the_beast,...]</code> — 각자에게 20.5의 피해를, 가해자를 보스로 해서 줍니다. <code>mace_smash</code> 는 철퇴 내려찍기 피해 종류입니다.</li>
+<li>같은 파일에는 이 틱에 폭발 입자와 소리 10여 개를 함께 내는 줄이 있습니다. 판정·입자·소리를 <strong>같은 점수 값</strong>에 모아 두는 것이 요령입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: <code>/damage</code> 는 1.19.4 에 추가되었습니다. 문법 <code>damage &lt;대상&gt; &lt;양&gt; [&lt;종류&gt;] [by &lt;개체&gt;] [from &lt;원인&gt;]</code> 과 &quot;양은 0 이상&quot;, &quot;크리에이티브는 대부분 무효&quot;는 위키 Commands/damage 에서 확인했습니다.</li>
+<li>미확인: 위키의 자바 에디션 피해 종류 예시 목록에서 <code>mace_smash</code> 를 확인하지 못했습니다. 실습에서는 <code>minecraft:mob_attack</code> 을 씁니다.</li>
+</ul>
+<h3>2-5. 상자 판정과 보스바</h3>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/nether_structures/function/blaze_rod_tower.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @e[tag=blaze_rod_tower] at @s if entity @e[dx=40,dz=40,dy=-15,team=player_mob] run scoreboard players add @s rod_tower 1
+</code></pre>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/nether_mobs/function/the_beast_bossbar.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @e[tag=the_beast] at @s store result bossbar minecraft:the_beast max run attribute @s max_health get 1
+execute as @e[tag=the_beast] at @s store result bossbar minecraft:the_beast value run data get entity @s Health
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>탑 줄: 탑 꼭대기의 표시용 개체에서 +X로 40칸, +Z로 40칸, 아래로 15칸 뻗는 상자 안에 상대 팀이 있으면 점수를 올립니다. 같은 파일에 <code>dx</code>, <code>dz</code> 의 부호만 바꾼 줄이 3개 더 있어 네 방향을 덮습니다.</li>
+<li>보스바 두 줄: D8에서 <code>execute store result bossbar &lt;id&gt; value</code> 로 현재값을 넣었습니다. 같은 방법으로 <code>max</code> 를 쓰면 최대값을 넣습니다. 매 틱 몸의 최대 체력 속성을 보스바의 최대값에, 현재 체력(<code>Health</code>)을 보스바의 현재값에 넣습니다. 보스바 자체는 <code>load</code> 함수에서 <code>bossbar add the_beast &quot;비스트&quot;</code> 로 만들어 둡니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: <code>dx/dy/dz</code> 가 일부만 있으면 나머지는 0, 음수 허용, 상자에 1칸이 더해짐(위키 Target selectors).</li>
+<li>확인: <code>execute store result bossbar &lt;id&gt; value|max</code> 형식은 D8의 버전 메모에서 위키로 확인한 것과 같습니다. 26.4 동일.</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>E3의 골렘 모델과 E4의 내려찍기를 몹에 붙여 싸우는 보스로 만듭니다.</p>
+<p>먼저 난이도를 확인합니다. 평화로움에서는 허스크 같은 적대적 몹이 소환되자마자 사라집니다. 난이도는 새 명령어 <code>difficulty</code> 로 바꿉니다. <code>difficulty</code> 만 입력하면 지금 난이도를 알려 주고, <code>difficulty &lt;peaceful|easy|normal|hard&gt;</code> 로 바꿉니다(평화로움·쉬움·보통·어려움). 메뉴로는 Esc → 설정의 난이도 버튼입니다.</p>
+<ol start="0">
+<li>
+<p>채팅에 입력합니다.</p>
+<pre><code class="language-mcfunction">difficulty easy
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 난이도가 쉬움으로 설정되었다는 안내가 나옵니다(이미 쉬움이면 &quot;바뀌지 않았다&quot;는 안내).</li>
+</ul>
+</li>
+<li>
+<p><code>ec/function/load.mcfunction</code> 끝에 추가합니다. (이미 있는 것을 다시 만들라는 줄은 그냥 실패할 뿐 문제없습니다.)</p>
+<pre><code class="language-mcfunction">scoreboard objectives add ec_atk dummy
+team add ec_boss
+team modify ec_boss color red
+team modify ec_boss friendlyFire false
+bossbar add ec:boss &quot;고철 골렘&quot;
+bossbar set ec:boss color red
+</code></pre>
+</li>
+<li>
+<p><code>ec/function/boss/summon.mcfunction</code></p>
+<pre><code class="language-mcfunction">summon husk ~ ~ ~ {Tags:[&quot;ec_boss&quot;],CustomName:&quot;고철 골렘&quot;,PersistenceRequired:1b,Silent:1b,Health:100f,attributes:[{id:&quot;minecraft:max_health&quot;,base:100d},{id:&quot;minecraft:scale&quot;,base:1.4d},{id:&quot;minecraft:movement_speed&quot;,base:0.2d},{id:&quot;minecraft:attack_damage&quot;,base:0d},{id:&quot;minecraft:knockback_resistance&quot;,base:1d},{id:&quot;minecraft:follow_range&quot;,base:40d}]}
+scoreboard players set @e[tag=ec_boss] ec_atk 0
+team join ec_boss @e[tag=ec_boss]
+effect give @e[tag=ec_boss] minecraft:invisibility infinite 0 true
+function ec:golem/create
+tag @e[tag=ec_root,limit=1,sort=nearest] add ec_bossmodel
+</code></pre>
+<ul>
+<li>마지막 줄은 방금 만든 모델의 뿌리에 &quot;보스의 겉&quot;이라는 태그를 답니다. 구경용으로 세워 둔 다른 골렘과 구별하기 위해서입니다.</li>
+</ul>
+</li>
+<li>
+<p><code>ec/function/tick/model.mcfunction</code> 을 아래 내용으로 바꿉니다.</p>
+<pre><code class="language-mcfunction"># 겉(뿌리)을 몸의 자리로
+execute as @e[tag=ec_boss] at @s run tp @e[tag=ec_bossmodel,limit=1,sort=nearest] ~ ~ ~
+# 몸의 좌우 방향을 뿌리와 조각에 복사
+execute as @e[tag=ec_bossmodel] at @s run data modify entity @s Rotation[0] set from entity @e[tag=ec_boss,limit=1,sort=nearest] Rotation[0]
+execute as @e[tag=ec_bossmodel] at @s on passengers run data modify entity @s Rotation[0] set from entity @e[tag=ec_boss,limit=1,sort=nearest] Rotation[0]
+</code></pre>
+</li>
+<li>
+<p><code>ec/function/boss/hit.mcfunction</code> — &quot;보스 앞 2칸&quot; 위치에서 실행될 함수</p>
+<pre><code class="language-mcfunction">particle minecraft:explosion ~ ~0.5 ~ 0 0 0 0 1
+playsound minecraft:entity.iron_golem.attack hostile @a ~ ~ ~ 2 0.6
+execute as @e[distance=..2.5,team=!ec_boss,type=!block_display,type=!item,type=!experience_orb] run damage @s 8 minecraft:mob_attack by @e[tag=ec_boss,limit=1,sort=nearest]
+</code></pre>
+</li>
+<li>
+<p><code>ec/function/boss/death.mcfunction</code> — 몸이 죽었을 때, 겉의 뿌리가 실행할 함수</p>
+<pre><code class="language-mcfunction">particle minecraft:poof ~ ~1 ~ 0.5 1 0.5 0.02 60
+playsound minecraft:entity.iron_golem.death hostile @a ~ ~ ~ 2 0.7
+tellraw @a {&quot;text&quot;:&quot;고철 골렘을 쓰러뜨렸습니다!&quot;,&quot;color&quot;:&quot;gold&quot;}
+bossbar set ec:boss players
+execute on passengers run kill @s
+kill @s
+</code></pre>
+<ul>
+<li><code>bossbar set ec:boss players</code> 는 D8에서 배운 <code>bossbar set &lt;이름&gt; players &lt;대상&gt;</code> 에서 대상을 적지 않은 형태입니다. 대상을 비우면 보여 줄 사람 목록이 비워져, 보스바가 누구의 화면에서도 사라집니다.</li>
+</ul>
+</li>
+<li>
+<p><code>ec/function/tick/boss.mcfunction</code> 을 아래 내용으로 바꿉니다.</p>
+<pre><code class="language-mcfunction"># --- 공격 타이머: 0 = 대기, 1 이상 = 공격 중 ---
+execute as @e[tag=ec_boss] if score @s ec_atk matches 1.. run scoreboard players add @s ec_atk 1
+execute as @e[tag=ec_boss] at @s if score @s ec_atk matches 0 if entity @a[distance=..4,gamemode=!creative,gamemode=!spectator] run scoreboard players set @s ec_atk 1
+# 1: 멈춰 선다 / 1~10: 플레이어 쪽으로 돈다
+execute as @e[tag=ec_boss] if score @s ec_atk matches 1 run attribute @s minecraft:movement_speed base set 0
+execute as @e[tag=ec_boss] at @s if score @s ec_atk matches 1..10 run tp @s ~ ~ ~ facing entity @p[gamemode=!creative,gamemode=!spectator]
+# 2: 애니메이션 시작 (1틱 뒤 팔 들기 10틱 + 내려찍기 3틱 = 16에 땅에 닿음)
+execute as @e[tag=ec_boss] if score @s ec_atk matches 2 run function ec:golem/smash/play
+# 16: 맞는 순간
+execute as @e[tag=ec_boss] at @s if score @s ec_atk matches 16 rotated ~ 0 positioned ^ ^ ^2 run function ec:boss/hit
+# 40: 끝, 다시 걷는다
+execute as @e[tag=ec_boss] if score @s ec_atk matches 40.. run attribute @s minecraft:movement_speed base set 0.2
+execute as @e[tag=ec_boss] if score @s ec_atk matches 40.. run scoreboard players set @s ec_atk 0
+# --- 보스바 ---
+execute as @e[tag=ec_boss] store result bossbar ec:boss max run attribute @s minecraft:max_health get
+execute as @e[tag=ec_boss] store result bossbar ec:boss value run data get entity @s Health
+execute at @e[tag=ec_boss] run bossbar set ec:boss players @a[distance=..40]
+# --- 몸이 없어진 겉은 정리 ---
+execute as @e[tag=ec_bossmodel] at @s unless entity @e[tag=ec_boss,distance=..3] run function ec:boss/death
+</code></pre>
+</li>
+<li>
+<p><code>/reload</code> 한 뒤, 구경용 골렘이 남아 있으면 <code>kill @e[tag=ec_golem]</code> 으로 지우고, 크리에이티브 상태에서 소환합니다.</p>
+<pre><code class="language-mcfunction">function ec:boss/summon
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 골렘이 서고, 화면 위에 빨간 보스바 <code>고철 골렘</code> 이 가득 찬 상태로 뜹니다. 크리에이티브에서는 보스가 나를 쫓지 않습니다.</li>
+</ul>
+</li>
+<li>
+<p>팀이 들어갔는지 확인합니다.</p>
+<pre><code class="language-mcfunction">effect give @e[tag=ec_boss] minecraft:glowing 3 0 true
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 3초 동안 <strong>빨간</strong> 테두리의 허스크 윤곽이 골렘 안에 보입니다. 테두리가 흰색이면 팀에 들어가지 않은 것입니다.</li>
+</ul>
+</li>
+<li>
+<p>상자 판정을 눈으로 봅니다. 보스 근처에 서서 입력합니다.</p>
+<pre><code class="language-mcfunction">execute as @e[tag=ec_boss] at @s positioned ~-2 ~ ~-2 run effect give @a[dx=3,dy=2,dz=3] minecraft:glowing 1 0 true
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 보스를 가운데 둔 가로세로 4칸, 높이 3칸 상자 안에 있을 때만 <code>1명에게 효과를 적용했습니다</code> 류의 안내가 나오고, 밖에 있으면 대상을 찾지 못했다고 나옵니다.</li>
+</ul>
+</li>
+<li>
+<p>서바이벌로 바꿔 싸웁니다.</p>
+<pre><code class="language-mcfunction">gamemode survival
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: ① 골렘이 나를 향해 걸어오고 모델이 몸의 방향대로 돕니다. ② 4칸 안에 들어오면 멈춰 서서 팔을 들었다가 내려찍고, 그 앞 2.5칸 안에 있으면 피해를 입습니다(하트가 줄고 폭발 입자와 소리). 옆이나 뒤로 피하면 맞지 않습니다. ③ 때리면 보스바가 줄어듭니다. ④ 쓰러뜨리면 연기와 함께 모델이 사라지고 금색 안내문이 나오며 보스바가 사라집니다.</li>
+<li>모델이 몸을 따라오되 방향이 돌지 않으면 3번 파일의 둘째·셋째 줄을 확인합니다. 내려찍는 순간과 피해 시점이 어긋나 보이면 6번의 <code>16</code> 을 1~2 조절합니다(미확인 — 예약 함수와 tick 함수의 실행 순서에 따라 1틱 차이가 날 수 있습니다).</li>
+</ul>
+</li>
+</ol>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li>능력치를 바꿉니다. <code>scale</code> 을 2로, <code>max_health</code> 와 <code>Health</code> 를 200으로 올리고, 모델도 커 보이게 하려면 어떤 값을 손봐야 하는지 생각해 봅니다(힌트: 조각마다의 <code>transformation</code>. 또는 E3의 모델을 처음부터 크게 만듭니다).</li>
+<li>부하를 만듭니다. <code>summon zombie ~2 ~ ~ {Tags:[&quot;ec_minion&quot;]}</code> 로 좀비를 소환하고 <code>team join ec_boss @e[tag=ec_minion]</code> 으로 같은 팀에 넣습니다. 보스의 내려찍기가 부하에게는 피해를 주지 않는 것을 확인합니다(<code>team=!ec_boss</code> 덕분).</li>
+<li>두 번째 판정을 추가합니다. 점수 16에 <code>hit</code> 과 별개로, 보스 자리에서 <code>@a[distance=..1.5]</code> 에게 <code>minecraft:magic</code> 피해 3을 주는 줄을 넣어 &quot;너무 붙어 있으면 발밑 충격파를 맞는&quot; 규칙을 만듭니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li>보스를 &quot;몹 + 디스플레이&quot;로 나누는 이유는 무엇입니까?
+<ul>
+<li>정답: 디스플레이 개체는 걷기·체력·피격이 없기 때문입니다. 그 일은 보이지 않는 몹이 맡고, 보이는 모습과 애니메이션은 디스플레이 모델이 맡습니다.</li>
+</ul>
+</li>
+<li>반경 3칸 안의 모든 플레이어에게 5의 마법 피해를 주는 명령어를 쓰시오.
+<ul>
+<li>정답: <code>execute as @a[distance=..3] run damage @s 5 minecraft:magic</code></li>
+</ul>
+</li>
+<li><code>@e[dx=4,dy=2,dz=0]</code> 은 기준 위치에서 어떤 범위를 고릅니까?
+<ul>
+<li>정답: +X 방향 5칸, 위로 3칸, Z 방향 1칸짜리 상자와 겹치는 개체입니다(각 값에 1칸이 더해짐).</li>
+</ul>
+</li>
+<li>원본이 몸의 <code>Rotation[0]</code> 만 복사하고 <code>Rotation[1]</code> 은 복사하지 않는 이유는 무엇입니까?
+<ul>
+<li>정답: <code>Rotation[1]</code> 은 상하 각도라서, 복사하면 몹이 위아래를 볼 때 모델 전체가 앞뒤로 기울기 때문입니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li>확인: <code>/damage</code> 1.19.4 추가, 문법과 제약(위키 Commands/damage).</li>
+<li>확인: <code>difficulty [peaceful|easy|normal|hard]</code>. 인자 없이 쓰면 현재 난이도를 알려 주고, 이미 같은 난이도면 실패합니다. 1.13 부터 문자열 아이디만 받습니다(위키 Commands/difficulty). 26.x 변경 기록 없음.</li>
+<li>확인: <code>team</code> 문법·옵션·26.2/26.3 변경점(위키 Commands/team), <code>team=</code> 선택자 동작(위키 Target selectors).</li>
+<li>확인: 몹 NBT <code>attributes</code>(<code>id</code>, <code>base</code>), <code>Health</code>, <code>CustomName</code>, <code>PersistenceRequired</code>, <code>Silent</code>, <code>Rotation</code>(좌우·상하 두 값)의 현재 형식(위키 Entity format).</li>
+<li>미확인: <code>Attributes</code> → <code>attributes</code>, <code>CustomName</code> 표기 방식이 바뀐 정확한 버전. 속성 <code>id</code> 에서 <code>minecraft:</code> 생략과 <code>f</code> 접미사가 26.4에서 받아들여지는지.</li>
+<li>미확인: 원본의 <code>team.mcfunction</code> 은 <code>unless data entity @s Team</code> 으로 &quot;팀이 없는 몹&quot;을 고르려 하는데, 위키는 <code>Team</code> 이 저장되는 값이 아니라고 설명합니다. 이 조건이 의도대로 동작하는지는 확인하지 못했습니다. 실습에서는 <code>team=</code> 선택자를 씁니다.</li>
+<li>미확인: 승객(조각)의 <code>Rotation</code> 을 <code>data modify</code> 로 바꿨을 때 화면에서 얼마나 부드럽게 도는지, 허스크 대신 다른 몹을 썼을 때의 차이. 3절 전체는 실제 게임에서 실행해 보지 못했습니다.</li>
+</ul>
+<nav class="bottom"><a href="E4.html">← E4</a><a href="index.html">목차</a><a href="E6.html">E6 →</a></nav></main></body></html>

@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F18 compute 로 실수 계산하기 (26.3)</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="F17.html">← F17</a><a href="index.html">목차</a><span></span></nav><h1>F18 compute 로 실수 계산하기 (26.3)</h1>
+<ul>
+<li>구간: F. 최종 (보충)</li>
+<li>교재: ILLAGER SIEGE (원본 26.3), 커맨드 대소동 (원본 26.3), 구라스마스 (원본 26.3)</li>
+<li>이번에 새로 배우는 것: <code>/compute &lt;맥락&gt; float &lt;식&gt; [&lt;배율&gt;]</code>, <code>data modify ... set compute &lt;맥락&gt; float &lt;식&gt;</code>, 식(숫자 제공자)의 종류 <code>add</code>·<code>sub</code>·<code>mul</code>·<code>div</code>·<code>length</code>·<code>from_int</code>·<code>score</code>·<code>storage</code>, 식을 파일로 두는 <code>data/&lt;네임스페이스&gt;/context_float_provider/*.json</code>, 맥락 <code>default</code>·<code>entity &lt;대상&gt;</code></li>
+<li>미리 알아야 하는 것: C3(저장소, <code>execute store result</code>, 배율), C4(매크로), C7(NBT 경로), D4(점수 계산, &quot;1000배 해서 정수로&quot;), E2(디스플레이의 <code>transformation</code>), F13(프레디킷 안의 점수 묶음 <code>&quot;type&quot;:&quot;minecraft:score&quot;</code>), F1~F10의 실습 팩 <code>f_lab</code></li>
+</ul>
+<h2>1. 개념</h2>
+<p><strong>주의.</strong> 이 회차의 문법은 <strong>26.3에서 새로 생긴 것</strong>입니다. 위키 문서도 &quot;작성 중&quot;이라고 표시되어 있습니다. 문서로 확인한 것과 교재에서 본 모양만 적었고, 직접 실행해 보지 못한 것은 &quot;미확인&quot;이라고 적었습니다. 따라 하다 막히면 6장을 먼저 봅니다.</p>
+<h3>1-1. 스코어보드는 정수만 안다</h3>
+<p>D4에서 소수가 필요하면 &quot;1000배 해서 정수로 계산하고 마지막에 다시 줄인다&quot;고 배웠습니다. 더하기·빼기는 그럭저럭 되지만 곱하기·나누기를 몇 번 하면 숫자가 넘치거나 뭉개지고, 제곱근이나 거리 계산은 따로 긴 함수를 짜야 했습니다.</p>
+<p>26.3에서 <strong>실수(소수)를 그대로 계산해 주는 명령어</strong> <code>compute</code> 가 생겼습니다. 계산할 식을 묶음으로 적어 주면 게임이 실수로 계산합니다.</p>
+<pre><code>compute default float {type:&quot;minecraft:add&quot;,inputs:[1.5,2.25]} 100
+</code></pre>
+<p>&quot;1.5 + 2.25 를 계산하고, 100배 해서, 내림한 정수를 결과값으로 낸다&quot;입니다. 결과값은 375입니다.</p>
+<h3>1-2. 두 가지 쓰는 법</h3>
+<table>
+<thead>
+<tr>
+<th>모양</th>
+<th>결과가 가는 곳</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>compute &lt;맥락&gt; float &lt;식&gt; [&lt;배율&gt;]</code></td>
+<td>명령어의 결과값(정수). <code>execute store result score ...</code> 로 받는다. 배율을 안 적으면 1배(소수점 아래 버림)</td>
+</tr>
+<tr>
+<td><code>data modify &lt;곳&gt; &lt;경로&gt; set compute &lt;맥락&gt; float &lt;식&gt;</code></td>
+<td>NBT. <strong>소수 그대로</strong> 저장소나 개체에 써넣는다</td>
+</tr>
+</tbody>
+</table>
+<p>점수로 받아 비교에 쓸 때는 첫째, 디스플레이의 <code>transformation</code> 처럼 실수 칸에 바로 넣을 때는 둘째를 씁니다. <code>set</code> 자리에는 C7에서 배운 <code>append</code>·<code>prepend</code>·<code>merge</code> 도 올 수 있습니다.</p>
+<p><code>&lt;맥락&gt;</code> 은 식이 &quot;누구를 기준으로&quot; 계산되는지입니다.</p>
+<table>
+<thead>
+<tr>
+<th>맥락</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>default</code></td>
+<td>실행 위치와 실행자(<code>@s</code>)만 준다. 식 안에서 실행자는 <code>this</code> 라는 이름으로 부른다</td>
+</tr>
+<tr>
+<td><code>entity &lt;대상&gt;</code></td>
+<td><code>default</code> 가 주는 것에 더해, 고른 개체 하나를 <code>target_entity</code> 라는 이름으로 얹는다. 실행자(<code>this</code>)와 그 개체(<code>target_entity</code>) 둘을 한 식에서 볼 수 있다</td>
+</tr>
+<tr>
+<td><code>block &lt;좌표&gt;</code></td>
+<td><code>default</code> 가 주는 것에 더해 그 블록을 얹는다(이 수업에서는 쓰지 않음)</td>
+</tr>
+</tbody>
+</table>
+<p>숫자·저장소·가짜 플레이어 점수만 쓰는 식은 누구를 기준으로 하든 결과가 같으므로 <code>default</code> 로 충분합니다(확인: 위키 <code>/compute</code> 문서).</p>
+<p><code>float</code> 자리에 <code>integer</code> 를 적으면 정수 식(정수 제공자)을 계산합니다. 이 수업에서는 <code>float</code> 만 씁니다.</p>
+<h3>1-3. 식 적는 법</h3>
+<p>식은 숫자 하나이거나, <code>type</code> 이 든 묶음입니다. 묶음 안에 다시 식을 넣을 수 있습니다.</p>
+<table>
+<thead>
+<tr>
+<th><code>type</code></th>
+<th>칸</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>(숫자)</td>
+<td>—</td>
+<td><code>2.5</code> 처럼 숫자만 적으면 그 값</td>
+</tr>
+<tr>
+<td><code>minecraft:add</code></td>
+<td><code>inputs</code>(목록)</td>
+<td>모두 더하기</td>
+</tr>
+<tr>
+<td><code>minecraft:mul</code></td>
+<td><code>inputs</code>(목록)</td>
+<td>모두 곱하기</td>
+</tr>
+<tr>
+<td><code>minecraft:sub</code></td>
+<td><code>left</code>, <code>right</code></td>
+<td>left − right</td>
+</tr>
+<tr>
+<td><code>minecraft:div</code></td>
+<td><code>left</code>, <code>right</code></td>
+<td>left ÷ right</td>
+</tr>
+<tr>
+<td><code>minecraft:length</code></td>
+<td><code>inputs</code>(목록)</td>
+<td>각 값을 제곱해 더한 뒤 제곱근. 축마다 차이를 넣으면 <strong>거리</strong></td>
+</tr>
+<tr>
+<td><code>minecraft:storage</code></td>
+<td><code>storage</code>, <code>path</code></td>
+<td>저장소의 그 경로에 있는 숫자</td>
+</tr>
+<tr>
+<td><code>minecraft:from_int</code></td>
+<td><code>input</code>(정수 식)</td>
+<td>정수 식을 실수로 바꾸기</td>
+</tr>
+<tr>
+<td><code>minecraft:score</code></td>
+<td><code>target</code>, <code>score</code></td>
+<td>점수 읽기. <strong>정수 식</strong>이라 <code>from_int</code> 로 감싸야 실수 식 안에 넣을 수 있다</td>
+</tr>
+</tbody>
+</table>
+<p><code>score</code> 의 <code>target</code> 은 F13의 <code>entity_scores</code> 에서 본 것과 같은 묶음입니다.</p>
+<ul>
+<li>가짜 플레이어: <code>{type:&quot;minecraft:fixed&quot;,name:&quot;#a&quot;}</code></li>
+<li>맥락의 개체: <code>{type:&quot;minecraft:context&quot;,target:&quot;target_entity&quot;}</code> — <code>entity &lt;대상&gt;</code> 으로 고른 개체</li>
+<li>실행자: <code>{type:&quot;minecraft:context&quot;,target:&quot;this&quot;}</code> — 명령어를 실행하는 <code>@s</code></li>
+</ul>
+<p><code>context</code> 의 <code>target</code> 에 적을 수 있는 이름은 <code>this</code>, <code>target_entity</code>, <code>attacker</code>, <code>direct_attacker</code>, <code>attacking_player</code>, <code>interacting_entity</code> 입니다(확인: 위키 Number provider 문서). <code>compute</code> 에서 뜻이 있는 것은 앞의 둘이고, 이 수업에서는 교재를 따라 <code>target_entity</code> 만 씁니다.</p>
+<p>그 밖에 <code>sqrt</code>, <code>abs</code>, <code>min</code>, <code>max</code>, <code>sin</code>, <code>cos</code>, <code>round</code>, <code>floor</code>, <code>pow</code> 등이 있습니다(확인: 위키 Number provider 문서. <code>pow</code> 의 칸은 <code>base</code> 와 <code>exponent</code>). 이 수업에서는 쓰지 않습니다.</p>
+<h3>1-4. 식을 파일로 두기</h3>
+<p>같은 식을 여러 곳에서 쓰거나 식이 길면 파일로 뺍니다.</p>
+<pre><code>data/&lt;네임스페이스&gt;/context_float_provider/&lt;이름&gt;.json
+</code></pre>
+<p>파일 내용은 식 묶음을 JSON 으로 적은 것입니다. 명령어에서는 식 자리에 파일 이름을 적습니다.</p>
+<pre><code>compute default float lab:calc/dist 100
+</code></pre>
+<p>프레디킷(F13)과 같은 생각입니다. 조건에 이름을 붙인 것이 프레디킷, 계산식에 이름을 붙인 것이 이 파일입니다.</p>
+<h3>1-5. D4 방식과 견주기</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>D4: 1000배 정수 계산</th>
+<th>compute</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>쓸 수 있는 버전</td>
+<td>1.13부터</td>
+<td>26.3부터</td>
+</tr>
+<tr>
+<td>더하기·빼기</td>
+<td>쉽다</td>
+<td>쉽다</td>
+</tr>
+<tr>
+<td>곱하기·나누기 여러 번</td>
+<td>배율 관리가 번거롭고 넘치기 쉽다</td>
+<td>그대로 적는다</td>
+</tr>
+<tr>
+<td>거리·제곱근</td>
+<td>따로 함수를 짜야 한다</td>
+<td><code>length</code>, <code>sqrt</code></td>
+</tr>
+<tr>
+<td>결과를 실수 NBT에 넣기</td>
+<td><code>store result ... float 0.001</code></td>
+<td><code>set compute</code> 로 바로</td>
+</tr>
+<tr>
+<td>누적하는 값(타이머, 돈)</td>
+<td>알맞다</td>
+<td>굳이 쓸 필요 없다</td>
+</tr>
+</tbody>
+</table>
+<p>점수로 충분한 일은 점수로 합니다. <code>compute</code> 는 &quot;소수 곱셈·나눗셈·거리&quot;가 나올 때 꺼냅니다.</p>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 매크로로 숫자를 끼워 계산하기</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/unit/candidate_radius.mcfunction</code> (전체, 한 줄)</p>
+<pre><code>$execute store result score #range2 lu.t run compute default float {type:&quot;minecraft:mul&quot;,inputs:[{type:&quot;minecraft:mul&quot;,inputs:[$(radius),$(radius)]},10000]}
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>매크로 함수입니다(C4). <code>$(radius)</code> 자리에 사거리(예: <code>4.5</code>)가 끼워집니다.</li>
+<li>안쪽 <code>mul</code> 이 <code>radius × radius</code>, 바깥 <code>mul</code> 이 거기에 10000을 곱합니다. 결과(내림한 정수)를 <code>#range2</code> 에 받습니다.</li>
+<li>&quot;거리의 제곱 × 10000&quot;을 미리 구해 두는 것입니다. 적과의 거리 제곱과 비교하면 제곱근 없이 사거리 안인지 알 수 있습니다.</li>
+<li>배율 인자를 쓰는 대신 식 안에서 10000을 곱했습니다. 어느 쪽이든 결과는 같습니다.</li>
+</ul>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/hpbar/height.mcfunction</code> (전체, 한 줄)</p>
+<pre><code>$execute store result score @s lu.hheight run compute default float {type:&quot;minecraft:add&quot;,inputs:[$(offset),{type:&quot;minecraft:mul&quot;,inputs:[$(scale),2.075000047683716]}]} 1000000
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>offset + scale × 2.075</code> 를 계산해 100만 배 한 정수를 그 개체의 점수에 넣습니다. 체력 막대를 몸 크기에 맞는 높이에 띄우기 위한 값입니다.</li>
+<li>이쪽은 끝에 배율 <code>1000000</code> 을 적었습니다.</li>
+<li><code>2.075000047683716</code> 은 도구가 float 값을 길게 풀어 적은 흔적입니다. <code>2.075</code> 로 적어도 됩니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>compute</code>: 26.3 스냅숏 10에서 추가, 26.3 프리릴리스 1에서 <code>float</code>/<code>integer</code> 를 나눠 적는 지금 문법이 됨(확인: 위키 <code>/compute</code> 문서). 26.4 변경 기록에 문법 변경은 없습니다(확인). 26.4 실행은 미확인입니다.</li>
+</ul>
+<h3>2-2. 소수 그대로 저장소에 넣기</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/native/f/lob.mcfunction</code> (3줄 중 첫 줄)</p>
+<pre><code>$data modify storage lumina:work motion.x set compute default float {type:&quot;minecraft:add&quot;,inputs:[$(sx),{type:&quot;minecraft:mul&quot;,inputs:[{type:&quot;minecraft:sub&quot;,left:$(ex),right:$(sx)},{type:&quot;minecraft:div&quot;,left:$(age),right:$(life)}]}]}
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>식을 풀어 쓰면 <code>sx + (ex − sx) × (age ÷ life)</code> 입니다. 출발점 <code>sx</code> 에서 도착점 <code>ex</code> 까지 가는 길에서, 지금까지 지난 비율(<code>age ÷ life</code>)만큼 간 자리입니다.</li>
+<li>결과를 점수가 아니라 저장소 <code>motion.x</code> 에 <strong>소수 그대로</strong> 넣습니다. 포물선으로 날아가는 투사체의 지금 x좌표입니다.</li>
+<li>둘째 줄(y)에는 여기에 <code>4 × arc × t × (1 − t)</code> 가 더해져 위로 볼록한 곡선이 됩니다. D4 방식으로는 긴 함수가 되었을 계산이 세 줄입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>data modify ... (append|insert|merge|prepend|set) compute ...</code>: 26.3 스냅숏 10 추가(확인: 위키 <code>/data</code> 문서). 써넣는 자료형은 <code>float</code> 식이면 float, <code>integer</code> 식이면 int 입니다(확인: 26.3 변경 기록).</li>
+</ul>
+<h3>2-3. 저장소 값으로 거리 구하기</h3>
+<p><strong>원본: 커맨드 대소동 (26.3 버전 코드)</strong> — 데이터팩 <code>data/map_r6/function/multi/impl/ln/dive_commit.mcfunction</code> (41줄 중 3~4번째 줄)</p>
+<pre><code>$execute store result score #p$(sid)_dh map_r6 run compute default float {type:&quot;sub&quot;,left:{type:&quot;storage&quot;,storage:&quot;map_r6:p$(sid)_ln&quot;,path:&quot;p[1]&quot;},right:{type:&quot;storage&quot;,storage:&quot;map_r6:p$(sid)_m&quot;,path:&quot;bpos[1]&quot;}} 10000
+$execute store result score #p$(sid)_h map_r6 run compute default float {type:&quot;length&quot;,inputs:[{type:&quot;sub&quot;,left:{type:&quot;storage&quot;,storage:&quot;map_r6:p$(sid)_m&quot;,path:&quot;bpos[0]&quot;},right:{type:&quot;storage&quot;,storage:&quot;map_r6:p$(sid)_ln&quot;,path:&quot;p[0]&quot;}},{type:&quot;sub&quot;,left:{type:&quot;storage&quot;,storage:&quot;map_r6:p$(sid)_m&quot;,path:&quot;bpos[2]&quot;},right:{type:&quot;storage&quot;,storage:&quot;map_r6:p$(sid)_ln&quot;,path:&quot;p[2]&quot;}}]} 10000
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 두 저장소에 든 좌표의 y 성분(<code>p[1]</code>, <code>bpos[1]</code>)을 읽어 높이 차이를 구하고 10000배 해서 점수로 받습니다. <code>$(sid)</code> 는 F15에서 배운 플레이어 번호(E9·F16의 인용에서도 본 것)입니다.</li>
+<li>둘째 줄: x 차이와 z 차이를 <code>length</code> 에 넣었습니다. <code>√(dx² + dz²)</code>, 곧 <strong>수평 거리</strong>입니다.</li>
+<li>이 맵은 <code>type</code> 을 <code>&quot;sub&quot;</code>, <code>&quot;storage&quot;</code> 처럼 <code>minecraft:</code> 없이 적었습니다. 생략해도 된다는 뜻입니다(위키에도 생략 가능하다고 적혀 있음, 확인). 이 수업에서는 붙여 씁니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>length</code>·<code>sub</code>·<code>storage</code> 는 위키 Number provider 문서의 표에 있습니다(확인). <code>storage</code> 에는 값이 없을 때 쓸 <code>fallback</code>(기본 0)을 더 적을 수 있습니다(확인). 26.4 실행은 미확인입니다.</li>
+</ul>
+<h3>2-4. 식 파일과 개체 맥락</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_menu</code> 팩 <code>data/gunmenu/context_float_provider/cursor_x.json</code> (전체)</p>
+<pre><code>{&quot;type&quot;: &quot;minecraft:sub&quot;, &quot;left&quot;: {&quot;type&quot;: &quot;minecraft:div&quot;, &quot;left&quot;: {&quot;type&quot;: &quot;minecraft:from_int&quot;, &quot;input&quot;: {&quot;type&quot;: &quot;minecraft:score&quot;, &quot;score&quot;: &quot;gm_x&quot;, &quot;target&quot;: {&quot;type&quot;: &quot;minecraft:context&quot;, &quot;target&quot;: &quot;target_entity&quot;}}}, &quot;right&quot;: 18782.608695652176}, &quot;right&quot;: -0.06814814814814814}
+</code></pre>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_menu</code> 팩 <code>data/gunmenu/function/cursor/draw.mcfunction</code> (6줄 중 4번째 줄)</p>
+<pre><code>data modify entity @s transformation.translation[0] set compute entity @s float gunmenu:cursor_x
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>식 파일: &quot;맥락 개체의 <code>gm_x</code> 점수를 실수로 바꿔(<code>from_int</code>) 18782.6… 으로 나누고, 거기서 −0.068… 을 뺀다&quot;입니다. 점수로 된 커서 위치를 화면 위의 실수 좌표로 바꾸는 식입니다.</li>
+<li>쓰는 쪽: 맥락을 <code>entity @s</code> 로 주었으므로 식 안의 <code>target_entity</code> 는 <code>@s</code>(커서 디스플레이)입니다. 결과를 그 개체의 <code>transformation.translation[0]</code> 에 바로 써넣습니다.</li>
+<li>E9에서 배운 <code>execute store result entity @s ... float 0.0001 run scoreboard players get ...</code> 로도 되는 일입니다. 나눗셈과 뺄셈이 섞이면 식 파일 쪽이 읽기 쉽습니다.</li>
+<li>같은 폴더의 <code>cursor_y.json</code> 이 y좌표를 같은 방법으로 구합니다. 이 맵의 식 파일은 이 두 개가 전부입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>context_float_provider</code> 폴더: 26.3에서 숫자 제공자가 등록 파일이 되면서 생겼고, 프리릴리스 1에서 정수용(<code>context_int_provider</code>)과 실수용으로 나뉘었습니다(확인: 위키 Number provider 문서). <code>score</code> 가 정수 식 전용이라 <code>from_int</code> 로 감싼다는 점도 확인했습니다(확인).</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p><code>f_lab</code> 팩에 <code>calc</code> 묶음을 더합니다. 채팅에서 식을 몇 개 계산해 보고, &quot;찍어 둔 자리까지의 거리&quot;를 식 파일로 구하고, 점수에 따라 길이가 변하는 막대를 만듭니다.</p>
+<p><strong>1단계. 채팅에서 계산해 보기.</strong> 한 줄씩 입력합니다.</p>
+<pre><code>/compute default float {type:&quot;minecraft:add&quot;,inputs:[1.5,2.25]}
+/compute default float {type:&quot;minecraft:add&quot;,inputs:[1.5,2.25]} 100
+/compute default float {type:&quot;minecraft:div&quot;,left:1.0,right:3.0} 1000
+/compute default float {type:&quot;minecraft:length&quot;,inputs:[3.0,4.0]} 10
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 결과가 차례로 3, 375, 333, 50 입니다(1.5 + 2.25 = 3.75 → 내림 3 / 375 / 0.333… × 1000 → 333 / √(9+16) = 5 → 50).</li>
+<li>채팅에 보이는 문장의 모양은 미확인입니다. 숫자만 확인합니다. 문장으로 알기 어려우면 아래처럼 점수로 받아 봅니다.</li>
+</ul>
+<pre><code>/execute store result score #r lab run compute default float {type:&quot;minecraft:div&quot;,left:1.0,right:3.0} 1000
+/scoreboard players get #r lab
+</code></pre>
+<p><strong>2단계. 소수 그대로 저장소에.</strong></p>
+<pre><code>/data modify storage lab:calc out set compute default float {type:&quot;minecraft:div&quot;,left:1.0,right:3.0}
+/data get storage lab:calc out
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>0.33333334f</code> 근처의 소수가 나옵니다. 끝의 <code>f</code> 는 float 라는 표시입니다(<code>float</code> 식의 결과는 float 로 써넣습니다).</li>
+</ul>
+<p><strong>3단계. 점수와 저장소를 식에 넣기.</strong></p>
+<pre><code>/scoreboard players set #a lab 7
+/data modify storage lab:calc k set value 2.5d
+/compute default float {type:&quot;minecraft:mul&quot;,inputs:[{type:&quot;minecraft:from_int&quot;,input:{type:&quot;minecraft:score&quot;,target:{type:&quot;minecraft:fixed&quot;,name:&quot;#a&quot;},score:&quot;lab&quot;}},{type:&quot;minecraft:storage&quot;,storage:&quot;lab:calc&quot;,path:&quot;k&quot;}]} 10
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 175 가 나옵니다(7 × 2.5 = 17.5 → 10배).</li>
+<li><code>from_int</code> 를 빼고 <code>score</code> 묶음을 바로 넣으면 오류가 납니다. <code>score</code> 는 정수 식이기 때문입니다.</li>
+</ul>
+<p><strong>4단계. 식 파일: 찍어 둔 자리까지의 거리.</strong></p>
+<p><code>f_lab/data/lab/context_float_provider/calc/dist.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:length&quot;,
+  &quot;inputs&quot;: [
+    { &quot;type&quot;: &quot;minecraft:sub&quot;,
+      &quot;left&quot;:  { &quot;type&quot;: &quot;minecraft:storage&quot;, &quot;storage&quot;: &quot;lab:calc&quot;, &quot;path&quot;: &quot;q[0]&quot; },
+      &quot;right&quot;: { &quot;type&quot;: &quot;minecraft:storage&quot;, &quot;storage&quot;: &quot;lab:calc&quot;, &quot;path&quot;: &quot;p[0]&quot; } },
+    { &quot;type&quot;: &quot;minecraft:sub&quot;,
+      &quot;left&quot;:  { &quot;type&quot;: &quot;minecraft:storage&quot;, &quot;storage&quot;: &quot;lab:calc&quot;, &quot;path&quot;: &quot;q[1]&quot; },
+      &quot;right&quot;: { &quot;type&quot;: &quot;minecraft:storage&quot;, &quot;storage&quot;: &quot;lab:calc&quot;, &quot;path&quot;: &quot;p[1]&quot; } },
+    { &quot;type&quot;: &quot;minecraft:sub&quot;,
+      &quot;left&quot;:  { &quot;type&quot;: &quot;minecraft:storage&quot;, &quot;storage&quot;: &quot;lab:calc&quot;, &quot;path&quot;: &quot;q[2]&quot; },
+      &quot;right&quot;: { &quot;type&quot;: &quot;minecraft:storage&quot;, &quot;storage&quot;: &quot;lab:calc&quot;, &quot;path&quot;: &quot;p[2]&quot; } }
+  ]
+}
+</code></pre>
+<p><code>lab/function/calc/mark.mcfunction</code> — 플레이어가 실행합니다. 지금 자리를 <code>p</code> 에 찍어 둡니다.</p>
+<pre><code>data modify storage lab:calc p set from entity @s Pos
+tag @s add lab.calc
+tellraw @s {text:&quot;이 자리를 찍었습니다.&quot;,color:&quot;green&quot;}
+</code></pre>
+<p><code>lab/function/calc/show.mcfunction</code> — 플레이어가 실행합니다.</p>
+<pre><code>data modify storage lab:calc q set from entity @s Pos
+execute store result score #dist lab run compute default float lab:calc/dist 100
+scoreboard players operation #dist_m lab = #dist lab
+scoreboard players operation #dist_m lab /= #100 lab
+title @s actionbar [{text:&quot;찍은 자리까지 &quot;,color:&quot;gray&quot;},{score:{name:&quot;#dist_m&quot;,objective:&quot;lab&quot;},color:&quot;yellow&quot;},{text:&quot;칸 (100배 값 &quot;},{score:{name:&quot;#dist&quot;,objective:&quot;lab&quot;}},{text:&quot;)&quot;}]
+</code></pre>
+<p><code>load.mcfunction</code> 에 추가합니다.</p>
+<pre><code>scoreboard players set #100 lab 100
+scoreboard objectives add lab.val dummy
+</code></pre>
+<p><code>tick.mcfunction</code> 끝에 추가합니다.</p>
+<pre><code>execute as @a[tag=lab.calc] run function lab:calc/show
+</code></pre>
+<p><strong>5단계. 실행 (거리).</strong> <code>/reload</code> 한 뒤 <code>/function lab:calc/mark</code> 를 입력하고 걸어 다닙니다. (F6의 HUD나 F17의 액션바가 켜져 있으면 겹치므로 꺼 둡니다.)</p>
+<ul>
+<li>이렇게 보이면 성공 ①: 액션바에 <code>찍은 자리까지 0칸 (100배 값 0)</code> 이 보이고, 걸어가면 숫자가 늘어납니다.</li>
+<li>이렇게 보이면 성공 ②: 찍은 자리에서 정확히 동쪽으로 3칸, 남쪽으로 4칸 간 자리에서 <code>5칸 (100배 값 500)</code> 근처가 나옵니다. 제곱근이 계산된 것입니다.</li>
+<li>이렇게 보이면 성공 ③: 블록을 쌓아 위로 올라가도 숫자가 늘어납니다(y 차이도 식에 넣었습니다).</li>
+<li>자동 완성에 <code>lab:calc/dist</code> 가 보이지 않거나 오류가 나면 식 파일의 오타입니다. 로그(F10)를 봅니다.</li>
+<li>끄려면 <code>/tag @s remove lab.calc</code> 입니다.</li>
+</ul>
+<p><strong>6단계. 개체 맥락: 점수만큼 긴 막대.</strong></p>
+<p><code>f_lab/data/lab/context_float_provider/calc/bar.json</code> — 맥락 개체의 <code>lab.val</code> 점수 ÷ 10.</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:div&quot;,
+  &quot;left&quot;: {
+    &quot;type&quot;: &quot;minecraft:from_int&quot;,
+    &quot;input&quot;: {
+      &quot;type&quot;: &quot;minecraft:score&quot;,
+      &quot;target&quot;: { &quot;type&quot;: &quot;minecraft:context&quot;, &quot;target&quot;: &quot;target_entity&quot; },
+      &quot;score&quot;: &quot;lab.val&quot;
+    }
+  },
+  &quot;right&quot;: 10.0
+}
+</code></pre>
+<p><code>lab/function/calc/bar.mcfunction</code> — 실행자는 막대(블록 디스플레이)입니다.</p>
+<pre><code>data modify entity @s transformation.scale[0] set compute entity @s float lab:calc/bar
+</code></pre>
+<p><code>tick.mcfunction</code> 끝에 추가합니다.</p>
+<pre><code>execute as @e[type=minecraft:block_display,tag=lab.bar] run function lab:calc/bar
+</code></pre>
+<p><code>/reload</code> 한 뒤 입력합니다.</p>
+<pre><code>/summon minecraft:block_display ~ ~1 ~2 {Tags:[&quot;lab.bar&quot;],block_state:{Name:&quot;minecraft:red_concrete&quot;},transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,0.2f,0.2f],right_rotation:[0f,0f,0f,1f]}}
+/scoreboard players set @e[tag=lab.bar] lab.val 25
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공 ①: 빨간 막대의 길이가 2.5칸이 됩니다. <code>/scoreboard players set @e[tag=lab.bar] lab.val 7</code> 로 바꾸면 0.7칸으로 줄어듭니다.</li>
+<li>이렇게 보이면 성공 ②: <code>/data get entity @n[tag=lab.bar] transformation.scale</code> 의 첫 숫자가 <code>0.7f</code> 입니다.</li>
+<li>막대가 변하지 않으면 6장의 &quot;써넣는 자료형&quot; 메모를 보고, E9의 방법(<code>execute store result entity @s transformation.scale[0] float 0.1 run scoreboard players get @s lab.val</code>)으로 바꿉니다.</li>
+<li>지울 때는 <code>/kill @e[tag=lab.bar]</code> 입니다.</li>
+</ul>
+<p><strong>7단계. 매크로와 함께.</strong></p>
+<p><code>lab/function/calc/area.mcfunction</code>:</p>
+<pre><code>$execute store result score #area lab run compute default float {type:&quot;minecraft:mul&quot;,inputs:[3.14159,$(r),$(r)]} 100
+tellraw @s [{text:&quot;넓이의 100배: &quot;,color:&quot;gray&quot;},{score:{name:&quot;#area&quot;,objective:&quot;lab&quot;},color:&quot;yellow&quot;}]
+</code></pre>
+<ul>
+<li><code>/function lab:calc/area {r:2.5}</code> 를 입력합니다.</li>
+<li>이렇게 보이면 성공: <code>넓이의 100배: 1963</code> 이 나옵니다(3.14159 × 2.5 × 2.5 = 19.63…).</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li>F12 <code>arena</code> 의 보스 체력 막대는 <code>#boss_hp × 10 ÷ #boss_max</code> 를 정수로 계산해 10칸으로 보여 줍니다. <code>arena</code> 팩에 식 파일을 만들어 &quot;체력 비율 × 100&quot;을 <code>compute</code> 로 구하고 HUD 에 <code>73%</code> 처럼 보여 보세요. <code>#boss_hp</code> 와 <code>#boss_max</code> 는 가짜 플레이어이므로 <code>target</code> 을 <code>fixed</code> 로 적습니다.</li>
+<li>4단계의 식에서 y 차이를 빼 &quot;수평 거리&quot;만 구하는 <code>calc/flat.json</code> 을 만들고, 액션바에 두 값을 나란히 보여 보세요.</li>
+<li>2-2의 식 <code>s + (e − s) × (age ÷ life)</code> 를 그대로 써서, marker 두 개 사이를 3초에 걸쳐 오가는 블록 디스플레이를 만들어 보세요. <code>age</code> 는 매 틱 1씩 오르는 점수(<code>from_int</code> + <code>score</code>), <code>life</code> 는 60, <code>s</code> 와 <code>e</code> 는 저장소에 넣어 둔 좌표입니다. 결과를 저장소에 <code>set compute</code> 로 넣고, 그 값을 매크로로 <code>tp</code> 에 끼웁니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li><code>compute default float {type:&quot;minecraft:div&quot;,left:7.0,right:2.0}</code> 의 결과값은 얼마이고, 3.5를 잃지 않으려면 어떻게 합니까?
+<ul>
+<li>정답: 3입니다(내림). 끝에 배율을 적어 <code>... 10</code> 으로 35를 받거나, <code>data modify ... set compute</code> 로 소수 그대로 저장소에 넣습니다.</li>
+</ul>
+</li>
+<li>식 안에 <code>{type:&quot;minecraft:score&quot;, ...}</code> 를 바로 넣으면 안 되는 이유와 고치는 방법을 쓰십시오.
+<ul>
+<li>정답: <code>score</code> 는 정수 식이기 때문입니다. <code>{type:&quot;minecraft:from_int&quot;,input:{type:&quot;minecraft:score&quot;, ...}}</code> 로 감쌉니다.</li>
+</ul>
+</li>
+<li><code>compute entity @s float lab:calc/bar</code> 에서 <code>entity @s</code> 는 식에 어떤 영향을 줍니까?
+<ul>
+<li>정답: 식 안에서 <code>{type:&quot;minecraft:context&quot;,target:&quot;target_entity&quot;}</code> 가 가리키는 개체를 정합니다. 여기서는 <code>@s</code> 의 점수를 읽게 됩니다.</li>
+</ul>
+</li>
+<li>돈이나 타이머처럼 1씩 오르내리는 값에는 <code>compute</code> 를 쓰지 않는 편이 낫습니다. 이유는 무엇입니까?
+<ul>
+<li>정답: 정수 점수 연산으로 충분하고, 그쪽이 모든 버전에서 통하며 읽기도 쉽기 때문입니다. <code>compute</code> 는 소수 곱셈·나눗셈·거리처럼 점수로 번거로운 계산에 씁니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li><strong>쓸 수 있는 버전:</strong> <code>compute</code> 와 <code>data modify ... compute</code> 는 26.3 스냅숏 10에서 추가되었습니다(확인: 위키 <code>/compute</code>, <code>/data</code> 문서). 26.2 이하에서는 쓸 수 없습니다. 26.3 프리릴리스 1에서 <code>compute &lt;맥락&gt; float &lt;식&gt; [&lt;배율&gt;]</code> / <code>compute &lt;맥락&gt; integer &lt;식&gt;</code> 으로 나뉘었습니다(확인). 26.3 스냅숏 시기의 옛 문법으로 쓴 글이 인터넷에 있을 수 있습니다.</li>
+<li><strong>26.4:</strong> 변경 기록에 <code>compute</code> 와 숫자 제공자의 문법 변경은 없습니다(확인). 달라진 점은 &quot;식에 검증 오류가 있으면 그 명령어가 든 함수가 아예 불러와지지 않는다&quot;는 것입니다(확인: 26.4 변경 기록). 오타가 있으면 함수가 통째로 빠지므로 로그(F10)를 봅니다. 3장의 내용을 26.4에서 직접 실행해 보지는 못했습니다(미확인).</li>
+<li><strong>권한:</strong> <code>compute</code> 는 권한 수준 2입니다(확인). 함수 안에서 쓰는 데 문제없습니다.</li>
+<li><strong>결과값:</strong> 실수 식의 결과는 배율을 곱한 뒤 내림한 정수입니다(확인). 음수의 내림은 더 작은 쪽입니다(−0.5 → −1).</li>
+<li><strong>채팅 출력:</strong> 식 파일 이름으로 계산하면 이름과 결과를, 내림으로 값이 바뀌었으면 원래 소수도 함께 보여 준다고 위키에 적혀 있습니다(확인). 정확한 문장은 미확인입니다.</li>
+<li><strong>써넣는 자료형:</strong> <code>set compute ... float</code> 는 float 값을, <code>set compute ... integer</code> 는 int 값을 써넣습니다(확인: 26.3 변경 기록 &quot;결과를 정수 또는 float 태그로 준다&quot;). 구라스마스가 <code>transformation.translation[0]</code>(float 칸)에 바로 써넣는 것과 맞습니다. double 칸(<code>Pos</code>, <code>Motion</code> 등)에 넣을 때 어떻게 되는지는 미확인이므로, 그런 칸에는 E9의 <code>execute store result entity ... double</code> 을 씁니다.</li>
+<li><strong>식의 종류:</strong> <code>add</code>·<code>mul</code>·<code>min</code>·<code>max</code>·<code>avg</code>(목록 <code>inputs</code>), <code>sub</code>·<code>div</code>·<code>mod</code>(<code>left</code>, <code>right</code>), <code>length</code>(<code>inputs</code>), <code>from_int</code>·<code>sqrt</code>·<code>abs</code>·<code>round</code>·<code>floor</code>·<code>sin</code>·<code>cos</code>(<code>input</code>), <code>storage</code>(<code>storage</code>, <code>path</code>, <code>fallback</code>), <code>score</code>(<code>target</code>, <code>score</code>, <code>fallback</code> — 정수 식 전용) — 위키 Number provider 문서의 표에서 확인했습니다(확인). 이 수업에서 실제로 쓴 것은 1-3의 표에 있는 것뿐입니다.</li>
+<li><strong>옛 이름:</strong> 26.3 스냅숏에서는 <code>add</code>·<code>mul</code> 이 <code>sum</code>·<code>product</code> 였습니다(확인). 지금은 쓰지 않습니다.</li>
+<li><strong><code>storage</code> 가 읽을 수 있는 자료형:</strong> 위키에 없습니다(미확인). 교재는 <code>Pos</code> 에서 복사한 double 값을 읽습니다(3장도 같음).</li>
+<li><strong><code>type</code> 의 <code>minecraft:</code> 생략:</strong> 커맨드 대소동이 생략해 씁니다(26.3). 위키에도 생략 가능하다고 적혀 있습니다(확인).</li>
+<li><strong>식 안의 숫자:</strong> 식 자리에 <code>1.5</code> 나 <code>10000</code> 처럼 맨숫자를 적는 것은 교재 세 맵이 26.3에서 쓰는 모양입니다. 위키 문서에는 상수를 <code>{type:&quot;minecraft:constant&quot;,value:1.5}</code> 로 적는 유형만 올라 있고 맨숫자가 된다는 문장은 없습니다(미확인). 3장에서 맨숫자가 오류를 내면 그 자리를 <code>{type:&quot;minecraft:constant&quot;,value:1.5}</code> 꼴로 바꿉니다. 이 수업에서는 <code>3.0</code> 처럼 소수로 적었습니다.</li>
+<li><strong>맥락:</strong> <code>default</code> 는 실행 위치와 실행자(<code>this</code>)를 주고, <code>entity &lt;대상&gt;</code> 은 거기에 <code>target_entity</code> 를 더합니다(확인: 위키 <code>/compute</code> 문서). <code>default</code> 맥락에서 <code>target_entity</code> 를 읽으려 하면 어떻게 되는지는 미확인입니다(이 수업은 쓰지 않습니다).</li>
+<li><strong><code>block &lt;좌표&gt;</code> 맥락, <code>integer</code> 식, <code>enchantment_level</code> 등:</strong> 이 수업에서 다루지 않습니다. 26.4부터 <code>entity</code> 맥락에서 <code>enchantment_level</code> 을 쓰면 오류입니다(확인).</li>
+<li>식 파일을 고친 뒤에는 <code>/reload</code> 가 필요합니다(데이터팩 파일의 공통 규칙, C1).</li>
+</ul>
+<nav class="bottom"><a href="F17.html">← F17</a><a href="index.html">목차</a><span></span></nav></main></body></html>

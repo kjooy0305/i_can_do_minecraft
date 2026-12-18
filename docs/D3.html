@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D3 전리품 표와 아이템 컴포넌트</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="D2.html">← D2</a><a href="index.html">목차</a><a href="D4.html">D4 →</a></nav><h1>D3 전리품 표와 아이템 컴포넌트</h1>
+<ul>
+<li>구간: D. 데이터팩 심화 + 리소스팩</li>
+<li>교재: 디멘션 컴프레서 (원본 26.2)</li>
+<li>이번에 새로 배우는 것: 아이템 컴포넌트 표기(<code>아이템[컴포넌트=값]</code>)와 <code>custom_name</code>, <code>lore</code>, <code>custom_data</code>, <code>enchantments</code>, <code>enchantment_glint_override</code>, <code>tool</code>, <code>can_break</code>, 전리품 표 파일(<code>data/&lt;네임스페이스&gt;/loot_table/*.json</code>), <code>loot give|spawn ... loot &lt;표&gt;</code>, <code>item replace ... with|from</code>, <code>execute if items</code>, 아이템 조건(<code>*[custom_data~{...}]</code>), <code>clear</code>, (보충) 컴포넌트 <code>item_name</code>·<code>max_stack_size</code>·<code>unbreakable</code>·<code>tooltip_display</code>, 기본 컴포넌트 지우기 <code>!이름</code></li>
+<li>미리 알아야 하는 것: D1(실습 팩, <code>#wood dc.mat</code>), A3(<code>give</code>, <code>gamemode</code>, <code>effect</code>), B3(<code>execute as/if/unless</code>), C3(NBT 표기)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 아이템 = 종류 + 개수 + 컴포넌트</h3>
+<p>아이템 하나는 종류(<code>minecraft:stick</code>), 개수, 그리고 <strong>컴포넌트</strong>(부가 정보) 묶음으로 되어 있습니다. 이름, 설명, 마법 부여, 캐는 속도 같은 것이 모두 컴포넌트입니다. 명령어에서는 아이템 이름 뒤 대괄호 안에 <code>컴포넌트=값</code> 을 쉼표로 이어 씁니다.</p>
+<pre><code>give @s stick[custom_name={text:&quot;나무꾼의 막대기&quot;,color:&quot;gold&quot;},enchantment_glint_override=true]
+</code></pre>
+<p>이번 회에 쓰는 컴포넌트:</p>
+<table>
+<thead>
+<tr>
+<th>컴포넌트</th>
+<th>값</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>custom_name</code></td>
+<td>글자(<code>{text:&quot;...&quot;}</code>)</td>
+<td>아이템 이름. 기본은 기울임꼴이라 <code>italic:false</code> 를 넣어 끕니다</td>
+</tr>
+<tr>
+<td><code>lore</code></td>
+<td>글자의 목록</td>
+<td>이름 아래 설명 줄</td>
+</tr>
+<tr>
+<td><code>custom_data</code></td>
+<td>아무 NBT</td>
+<td>게임은 쓰지 않는 &quot;내 표식&quot;. 명령어로 이 아이템을 알아보는 데 씀</td>
+</tr>
+<tr>
+<td><code>enchantments</code></td>
+<td><code>{sharpness:3}</code></td>
+<td>마법 부여와 단계</td>
+</tr>
+<tr>
+<td><code>enchantment_glint_override</code></td>
+<td><code>true</code>/<code>false</code></td>
+<td>마법 부여 반짝임을 강제로 켜거나 끔</td>
+</tr>
+<tr>
+<td><code>tool</code></td>
+<td><code>{rules:[...]}</code></td>
+<td>어떤 블록을 얼마나 빨리 캐는지</td>
+</tr>
+<tr>
+<td><code>can_break</code></td>
+<td><code>{blocks:[...]}</code></td>
+<td>모험 모드에서 부술 수 있는 블록</td>
+</tr>
+</tbody>
+</table>
+<p>(<code>item_model</code>, <code>custom_model_data</code> 는 겉모습을 바꾸는 컴포넌트로 D6에서 배웁니다.)</p>
+<h3>1-2. 전리품 표</h3>
+<p>같은 아이템을 여러 곳에서 주려면 긴 컴포넌트를 매번 쓰기 번거롭습니다. <strong>전리품 표</strong>(loot table)는 &quot;어떤 아이템을 어떻게 만들어 줄지&quot;를 JSON 파일로 적어 둔 것입니다. 원래는 몹이 떨어뜨리는 물건이나 상자 내용물을 정하는 데 쓰지만, 맵에서는 &quot;아이템 설계도&quot;로 많이 씁니다.</p>
+<pre><code>data/dc/loot_table/tool.json   →   dc:tool
+</code></pre>
+<p>구조: 표 → <code>pools</code>(뽑기 통들) → 통마다 <code>rolls</code>(몇 번 뽑을지)와 <code>entries</code>(후보들) → 후보마다 아이템과, 그 아이템을 가공하는 <strong>아이템 수정자</strong> 목록. 후보가 여럿이면 <code>weight</code>(가중치)에 따라 무작위로 뽑힙니다.</p>
+<p>표를 쓰는 명령어:</p>
+<pre><code>loot give &lt;플레이어&gt; loot &lt;표 이름&gt;
+loot spawn &lt;좌표&gt; loot &lt;표 이름&gt;
+</code></pre>
+<p><code>give</code> 는 인벤토리에 넣고, <code>spawn</code> 은 그 좌표에 아이템을 떨어뜨립니다.</p>
+<h3>1-3. 아이템을 칸에 직접 넣기와 알아보기</h3>
+<pre><code>item replace entity &lt;대상&gt; &lt;칸&gt; with &lt;아이템&gt; [개수]
+item replace entity &lt;대상&gt; &lt;칸&gt; from block &lt;좌표&gt; &lt;칸&gt;
+execute if items entity &lt;대상&gt; &lt;칸&gt; &lt;아이템 조건&gt; run ...
+clear &lt;대상&gt; &lt;아이템 조건&gt;
+</code></pre>
+<ul>
+<li>칸 이름: <code>weapon.mainhand</code>(주 손), <code>weapon.offhand</code>(보조 손), <code>armor.head</code>·<code>armor.chest</code>·<code>armor.legs</code>·<code>armor.feet</code>, <code>hotbar.0</code>~<code>hotbar.8</code>, <code>container.0</code>~(플레이어는 인벤토리 전체, 상자는 상자 칸). <code>container.*</code> 는 &quot;그 범위 전부&quot;입니다.</li>
+<li>아이템 조건: <code>minecraft:apple</code> 은 사과, <code>*</code> 는 아무 아이템. 뒤에 <code>[custom_data~{dc_tool:{}}]</code> 를 붙이면 &quot;custom_data 안에 dc_tool 이 들어 있는 것&quot;만 고릅니다. <code>~</code> 는 &quot;이 내용을 포함하면&quot;이라는 뜻입니다.</li>
+<li><code>clear</code> 는 조건에 맞는 아이템을 인벤토리에서 지웁니다.</li>
+</ul>
+<h3>1-4. 보충: 자주 쓰는 컴포넌트 넷과 기본값 지우기</h3>
+<p>맵 제작자들이 거의 매번 쓰는 컴포넌트 네 개를 더 알아 둡니다.</p>
+<table>
+<thead>
+<tr>
+<th>컴포넌트</th>
+<th>값</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>item_name</code></td>
+<td>글자 조각</td>
+<td>아이템의 <strong>기본 이름</strong>을 바꿉니다. <code>custom_name</code> 과 달리 기울어지지 않고, 모루로 지울 수 없습니다. 둘 다 있으면 <code>custom_name</code> 이 보입니다.</td>
+</tr>
+<tr>
+<td><code>max_stack_size</code></td>
+<td>1~99</td>
+<td>한 칸에 겹쳐지는 최대 개수. 내구도가 있는 아이템(<code>max_damage</code> 가 있는 것)에는 2 이상을 줄 수 없습니다.</td>
+</tr>
+<tr>
+<td><code>unbreakable</code></td>
+<td><code>{}</code></td>
+<td>내구도가 닳지 않습니다. 값은 빈 <code>{}</code> 입니다.</td>
+</tr>
+<tr>
+<td><code>tooltip_display</code></td>
+<td><code>{hide_tooltip:true}</code> 또는 <code>{hidden_components:[...]}</code></td>
+<td>마우스를 올렸을 때 나오는 설명 상자를 통째로 숨기거나, 적어 준 컴포넌트의 줄만 숨깁니다.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>기본 컴포넌트 지우기:</strong> 아이템 종류마다 처음부터 붙어 있는 컴포넌트가 있습니다(다이아몬드 곡괭이의 <code>max_damage</code>, 사과의 <code>food</code> 등). 이름 앞에 <code>!</code> 를 붙이면 그 컴포넌트를 <strong>뗀</strong> 아이템이 됩니다. 사과에는 <code>food</code>(허기 회복량)와 <code>consumable</code>(먹는 동작)이 함께 붙어 있어 둘 다 뗍니다. 검의 공격력·공격 속도 줄은 <code>attribute_modifiers</code> 라는 기본 컴포넌트가 만듭니다(D8에서 배움). 지금은 이름만 적어 숨깁니다.</p>
+<pre><code>/give @s diamond_pickaxe[!max_damage,max_stack_size=16,item_name={text:&quot;겹쳐지는 곡괭이&quot;}]
+/give @s apple[!food,!consumable,item_name={text:&quot;먹을 수 없는 사과&quot;,color:&quot;red&quot;}]
+/give @s iron_sword[unbreakable={},tooltip_display={hidden_components:[&quot;unbreakable&quot;,&quot;attribute_modifiers&quot;]}]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 첫째는 곡괭이가 한 칸에 16개까지 겹쳐지고 내구도 막대가 없습니다. 둘째는 오른쪽 클릭을 길게 해도 먹지 않습니다. 셋째는 설명 상자에 &quot;부서지지 않음&quot;과 공격력 줄이 안 보입니다.</li>
+</ul>
+<p><strong>한 줄로 알아 두기</strong>(실습에서는 쓰지 않습니다):</p>
+<ul>
+<li><code>loot replace entity &lt;대상&gt; &lt;칸&gt; loot &lt;표&gt;</code>: 전리품 표에서 뽑은 것을 인벤토리 빈 곳이 아니라 <strong>정해진 칸</strong>에 넣습니다.</li>
+<li><code>loot ... mine &lt;좌표&gt; &lt;도구&gt;</code>: 표 이름 대신 &quot;그 좌표의 블록을 이 도구로 캤을 때 나올 것&quot;을 뽑습니다. 26.3 교재 맵 커맨드 대소동의 <code>data/map_r6/function/doom/vx_init.mcfunction</code> 에 <code>loot replace entity @s contents mine ~ ~ ~ minecraft:netherite_pickaxe[minecraft:enchantments={&quot;minecraft:silk_touch&quot;:1}]</code> 줄이 있습니다(발밑 블록을 섬세한 손길 곡괭이로 캔 결과를 넣음).</li>
+<li>칸 이름 <code>contents</code>: 아이템 하나만 담는 개체(D5의 <code>item_display</code>, 떨어진 아이템, 액자)의 그 한 칸입니다.</li>
+</ul>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 전리품 표 한 개</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/loot_table/trial_exit.json</code> (가운데 부분)</p>
+<pre><code>          &quot;type&quot;: &quot;item&quot;,
+          &quot;name&quot;: &quot;paper&quot;,
+          &quot;functions&quot;: [
+            {
+              &quot;function&quot;: &quot;set_components&quot;,
+              &quot;components&quot;: {
+                &quot;custom_data&quot;: { &quot;trial_exit&quot;: {} },
+                &quot;item_model&quot;: &quot;nether_star&quot;,
+                &quot;custom_name&quot;: &quot;§c§l시련 포기&quot;,
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>후보는 종이(<code>paper</code>) 하나입니다.</li>
+<li><code>functions</code> 가 아이템 수정자 목록이고, <code>set_components</code> 는 &quot;컴포넌트를 이렇게 정하라&quot;는 수정자입니다.</li>
+<li><code>custom_data</code> 에 <code>trial_exit</code> 이라는 표식을 넣었습니다. 값은 빈 <code>{}</code> 여도 됩니다. 있는지만 보면 되기 때문입니다.</li>
+<li><code>item_model</code> 은 겉모습을 네더의 별로 바꿉니다(D6). 종이인데 별처럼 보입니다.</li>
+<li><code>custom_name</code> 의 <code>§c§l</code> 은 옛 방식 색 기호입니다(<code>§c</code> 빨강, <code>§l</code> 굵게). 지금도 표시되지만, 26.4 실습에서는 <code>{&quot;text&quot;:&quot;...&quot;,&quot;color&quot;:&quot;red&quot;,&quot;bold&quot;:true}</code> 처럼 씁니다.</li>
+<li>이 맵의 전리품 표 8개는 모두 이 모양입니다: &quot;종이 1장 + 표식 + 겉모습 + 이름·설명&quot;.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><strong>26.3에서 전리품 표의 키 이름이 바뀌었습니다.</strong> 후보의 <code>functions</code> → <code>modifier</code>, 수정자 안의 <code>function</code> → <code>type</code>, 조건 <code>conditions</code> → <code>condition</code>. 원본(26.2)은 옛 이름을 씁니다. (확인: 공식 위키의 26.3 Snapshot 4 변경 내역, &quot;Loot table&quot;, &quot;Item modifier&quot; 세 문서)</li>
+<li>26.4가 옛 이름(<code>functions</code>/<code>function</code>)으로 된 파일을 그대로 읽어 주는지는 확인하지 못했습니다. (미확인 — 직접 실행해 확인 필요) 3절은 새 이름으로 씁니다.</li>
+<li>폴더 <code>loot_table</code>(단수)은 1.21부터. <code>set_components</code> 와 컴포넌트 자체는 1.20.5부터입니다. 그 전에는 아이템 정보가 <code>tag:{display:{Name:...}}</code> 같은 NBT였습니다. (확인)</li>
+</ul>
+<h3>2-2. 표로 아이템 주기, 칸에서 칸으로 복사하기</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/trial/creation/compress_reward/unlock_start_stick.mcfunction</code></p>
+<pre><code>loot give @a[tag=player] loot minecraft:start_stick
+</code></pre>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/player/give_tool.mcfunction</code> (마지막 줄)</p>
+<pre><code>    run item replace entity @s weapon.mainhand from block 0 8 1 container.0
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: <code>start_stick</code> 표를 굴려 나온 아이템을 플레이어에게 줍니다.</li>
+<li>둘째 줄은 긴 명령어의 끝부분입니다(D2에서 배운 <code>\</code> 줄 잇기로 나뉜 줄). 좌표 0 8 1 에 있는 상자의 첫 칸(<code>container.0</code>)에 든 아이템을 플레이어의 주 손에 복사합니다.</li>
+<li>이 맵의 도구(막대기)는 강화 단계마다 이름·설명·속도가 달라집니다. 그래서 표를 쓰지 않고, 함수가 숨겨 둔 상자 안에 &quot;지금 단계의 도구&quot;를 만들어 두고 거기서 복사해 줍니다. 같은 함수의 앞 줄들은 &quot;인벤토리 어디에도 도구가 없을 때만&quot;이라는 조건입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>item replace ... from block</code> 문법은 1.17부터 있습니다. 26.3에서 칸을 고르는 방식이 &quot;칸 원본(slot source)&quot;으로 넓어졌지만, 26.3으로 만든 다른 교재 맵들도 <code>weapon.mainhand</code>, <code>hotbar.0</code> 같은 칸 이름을 그대로 쓰고 있습니다. (확인)</li>
+</ul>
+<h3>2-3. 표식으로 아이템 알아보기, 도구 속도</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/trial/exit_item/ticking.mcfunction</code></p>
+<pre><code>execute unless score #trial_id trial matches 5 as @a[tag=player] if items entity @s weapon.offhand *[custom_data~{trial_exit:{}}] run function trial/abandon
+</code></pre>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/const_def.mcfunction</code> (도구 0단계의 한 줄)</p>
+<pre><code>              { blocks: &quot;minecraft:oak_log&quot;, correct_for_drops: 1b, speed: 1.0f }\
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 보조 손에 <code>trial_exit</code> 표식이 있는 아이템을 든 사람이 있으면 시련 포기 함수를 실행합니다. 아이템 종류(<code>*</code>)는 따지지 않고 표식만 봅니다. &quot;F 키로 보조 손에 옮기면 발동&quot;하는 버튼이 됩니다.</li>
+<li>둘째 줄: <code>tool</code> 컴포넌트의 규칙 한 개입니다. &quot;참나무 원목을 캘 때 속도 1.0, 캐면 아이템이 정상적으로 떨어짐&quot;. 강화 단계가 오를수록 <code>speed</code> 가 큰 값으로 바뀝니다. 맨손의 캐는 속도가 1.0이므로 0단계 막대기는 맨손과 같습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>execute if items</code> 와 <code>*[custom_data~{...}]</code> 는 1.20.5부터입니다. (확인)</li>
+<li><code>tool</code> 컴포넌트는 1.20.5부터입니다. 지금 형식(<code>rules</code>, <code>default_mining_speed</code>, <code>damage_per_block</code>, <code>can_destroy_blocks_in_creative</code>)은 공식 위키로 확인했습니다. (확인) 항목별 추가 시점은 확인하지 못했습니다. (미확인)</li>
+</ul>
+<h3>2-4. 보충: 다른 맵의 <code>unbreakable</code>, <code>!컴포넌트</code></h3>
+<p><strong>원본: 잔디의 신 (26.2 버전 코드)</strong> — 명령 블록 (덤프의 81번째 줄)</p>
+<pre><code>execute if score money game matches 5000.. run item replace entity @a armor.legs with diamond_leggings[unbreakable={},custom_name={&quot;bold&quot;:true,&quot;color&quot;:&quot;light_purple&quot;,&quot;italic&quot;:false,&quot;text&quot;:&quot;신속한 잠행&quot;},enchantments={&quot;swift_sneak&quot;:2}] 1
+</code></pre>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun/data/gun/function/core/p/grip_fix.mcfunction</code> (둘째 줄의 앞부분. 한 줄이 길어 뒤는 줄였습니다)</p>
+<pre><code>execute unless items entity @s hotbar.0 minecraft:carrot_on_a_stick[minecraft:custom_data~{gun_grip:1b}] run item replace entity @s hotbar.0 with minecraft:carrot_on_a_stick[!minecraft:max_damage,!minecraft:damage,minecraft:max_stack_size=64,minecraft:item_model=&quot;gun:core/grip&quot;,minecraft:custom_data={gun_grip:1b},minecraft:tooltip_display={hide_tooltip:true},minecraft:item_name=&quot;&quot;,…
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>잔디의 신: 돈 점수가 5000 이상이면 모든 플레이어의 다리 칸에 다이아몬드 레깅스를 넣습니다. <code>unbreakable={}</code> 로 닳지 않게 하고, 이름과 마법(<code>swift_sneak</code> 2단계)을 붙였습니다. 컴포넌트 안의 열쇠에 큰따옴표를 붙인 표기(<code>&quot;bold&quot;:true</code>)도 같은 뜻입니다.</li>
+<li>구라스마스: 핫바 첫 칸에 표식(<code>gun_grip</code>) 달린 당근 낚싯대가 없으면 다시 넣습니다. 3절 4단계의 &quot;없으면 다시 지급&quot;과 같은 패턴입니다. 당근 낚싯대는 내구도가 있어 겹쳐지지 않는데, <code>!minecraft:max_damage</code> 와 <code>!minecraft:damage</code> 로 내구도 컴포넌트를 떼어 낸 뒤 <code>max_stack_size=64</code> 를 주었습니다. <code>tooltip_display={hide_tooltip:true}</code> 로 설명 상자를 없애고 <code>item_name=&quot;&quot;</code> 으로 이름도 비웠습니다. 플레이어에게 &quot;아이템&quot;이 아니라 총의 손잡이로만 보이게 하려는 것입니다.</li>
+<li>뒤에 줄인 부분에는 <code>attack_animation</code>, <code>interact_animation</code> 컴포넌트가 있습니다(팔 휘두르는 동작을 끔). 이 수업에서는 다루지 않습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>item_name</code>, <code>max_stack_size</code>, <code>unbreakable</code>, <code>!이름</code> 표기: 1.20.5의 컴포넌트 도입 때부터 있는 것으로 알고 있습니다(도입 버전은 미확인). 현재 형식(<code>item_name</code> 은 모루로 못 지우고 기울어지지 않음, <code>max_stack_size</code> 는 1~99이고 <code>max_damage</code> 와 함께 2 이상 불가, <code>unbreakable={}</code>, <code>아이템[!컴포넌트]</code>)은 위키 &quot;Data component format&quot; 문서로 확인했습니다. (확인)</li>
+<li><code>tooltip_display</code> 는 1.21.5부터입니다. 그 전에는 <code>unbreakable={show_in_tooltip:false}</code> 처럼 컴포넌트마다 숨김 값을 따로 썼습니다. (1.21.5 이전 형식은 기억에 의존 — 미확인)</li>
+<li><code>loot ... mine</code>, <code>loot replace entity</code> 형식은 위키 &quot;Commands/loot&quot; 문서의 현재 문법으로 확인했습니다. (확인) 칸 이름 <code>contents</code> 는 26.3 교재 맵이 쓰는 것으로 확인했고, 26.4 동작은 실행해 보지 못했습니다. (미확인)</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>D1의 <code>dclass</code> 팩에 이어서 만듭니다. (<code>pack.mcmeta</code> 는 형식 129)</p>
+<p><strong>1단계. 명령어로 컴포넌트 붙여 보기.</strong> 채팅에 입력합니다.</p>
+<pre><code>/give @s stick[custom_name={text:&quot;나무꾼의 막대기&quot;,color:&quot;gold&quot;,italic:false},lore=[{text:&quot;참나무 전용&quot;,color:&quot;gray&quot;,italic:false}],enchantment_glint_override=true]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 반짝이는 막대기가 들어오고, 마우스를 올리면 금색 이름과 회색 설명이 보입니다.</li>
+</ul>
+<pre><code>/give @s wooden_sword[enchantments={sharpness:3},custom_name={text:&quot;연습용 검&quot;,italic:false}]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: &quot;날카로움 III&quot;이 붙은 나무 검이 들어옵니다.</li>
+</ul>
+<p><strong>2단계. 전리품 표 파일.</strong> <code>dclass/data/dc/loot_table/tool.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:generic&quot;,
+  &quot;pools&quot;: [
+    {
+      &quot;rolls&quot;: 1,
+      &quot;entries&quot;: [
+        {
+          &quot;type&quot;: &quot;minecraft:item&quot;,
+          &quot;name&quot;: &quot;minecraft:stick&quot;,
+          &quot;modifier&quot;: [
+            {
+              &quot;type&quot;: &quot;minecraft:set_components&quot;,
+              &quot;components&quot;: {
+                &quot;minecraft:custom_name&quot;: { &quot;text&quot;: &quot;나무꾼의 막대기&quot;, &quot;color&quot;: &quot;gold&quot;, &quot;italic&quot;: false },
+                &quot;minecraft:lore&quot;: [
+                  { &quot;text&quot;: &quot;참나무를 빨리 캔다&quot;, &quot;color&quot;: &quot;gray&quot;, &quot;italic&quot;: false }
+                ],
+                &quot;minecraft:custom_data&quot;: { &quot;dc_tool&quot;: {} },
+                &quot;minecraft:enchantment_glint_override&quot;: true,
+                &quot;minecraft:tool&quot;: {
+                  &quot;rules&quot;: [
+                    { &quot;blocks&quot;: &quot;minecraft:oak_log&quot;, &quot;speed&quot;: 12.0, &quot;correct_for_drops&quot;: true }
+                  ]
+                },
+                &quot;minecraft:can_break&quot;: { &quot;blocks&quot;: [&quot;minecraft:oak_log&quot;] }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+</code></pre>
+<p>맨 위의 <code>type</code> 은 이 표가 쓰이는 상황입니다. 명령어로 굴리는 표는 <code>minecraft:generic</code> 으로 둡니다. 후보의 <code>&quot;type&quot;: &quot;minecraft:item&quot;</code> 은 &quot;이 후보는 아이템 하나&quot;라는 뜻이고 <code>name</code> 이 그 아이템의 종류입니다.</p>
+<p><code>/reload</code> 한 뒤 <code>/loot give @s loot dc:tool</code> 을 입력합니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 1단계와 같은 모습의 막대기가 들어옵니다.</li>
+<li>&quot;알 수 없는 전리품 표&quot;라고 나오면 파일 위치(<code>loot_table</code> 단수)와 JSON 쉼표를 확인합니다. 그래도 안 되면 게임 로그의 오류 문장을 봅니다.</li>
+</ul>
+<p><strong>3단계. 모험 모드에서 써 보기.</strong> <code>/gamemode adventure</code> 로 바꿉니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 맨손으로는 나무(0 -60 4)가 부서지지 않습니다. 막대기를 들면 빠르게 부서집니다. 다른 블록(땅)은 막대기로도 부서지지 않습니다. <code>can_break</code> 가 &quot;모험 모드에서 부술 수 있는 블록&quot;을 정하고, <code>tool</code> 이 속도를 정합니다.</li>
+<li>모험·서바이벌에서는 부순 나무가 아이템으로 떨어집니다. 지금은 그대로 두어도 됩니다.</li>
+</ul>
+<p><strong>4단계. 도구가 없으면 다시 주기.</strong> <code>dclass/data/dc/function/tool/keep.mcfunction</code>:</p>
+<pre><code>execute as @a[gamemode=adventure] unless items entity @s container.* *[custom_data~{dc_tool:{}}] unless items entity @s weapon.offhand *[custom_data~{dc_tool:{}}] unless items entity @s player.cursor *[custom_data~{dc_tool:{}}] run loot give @s loot dc:tool
+</code></pre>
+<p><code>tick.mcfunction</code> 에 <code>function dc:tool/keep</code> 한 줄을 추가하고 <code>/reload</code> 합니다.</p>
+<ul>
+<li>조건 셋은 &quot;인벤토리에도, 보조 손에도, 마우스로 집고 있는 중(<code>player.cursor</code>)에도 없을 때&quot;입니다. 원본의 <code>give_tool</code> 과 같은 생각입니다. 모험 모드로 한정한 이유는, 크리에이티브 인벤토리에서는 서버가 아이템 위치를 정확히 알지 못해 중복으로 줄 수 있기 때문입니다.</li>
+<li>이렇게 보이면 성공: 막대기를 Q로 버리면 곧바로 새 막대기가 들어옵니다. (버린 것은 바닥에 남습니다. 주우면 두 개가 됩니다. 4절 변형 3에서 다룹니다.)</li>
+</ul>
+<p><strong>5단계. 보조 손 버튼.</strong> <code>dclass/data/dc/function/tool/offhand.mcfunction</code>:</p>
+<pre><code>execute as @a if items entity @s weapon.offhand *[custom_data~{dc_tool:{}}] run effect give @s minecraft:speed 1 1 true
+</code></pre>
+<p><code>tick.mcfunction</code> 에 <code>function dc:tool/offhand</code> 를 추가하고 <code>/reload</code> 합니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 막대기를 들고 F 키를 눌러 보조 손으로 옮기면 걷는 속도가 빨라집니다. 주 손으로 되돌리면 1초 뒤 원래대로 돌아옵니다.</li>
+</ul>
+<p><strong>6단계. 무작위 표.</strong> <code>dclass/data/dc/loot_table/gift.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:generic&quot;,
+  &quot;pools&quot;: [
+    {
+      &quot;rolls&quot;: 1,
+      &quot;entries&quot;: [
+        { &quot;type&quot;: &quot;minecraft:item&quot;, &quot;name&quot;: &quot;minecraft:apple&quot;, &quot;weight&quot;: 3 },
+        {
+          &quot;type&quot;: &quot;minecraft:item&quot;,
+          &quot;name&quot;: &quot;minecraft:emerald&quot;,
+          &quot;weight&quot;: 1,
+          &quot;modifier&quot;: [
+            {
+              &quot;type&quot;: &quot;minecraft:set_count&quot;,
+              &quot;count&quot;: { &quot;type&quot;: &quot;minecraft:uniform&quot;, &quot;min&quot;: 1, &quot;max&quot;: 3 }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+</code></pre>
+<p><code>set_count</code> 는 개수를 정하는 수정자입니다. <code>count</code> 에 숫자 대신 <code>minecraft:uniform</code>(<code>min</code> 이상 <code>max</code> 이하에서 고르게 뽑기)을 쓰면 매번 개수가 달라집니다. 26.3부터 이런 묶음에는 <code>type</code> 을 꼭 적어야 합니다. <code>weight</code> 는 1-2에서 말한 가중치로, 3 대 1의 비율로 뽑힙니다.</p>
+<p><code>/reload</code> 한 뒤 <code>/loot give @s loot dc:gift</code> 를 여러 번 입력합니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 네 번에 세 번꼴로 사과 1개, 한 번꼴로 에메랄드 1~3개가 나옵니다.</li>
+</ul>
+<p><strong>7단계. 정리.</strong> <code>/clear @s *[custom_data~{dc_tool:{}}]</code> 를 입력하면 표식 있는 막대기만 사라집니다(모험 모드라면 4단계 때문에 곧 다시 받습니다). 다음 회를 위해 <code>/gamemode creative</code> 로 돌아가도 됩니다.</p>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li><code>tool.json</code> 의 <code>speed</code> 를 2.0과 30.0으로 바꿔 가며 부수는 시간을 비교합니다. 바꾼 뒤에는 <code>/reload</code> 하고 기존 막대기를 <code>/clear</code> 로 지워 새로 받아야 합니다(이미 만들어진 아이템은 바뀌지 않습니다).</li>
+<li><code>wood/break.mcfunction</code> 끝에 <code>loot spawn 0.5 -59 4.5 loot dc:gift</code> 를 넣어, 나무를 부술 때마다 선물이 떨어지게 합니다.</li>
+<li>버린 막대기가 쌓이지 않게 합니다. 원본은 던져진 아이템을 매 틱 지웁니다. 우리는 배운 것만으로 <code>tool/keep.mcfunction</code> 맨 위에 <code>kill @e[type=item,x=0,y=-60,z=4,distance=..30]</code> 을 넣습니다(나무 주변 30칸의 떨어진 아이템을 전부 지우므로, 변형 2와 함께 쓸 수는 없습니다).</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li><code>custom_data</code> 컴포넌트는 게임 안에서 어떤 효과가 있습니까?
+<ul>
+<li>정답: 아무 효과도 없습니다. 명령어(<code>if items</code>, <code>clear</code> 등)가 그 아이템을 알아보는 표식으로 씁니다.</li>
+</ul>
+</li>
+<li><code>*[custom_data~{dc_tool:{}}]</code> 에서 <code>*</code> 와 <code>~</code> 는 각각 무슨 뜻입니까?
+<ul>
+<li>정답: <code>*</code> 는 아이템 종류를 가리지 않는다, <code>~</code> 는 custom_data 가 뒤의 내용을 포함하면 맞는 것으로 본다.</li>
+</ul>
+</li>
+<li>26.2 원본의 전리품 표를 26.4 형식으로 옮길 때 이름을 바꿔야 하는 키 두 개는 무엇입니까?
+<ul>
+<li>정답: 후보의 <code>functions</code> → <code>modifier</code>, 수정자의 <code>function</code> → <code>type</code>. (조건을 쓴다면 <code>conditions</code> → <code>condition</code> 도)</li>
+</ul>
+</li>
+<li>모험 모드에서 <code>tool</code> 만 있고 <code>can_break</code> 가 없는 막대기로 나무를 부술 수 있습니까?
+<ul>
+<li>정답: 없습니다. 모험 모드에서는 <code>can_break</code> 에 적힌 블록만 부술 수 있습니다. <code>tool</code> 은 속도와 드롭 여부를 정할 뿐입니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li>아이템 컴포넌트: 1.20.5부터. 그 전의 <code>tag:{...}</code> NBT 표기는 쓰지 않습니다. (확인)</li>
+<li><code>enchantments={sharpness:3}</code> 처럼 바로 쓰는 표기와, 명령어 안의 이름·설명을 <code>{text:&quot;...&quot;}</code> 로 쓰는 표기는 1.21.5부터입니다. 그 전에는 <code>{levels:{...}}</code>, 따옴표로 감싼 JSON 글자였습니다. (1.21.5 변경은 공식 위키의 현재 형식으로 확인, 이전 형식 설명은 기억에 의존 — 미확인)</li>
+<li>전리품 표 키 이름 변경(26.3): <code>functions</code>→<code>modifier</code>, <code>function</code>→<code>type</code>, <code>conditions</code>→<code>condition</code>. (확인) 26.4가 옛 이름을 받아 주는지는 미확인.</li>
+<li><code>&quot;rolls&quot;: 1</code> 처럼 숫자 하나로 쓰는 표기는 위키 &quot;Loot table&quot; 문서의 현재 예시에 그대로 나옵니다. (확인)</li>
+<li>26.3에서 <code>if items</code> 의 칸 인자가 &quot;칸 원본&quot;으로 바뀌었습니다. <code>weapon.offhand</code>, <code>hotbar.N</code>, <code>container.*</code> 같은 칸 이름은 계속 쓸 수 있는 것으로 확인했지만(위키의 칸 원본 설명과 26.3 교재 맵), <code>player.cursor</code> 가 26.4에서 그대로인지는 미확인입니다. 오류가 나면 4단계에서 그 조건 하나만 빼도 실습은 됩니다.</li>
+<li><code>tooltip_display</code> 에는 <code>hidden_components</code>, <code>hide_tooltip</code> 말고 <code>split_lines</code> 항목도 있습니다(위키 &quot;Data component format&quot; 의 현재 형식으로 확인). 이 항목이 26.4에서 추가되었다는 것은 위키 해당 부분에 버전 표기가 없어 미확인입니다. 원본이 쓰는 두 항목은 그대로입니다.</li>
+<li>보충(1-4, 2-4): <code>item_name</code>·<code>max_stack_size</code>·<code>unbreakable={}</code>·<code>!컴포넌트</code> 의 현재 형식은 위키로 확인. (확인) 도입 버전과 1.21.5 이전의 숨김 표기, <code>contents</code> 칸의 26.4 동작은 미확인.</li>
+</ul>
+<nav class="bottom"><a href="D2.html">← D2</a><a href="index.html">목차</a><a href="D4.html">D4 →</a></nav></main></body></html>

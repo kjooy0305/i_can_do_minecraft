@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F15 여러 명이 함께 하는 맵: 플레이어 번호, 소유 개체, 저장과 복구</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="F14.html">← F14</a><a href="index.html">목차</a><a href="F16.html">F16 →</a></nav><h1>F15 여러 명이 함께 하는 맵: 플레이어 번호, 소유 개체, 저장과 복구</h1>
+<ul>
+<li>구간: F. 최종 (보충)</li>
+<li>교재: 구라스마스 (원본 26.3), ILLAGER SIEGE (원본 26.3), 커맨드 대소동 (원본 26.3)</li>
+<li>이번에 새로 배우는 것: 플레이어에게 번호(ID) 점수를 한 번만 주기, 플레이어의 개체에 같은 번호를 넣어 &quot;내 것&quot;을 찾기(<code>#pid</code> 방식), 주인 없는 개체 치우기, 번호별 저장소 묶음(<code>saves.s$(id)</code>)에 위치·방향·차원을 저장하고 되돌리기, 재접속 때 복구(통계 기준 <code>minecraft.custom:minecraft.leave_game</code>), C7에서 본 판 번호 검사의 응용(이주 함수의 마지막 줄, 덩어리별 판 번호). 한 줄 소개: 언어 전환 스위치</li>
+<li>미리 알아야 하는 것: B4(통계 기준 목표, &quot;1 이상인지 검사하고 0으로 되돌리기&quot;), C3(저장소, <code>data modify ... set from</code>, <code>if data</code>), C4(매크로, <code>with storage</code>, 이름에 변수 끼우기), C6(슬롯 저장), C7(저장소의 판 번호 검사), D4(두 점수 비교), E3(방금 소환한 개체에 임시 태그), E9(<code>mannequin</code>), F2(접속 감지), F4(클릭 상자), F14(<code>execute in</code>), F1~F10의 실습 팩 <code>f_lab</code></li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 한 명 기준으로 짠 코드가 깨지는 곳</h3>
+<p>F11·F12의 <code>arena</code> 는 한 명이 노는 맵입니다. 두 명이 들어오면 이런 일이 생깁니다.</p>
+<ul>
+<li>클릭 상자(F4)가 하나뿐이라 한 사람만 따라다닙니다.</li>
+<li><code>@a[tag=arena.in,limit=1]</code> 이 누구를 고를지 알 수 없습니다.</li>
+<li>컷신 카메라(F8)가 하나라 두 사람이 같은 시점을 봅니다.</li>
+<li>저장 슬롯(C6)이 하나라 서로 덮어씁니다.</li>
+</ul>
+<p>공통 원인은 &quot;<strong>이 개체(또는 이 데이터)가 누구 것인지</strong>&quot;를 적어 두지 않은 것입니다. 교재 세 맵은 모두 같은 방법으로 풉니다. 플레이어마다 번호를 주고, 그 번호를 개체와 저장소에 함께 적습니다.</p>
+<h3>1-2. 번호 주기</h3>
+<pre><code>execute as @a unless score @s lab.id matches 1.. run function lab:multi/id
+</code></pre>
+<p><code>multi/id</code> 는 두 줄입니다. 가짜 플레이어 <code>#nid</code>(다음 번호)를 1 올리고, 그 값을 내 점수에 복사합니다.</p>
+<ul>
+<li>점수는 플레이어가 나갔다 들어와도 남습니다. 그래서 번호는 <strong>처음 한 번만</strong> 주어지고 다시 접속해도 같습니다.</li>
+<li>이름(문자열)은 점수에 담을 수 없고 비교도 번거롭습니다. 번호는 <code>if score A = B</code> 로 바로 비교됩니다.</li>
+</ul>
+<h3>1-3. 내 개체 찾기: <code>#pid</code> 에 올려놓고 비교</h3>
+<p>플레이어의 개체(클릭 상자, 카메라, 따라다니는 장식)를 소환할 때 플레이어의 번호를 그 개체의 점수에 복사해 둡니다. 찾을 때는 이렇게 합니다.</p>
+<pre><code>scoreboard players operation #pid lab = @s lab.id
+execute as @e[type=minecraft:item_display,tag=lab.pet] if score @s lab.id = #pid lab run ...
+</code></pre>
+<p>첫 줄에서 내 번호를 가짜 플레이어 <code>#pid</code> 에 올려놓습니다. <code>execute as</code> 로 실행자가 바뀌면 <code>@s</code> 는 더 이상 내가 아니므로, 비교할 값을 <strong>실행자와 상관없는 자리</strong>에 옮겨 두는 것입니다. 이 두 줄이 멀티플레이 대응의 거의 전부입니다.</p>
+<p>플레이어가 나가면 그 사람의 개체가 주인 없이 남습니다. 주기적으로 &quot;번호가 같은 플레이어가 없는 개체&quot;를 지웁니다(3장에서 만듭니다).</p>
+<h3>1-4. 번호별 저장</h3>
+<p>C6의 슬롯 저장은 저장소 한 자리에 한 판을 넣었습니다. 여러 명이면 자리 이름에 번호를 끼웁니다(C4의 &quot;이름에 변수 끼우기&quot;).</p>
+<pre><code>$data modify storage lab:multi saves.s$(id).pos set from entity @s Pos
+</code></pre>
+<p>번호가 3이면 <code>saves.s3.pos</code> 에 들어갑니다. 저장할 것은 위치(<code>Pos</code>), 방향(<code>Rotation</code>), 차원(<code>Dimension</code>)입니다. 플레이어의 NBT <code>Dimension</code> 에는 <code>&quot;minecraft:overworld&quot;</code> 같은 차원 이름이 들어 있습니다. 되돌릴 때는 F14의 <code>execute in</code> 에 이 이름을 매크로로 끼웁니다.</p>
+<h3>1-5. 저장 데이터의 판 번호 (C7 복습)</h3>
+<p>C7에서 본 틀의 복습입니다. 맵을 고쳐 배포하면, 옛 판으로 놀던 월드에는 옛 모양의 저장소가 남아 있습니다. 새 코드가 그것을 읽으면 오류가 납니다. 그래서 저장소에 <code>version</code> 을 적어 두고 <code>load</code> 에서 확인합니다.</p>
+<pre><code>execute unless data storage lab:multi {version:2} run function lab:multi/migrate
+</code></pre>
+<p><code>migrate</code>(이주 함수)는 옛 데이터를 새 모양으로 옮기거나 지우고, 마지막 줄에서 <code>version</code> 을 새 번호로 적습니다. 다음 <code>load</code> 부터는 조건이 거짓이라 불리지 않습니다.</p>
+<h3>1-6. 한 줄 소개: 언어 전환</h3>
+<p>구라스마스는 점수 <code>#lang</code> 하나로 한국어와 영어를 고릅니다. 문구가 나오는 자리마다 <code>execute unless score #lang gun.cfg matches 1 run ...(한국어)</code> 와 <code>execute if score #lang gun.cfg matches 1 run ...(영어)</code> 두 줄을 나란히 둡니다.</p>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 번호 주기와 <code>#pid</code></h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun</code> 팩 <code>data/gun/function/core/life/id.mcfunction</code> (전체)</p>
+<pre><code>scoreboard players add #nid gun.k 1
+scoreboard players operation @s gun.id = #nid gun.k
+</code></pre>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun</code> 팩 <code>data/gun/function/core/p/join.mcfunction</code> (180줄 중 3~6번째 줄)</p>
+<pre><code>execute unless loaded ~ ~ ~ run return 0
+execute unless score @s gun.id matches 1.. run function gun:core/life/id
+scoreboard players operation #pid gun.k = @s gun.id
+function gun:core/life/clear
+</code></pre>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun</code> 팩 <code>data/gun/function/core/life/clear.mcfunction</code> (3줄 중 1~2번째 줄)</p>
+<pre><code>execute as @e[tag=gun.hand] if score @s gun.id = #pid gun.k run kill @s
+execute as @e[tag=gun.rig] if score @s gun.id = #pid gun.k unless entity @s[type=mannequin] run kill @s
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>id</code>: 1-2의 두 줄 그대로입니다.</li>
+<li><code>join</code>: 플레이어가 접속했을 때 실행됩니다. 플레이어가 선 곳이 아직 불러와지지 않았으면 다음으로 미루고(F14), 번호가 없으면 받고, 내 번호를 <code>#pid</code> 에 올린 뒤 <code>clear</code> 를 부릅니다.</li>
+<li><code>clear</code>: 내 번호가 적힌 손 모델(<code>gun.hand</code>)과 몸 모델(<code>gun.rig</code>)을 지웁니다. 접속할 때마다 <strong>지난번에 남은 내 개체를 먼저 치우고</strong> 새로 만들기 위해서입니다. 다른 사람의 개체는 번호가 달라 건드리지 않습니다.</li>
+<li><code>mannequin</code> 은 E9에서 배운, 플레이어 모습을 한 개체 종류입니다.</li>
+</ul>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun</code> 팩 <code>data/gun/function/core/i/read.mcfunction</code> (5줄 중 둘째 줄)</p>
+<pre><code>execute if data storage gun:io e.attack on attacker if entity @s[tag=gun.player] if score @s gun.id = #pid gun.k run scoreboard players add @s gun.lmb 1
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>F4에서 읽은 클릭 상자 함수입니다. 그때는 <code>if score @s gun.id = #pid gun.k</code> 를 여러 명일 때를 위한 비교라고만 하고 넘어갔습니다.</li>
+<li>상자를 때린 사람(<code>on attacker</code>)의 번호가 이 상자 주인의 번호(<code>#pid</code>)와 같을 때만 좌클릭으로 셉니다. 옆 사람이 내 상자를 때려도 내 공격이 되지 않습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>점수 비교와 <code>on attacker</code> 는 D4·D5에서 배운 문법 그대로입니다. 26.4에서도 같습니다(확인).</li>
+</ul>
+<h3>2-2. 번호별로 저장하고 되돌리기</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_menu</code> 팩 <code>data/gunmenu/function/session/save.mcfunction</code> (6줄 중 1~4번째 줄)</p>
+<pre><code>$data modify storage gunmenu:s sessions.s$(id) set value {camera:0d,dimension:&quot;minecraft:overworld&quot;}
+$data modify storage gunmenu:s sessions.s$(id).pos set from entity @s Pos
+$data modify storage gunmenu:s sessions.s$(id).rotation set from entity @s Rotation
+$data modify storage gunmenu:s sessions.s$(id).dimension set from entity @s Dimension
+</code></pre>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_menu</code> 팩 <code>data/gunmenu/function/session/restore.mcfunction</code> (14줄 중 1~2번째 줄과 8번째 줄)</p>
+<pre><code>$data modify storage gunmenu:s restore set from storage gunmenu:s sessions.s$(id)
+data modify storage gunmenu:s tp.x set from storage gunmenu:s restore.pos[0]
+function gunmenu:session/restore_tp with storage gunmenu:s tp
+</code></pre>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_menu</code> 팩 <code>data/gunmenu/function/session/restore_tp.mcfunction</code> (전체)</p>
+<pre><code>$execute in $(dimension) run tp @s $(x) $(y) $(z) $(yaw) $(pitch)
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>메뉴를 열 때 <code>save</code> 가, 닫을 때 <code>restore</code> 가 불립니다. 메뉴를 보는 동안 플레이어를 다른 곳에 옮겨 두기 때문에, 원래 자리를 적어 두었다가 되돌리는 것입니다.</li>
+<li><code>save</code> 첫 줄에서 그 번호의 묶음을 기본값으로 새로 만들고, 이어서 위치·방향·차원을 플레이어 NBT에서 복사합니다.</li>
+<li><code>restore</code> 첫 줄은 번호가 끼워진 긴 경로를 <code>restore</code> 라는 짧은 자리로 복사합니다. 매크로 줄은 이 첫 줄과 마지막 줄(다 쓴 묶음을 지우는 <code>$data remove storage gunmenu:s sessions.s$(id)</code>)뿐이고, 그 사이는 보통 줄입니다. <code>pos[0]</code>, <code>pos[1]</code>, <code>pos[2]</code>, <code>rotation[0]</code>, <code>rotation[1]</code>, <code>dimension</code> 을 <code>tp.x</code> … <code>tp.pitch</code>, <code>tp.dimension</code> 으로 하나씩 옮긴 뒤(2~7번째 줄) <code>restore_tp</code> 에 넘깁니다.</li>
+<li><code>restore_tp</code> 는 매크로 한 줄입니다. 차원 이름까지 끼워서 &quot;그 차원의 그 자리, 그 방향&quot;으로 보냅니다. C4에서 배운 대로 숫자는 접미사 없이 끼워지므로 <code>tp</code> 의 좌표 자리에 그대로 들어갑니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>플레이어 NBT <code>Pos</code>(double 셋), <code>Rotation</code>(float 둘), <code>Dimension</code>(차원 이름 문자열)은 지금의 위키 문서에도 같은 이름으로 적혀 있습니다(확인). 26.4 실행은 미확인입니다.</li>
+</ul>
+<h3>2-3. 판 번호 확인과 이주 (C7 복습)</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/load.mcfunction</code> (153줄 중 14번째, 38번째 줄)</p>
+<pre><code>execute unless data storage lumina:persist version run function illager_siege:runtime/bootstrap
+execute unless data storage lumina:persist {version:2} run function illager_siege:runtime/migrate
+</code></pre>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/runtime/migrate.mcfunction</code> (17줄 중 마지막 줄)</p>
+<pre><code>data modify storage lumina:persist version set value 2
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 저장소에 <code>version</code> 이 아예 없으면(이 월드에서 처음 켜진 것이면) <code>bootstrap</code> 을 부릅니다. 128줄짜리(그중 목표 만들기가 93줄) &quot;첫 설치&quot; 함수입니다.</li>
+<li>둘째 줄: C7에서 이미 읽은 줄입니다. <code>version</code> 이 2가 아니면 <code>migrate</code> 를 부릅니다. <code>{version:2}</code> 는 C3에서 배운 &quot;이 내용이 들어 있는가&quot; 검사입니다.</li>
+<li><code>migrate</code> 는 보스바와 점수를 새 판에 맞게 다시 잡고 게임을 초기화한 뒤, 마지막 줄에서 <code>version</code> 을 2로 적습니다. 이 줄이 없으면 <code>load</code> 때마다 이주가 반복됩니다.</li>
+<li>바로 아래 두 줄은 <code>enemy_registry_version</code>, <code>unit_block_version</code> 을 같은 방법으로 확인합니다. 데이터 덩어리마다 판 번호를 따로 둔 것입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>execute unless data storage &lt;이름&gt; {내용}</code> 은 C3에서 배운 문법 그대로입니다. 26.4에서도 같습니다(확인: 변경 기록에 변경 없음).</li>
+</ul>
+<h3>2-4. 다시 접속한 사람 가려내기</h3>
+<p><strong>원본: 커맨드 대소동 (26.3 버전 코드)</strong> — 데이터팩 <code>data/map_r6/function/on_join.mcfunction</code> (10줄 중 5~7번째 줄)</p>
+<pre><code>tag @s remove map_r6.relog
+execute if entity @s[tag=map_r6.actor_shared,gamemode=!spectator] run tag @s add map_r6.relog
+execute if entity @s[tag=map_r6.saved_run,gamemode=!spectator,scores={map_r6.story=1..8}] run tag @s add map_r6.relog
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>F2에서 본 접속 감지(박자 점수)가 부르는 함수입니다. 방금 접속한 플레이어가 실행합니다.</li>
+<li>태그는 플레이어가 나가도 남습니다. &quot;게임 중이었다&quot;는 태그(<code>actor_shared</code>, <code>saved_run</code>)가 붙은 채 접속했다면 <strong>게임 도중에 나갔던 사람</strong>입니다. 그런 사람에게 <code>relog</code> 태그를 붙여, 이어지는 함수가 진행 상황을 복구하게 합니다.</li>
+<li>그 위 3~4번째 줄은 타고 있던 개체(조종 중이던 몸)를 지웁니다. 2-1의 <code>clear</code> 와 같은 &quot;지난번에 남은 내 것 치우기&quot;입니다.</li>
+<li>이 맵의 <code>ckpt/</code> 폴더(함수 33개)가 체크포인트 저장과 복구를 맡습니다. 원리는 2-2와 같습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>선택자의 <code>gamemode=!spectator</code>, <code>scores={...}</code> 는 A2·E2에서 배운 문법 그대로입니다. 태그가 플레이어가 나간 뒤에도 남는다는 점은 26.4에서도 같습니다(확인: 변경 기록에 변경 없음).</li>
+</ul>
+<h3>2-5. 한 줄 소개의 원본</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun</code> 팩 <code>data/gun/function/lang/refresh.mcfunction</code> (94줄 중 첫 줄과 47번째 줄)</p>
+<pre><code>execute unless score #lang gun.cfg matches 1 run bossbar set gunstage.s3:tip_rocket_f name [{&quot;text&quot;:&quot;F&quot;,&quot;color&quot;:&quot;yellow&quot;,&quot;bold&quot;:true},{&quot;text&quot;:&quot;를 눌러 로켓을 발사해보자&quot;,&quot;color&quot;:&quot;white&quot;}]
+execute if score #lang gun.cfg matches 1 run bossbar set gunstage.s3:tip_rocket_f name [{&quot;text&quot;:&quot;F&quot;,&quot;color&quot;:&quot;yellow&quot;,&quot;bold&quot;:true},{&quot;text&quot;:&quot; to fire a rocket&quot;,&quot;color&quot;:&quot;white&quot;}]
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>같은 보스바의 이름을 언어 점수에 따라 다르게 정합니다. 앞 46줄이 한국어, 그다음 46줄이 영어입니다(끝의 2줄은 다른 일을 합니다).</li>
+<li>문구가 늘어날수록 두 배로 늘어나는 방식입니다. 문구가 많으면 D11에서 배운 언어 파일과 글자 조각의 <code>translate</code> 를 쓰는 방법이 낫습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>bossbar set &lt;이름&gt; name &lt;글자&gt;</code> 는 D8에서 배운 문법입니다. 이 줄의 글자 조각은 JSON 모양(<code>&quot;text&quot;</code> 에 따옴표)으로 적혀 있는데, SNBT 에서는 키에 따옴표를 붙여도 되므로 26.3·26.4에서 그대로 읽힙니다(26.4 실행은 미확인).</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p><code>f_lab</code> 팩에 <code>multi</code> 묶음을 더합니다. 플레이어마다 번호를 주고, 번호가 적힌 &quot;내 구슬&quot;이 머리 위를 따라다니게 하고, 번호별로 위치를 저장했다 되돌립니다. 혼자서도 확인할 수 있게, 주인 없는 구슬을 일부러 만들어 보는 단계를 넣었습니다. 폴더는 <code>f_lab/data/lab/function/multi/</code> 입니다.</p>
+<p><strong>1단계. <code>load.mcfunction</code> 에 추가합니다.</strong></p>
+<pre><code>scoreboard objectives add lab.id dummy
+execute unless score #nid lab matches 0.. run scoreboard players set #nid lab 0
+execute unless data storage lab:multi {version:2} run function lab:multi/migrate
+</code></pre>
+<p><strong>2단계. 번호와 이주.</strong></p>
+<p><code>multi/id.mcfunction</code>:</p>
+<pre><code>scoreboard players add #nid lab 1
+scoreboard players operation @s lab.id = #nid lab
+tellraw @s [{text:&quot;내 번호: &quot;,color:&quot;gray&quot;},{score:{name:&quot;@s&quot;,objective:&quot;lab.id&quot;},color:&quot;yellow&quot;}]
+</code></pre>
+<p><code>multi/migrate.mcfunction</code> — 옛 판(1판은 <code>save</code> 라는 자리 하나에 한 명만 저장했다고 가정합니다)의 데이터를 버리고 새 모양을 만듭니다.</p>
+<pre><code>data remove storage lab:multi save
+execute unless data storage lab:multi saves run data modify storage lab:multi saves set value {}
+data modify storage lab:multi version set value 2
+tellraw @a {text:&quot;[multi] 저장 데이터를 2판으로 옮겼습니다.&quot;,color:&quot;gray&quot;}
+</code></pre>
+<p><strong>3단계. 내 구슬.</strong></p>
+<p><code>multi/pet.mcfunction</code> — 플레이어가 실행합니다. 지난 구슬을 치우고 새로 만듭니다.</p>
+<pre><code>scoreboard players operation #pid lab = @s lab.id
+execute as @e[type=minecraft:item_display,tag=lab.pet] if score @s lab.id = #pid lab run kill @s
+summon minecraft:item_display ~ ~2.3 ~ {Tags:[&quot;lab.pet&quot;,&quot;lab.new&quot;],teleport_duration:3,item:{id:&quot;minecraft:ender_pearl&quot;,count:1},transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[0.5f,0.5f,0.5f],right_rotation:[0f,0f,0f,1f]}}
+scoreboard players operation @e[type=minecraft:item_display,tag=lab.new] lab.id = @s lab.id
+tag @e[type=minecraft:item_display,tag=lab.new] remove lab.new
+</code></pre>
+<p><code>multi/follow.mcfunction</code> — 플레이어가 자기 자리에서 실행합니다.</p>
+<pre><code>scoreboard players operation #pid lab = @s lab.id
+execute as @e[type=minecraft:item_display,tag=lab.pet] if score @s lab.id = #pid lab run tp @s ~ ~2.3 ~
+</code></pre>
+<p><code>multi/sweep.mcfunction</code> — 주인 없는 구슬 치우기.</p>
+<pre><code>tag @e[type=minecraft:item_display,tag=lab.pet] add lab.orphan
+execute as @a run function lab:multi/claim
+kill @e[type=minecraft:item_display,tag=lab.pet,tag=lab.orphan]
+</code></pre>
+<p><code>multi/claim.mcfunction</code>:</p>
+<pre><code>scoreboard players operation #pid lab = @s lab.id
+execute as @e[type=minecraft:item_display,tag=lab.orphan] if score @s lab.id = #pid lab run tag @s remove lab.orphan
+</code></pre>
+<p><strong>4단계. <code>multi/tick.mcfunction</code> 을 만들고, <code>tick.mcfunction</code> 끝에 <code>function lab:multi/tick</code> 한 줄을 추가합니다.</strong></p>
+<pre><code>execute as @a unless score @s lab.id matches 1.. run function lab:multi/id
+execute as @a at @s run function lab:multi/follow
+scoreboard players add #sweep lab 1
+execute if score #sweep lab matches 40.. run function lab:multi/sweep
+execute if score #sweep lab matches 40.. run scoreboard players set #sweep lab 0
+</code></pre>
+<p><strong>5단계. 실행 (번호와 구슬).</strong> <code>/reload</code> 합니다.</p>
+<ul>
+<li>이렇게 보이면 성공 ①: <code>저장 데이터를 2판으로 옮겼습니다</code> 와 <code>내 번호: 1</code> 이 <strong>한 번만</strong> 나옵니다. <code>/reload</code> 를 다시 해도 나오지 않습니다.</li>
+<li><code>/function lab:multi/pet</code> 을 입력합니다.</li>
+<li>이렇게 보이면 성공 ②: 머리 위에 작은 엔더 진주가 떠서 걸을 때 살짝 늦게 따라옵니다. <code>pet</code> 을 다시 입력해도 구슬은 하나입니다.</li>
+<li>이제 주인 없는 구슬을 만듭니다. <code>multi/stray.mcfunction</code> 을 아래 두 줄로 만들고 <code>/reload</code> 한 뒤 <code>/function lab:multi/stray</code> 를 입력합니다. (채팅에서 두 줄을 따로 입력하면 둘째 줄을 치기 전에 구슬이 치워질 수 있어 함수 하나로 묶었습니다.)</li>
+</ul>
+<pre><code>summon minecraft:item_display ~ ~2 ~3 {Tags:[&quot;lab.pet&quot;,&quot;lab.stray&quot;],item:{id:&quot;minecraft:ender_pearl&quot;,count:1}}
+scoreboard players set @e[type=minecraft:item_display,tag=lab.stray] lab.id 99
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공 ③: 새 구슬은 나를 따라오지 않고 제자리에 있다가, 2초 안에 사라집니다. 번호 99인 플레이어가 없기 때문입니다. 내 구슬은 그대로입니다.</li>
+<li>친구와 함께 확인할 수 있다면(Esc → &quot;LAN에 공개&quot;), 두 사람이 각자 <code>pet</code> 을 실행해 구슬이 각자를 따라다니는지, 한 사람이 나가면 그 사람의 구슬만 사라지는지 봅니다.</li>
+</ul>
+<p><strong>6단계. 번호별 저장.</strong></p>
+<p><code>multi/save.mcfunction</code> — 플레이어가 실행합니다.</p>
+<pre><code>execute store result storage lab:multi arg.id int 1 run scoreboard players get @s lab.id
+function lab:multi/save_as with storage lab:multi arg
+tellraw @s {text:&quot;이 자리를 저장했습니다.&quot;,color:&quot;green&quot;}
+</code></pre>
+<p><code>multi/save_as.mcfunction</code>:</p>
+<pre><code>$data modify storage lab:multi saves.s$(id) set value {}
+$data modify storage lab:multi saves.s$(id).pos set from entity @s Pos
+$data modify storage lab:multi saves.s$(id).rot set from entity @s Rotation
+$data modify storage lab:multi saves.s$(id).dim set from entity @s Dimension
+</code></pre>
+<p><code>multi/back.mcfunction</code> — 플레이어가 실행합니다.</p>
+<pre><code>execute store result storage lab:multi arg.id int 1 run scoreboard players get @s lab.id
+data remove storage lab:multi cur
+function lab:multi/pick with storage lab:multi arg
+execute unless data storage lab:multi cur.pos run return run tellraw @s {text:&quot;저장한 자리가 없습니다.&quot;,color:&quot;red&quot;}
+data modify storage lab:multi tp.x set from storage lab:multi cur.pos[0]
+data modify storage lab:multi tp.y set from storage lab:multi cur.pos[1]
+data modify storage lab:multi tp.z set from storage lab:multi cur.pos[2]
+data modify storage lab:multi tp.yaw set from storage lab:multi cur.rot[0]
+data modify storage lab:multi tp.pitch set from storage lab:multi cur.rot[1]
+data modify storage lab:multi tp.dim set from storage lab:multi cur.dim
+function lab:multi/back_tp with storage lab:multi tp
+</code></pre>
+<p><code>multi/pick.mcfunction</code>:</p>
+<pre><code>$data modify storage lab:multi cur set from storage lab:multi saves.s$(id)
+</code></pre>
+<p><code>multi/back_tp.mcfunction</code>:</p>
+<pre><code>$execute in $(dim) run tp @s $(x) $(y) $(z) $(yaw) $(pitch)
+tellraw @s {text:&quot;저장한 자리로 돌아왔습니다.&quot;,color:&quot;aqua&quot;}
+</code></pre>
+<p><strong>7단계. 재접속 때 복구.</strong> F2의 박자 방식은 <code>tick.mcfunction</code> 첫 줄(<code>execute unless entity @a run return 0</code>) 아래에 있어서, 혼자 하는 월드에서는 플레이어가 없는 동안 박자가 오르지 않습니다. 그래서 혼자 나갔다 들어오면 감지되지 않습니다. 여기서는 F2 버전 메모에서 언급한 통계 기준을 씁니다. <code>minecraft.custom:minecraft.leave_game</code> 은 플레이어가 게임을 <strong>나갈 때</strong> 1 오르는 점수입니다. 다시 들어온 플레이어는 이 점수가 1 이상입니다. F2의 파일은 건드리지 않습니다.</p>
+<p><code>load.mcfunction</code> 에 추가합니다.</p>
+<pre><code>scoreboard objectives add lab.left minecraft.custom:minecraft.leave_game
+</code></pre>
+<p><code>multi/rejoin.mcfunction</code> — 다시 들어온 플레이어가 실행합니다.</p>
+<pre><code>scoreboard players set @s lab.left 0
+execute if entity @s[tag=lab.resume] run function lab:multi/back
+</code></pre>
+<p><code>multi/tick.mcfunction</code> 끝에 한 줄을 추가합니다.</p>
+<pre><code>execute as @a[scores={lab.left=1..}] run function lab:multi/rejoin
+</code></pre>
+<p><strong>8단계. 실행 (저장과 복구).</strong> <code>/reload</code> 한 뒤 차례로 합니다.</p>
+<ul>
+<li><code>/function lab:multi/save</code> 를 입력하고, 30칸쯤 걸어가 다른 방향을 본 뒤 <code>/function lab:multi/back</code> 을 입력합니다.</li>
+<li>이렇게 보이면 성공 ①: 저장한 자리로 돌아오고 바라보는 방향도 저장할 때와 같습니다.</li>
+<li><code>/data get storage lab:multi saves</code> 를 입력합니다.</li>
+<li>이렇게 보이면 성공 ②: <code>{s1: {pos: [...], rot: [...], dim: &quot;minecraft:overworld&quot;}}</code> 처럼 내 번호가 붙은 묶음이 보입니다.</li>
+<li>크리에이티브에서 <code>/execute in minecraft:the_nether run tp @s 0 128 0</code>(네더 천장 위)으로 네더에 간 뒤 <code>/function lab:multi/back</code> 을 입력합니다.</li>
+<li>이렇게 보이면 성공 ③: 오버월드의 저장한 자리로 돌아옵니다.</li>
+<li><code>/tag @s add lab.resume</code> 을 입력하고, 다른 곳으로 걸어간 뒤 월드를 나갔다가 다시 들어옵니다.</li>
+<li>이렇게 보이면 성공 ④: 들어오자마자 <code>저장한 자리로 돌아왔습니다</code> 가 나오며 저장한 자리에 서 있습니다. 번호는 여전히 1입니다(<code>내 번호</code> 메시지가 다시 나오지 않습니다).</li>
+<li>끝내려면 <code>/tag @s remove lab.resume</code>, <code>/kill @e[tag=lab.pet]</code> 입니다.</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li>F4의 클릭 상자를 사람마다 하나씩 갖게 바꿔 보세요. <code>click/setup</code> 에서 소환한 상자에 <code>lab.id</code> 를 복사하고, <code>click/tick</code> 을 &quot;플레이어마다 <code>#pid</code> 를 올리고 번호가 같은 상자를 자기에게 <code>tp</code>&quot; 하도록 고칩니다. <code>click/read</code> 의 <code>on attacker</code> 뒤에는 2-1처럼 <code>if score @s lab.id = #pid lab</code> 를 붙입니다.</li>
+<li><code>migrate</code> 를 &quot;버리기&quot;가 아니라 &quot;옮기기&quot;로 바꿔 보세요. 옛 <code>save</code> 묶음이 있으면 <code>data modify storage lab:multi saves.s1 set from storage lab:multi save</code> 로 1번 플레이어의 자리에 옮긴 뒤 지웁니다. 판 번호를 3으로 올려 다시 실행되게 해서 확인합니다.</li>
+<li>언어 전환을 넣어 보세요. <code>#lang lab</code> 이 1이면 영어, 아니면 한국어로 <code>multi/save</code> 의 메시지를 두 줄로 나눕니다. <code>/scoreboard players set #lang lab 1</code> 로 바꿔 가며 확인합니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li><code>execute as @e[tag=lab.pet] if score @s lab.id = @s lab.id run ...</code> 처럼 쓰면 안 되는 이유는 무엇이고, 어떻게 고칩니까?
+<ul>
+<li>정답: <code>execute as</code> 뒤에서 <code>@s</code> 는 구슬이므로 구슬의 번호를 자기 자신과 비교하게 되어 늘 참입니다. 먼저 <code>scoreboard players operation #pid lab = @s lab.id</code> 로 플레이어의 번호를 <code>#pid</code> 에 옮겨 두고 <code>= #pid lab</code> 과 비교합니다.</li>
+</ul>
+</li>
+<li>번호 점수를 <code>load</code> 에서 모든 플레이어에게 새로 주면 안 되는 이유는 무엇입니까?
+<ul>
+<li>정답: 번호가 바뀌면 개체와 저장소에 적어 둔 옛 번호와 맞지 않게 됩니다. 번호가 없는 사람에게만(<code>unless score @s lab.id matches 1..</code>) 한 번 줍니다.</li>
+</ul>
+</li>
+<li><code>migrate</code> 의 마지막 줄 <code>data modify storage lab:multi version set value 2</code> 를 빼먹으면 어떻게 됩니까?
+<ul>
+<li>정답: <code>load</code> 때마다(서버 시작과 <code>/reload</code> 마다) 이주 함수가 다시 실행되어 저장 데이터를 매번 건드립니다.</li>
+</ul>
+</li>
+<li>위치를 저장할 때 <code>Dimension</code> 도 함께 저장하는 이유는 무엇입니까?
+<ul>
+<li>정답: 좌표만으로는 어느 차원의 그 자리인지 알 수 없기 때문입니다. 되돌릴 때 <code>execute in &lt;차원&gt;</code> 에 넣어야 다른 차원에서 실행해도 원래 차원으로 돌아갑니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li>이 회차의 명령어는 모두 앞에서 배운 것의 조합입니다. 새 문법은 없습니다.</li>
+<li>점수와 태그가 플레이어가 나간 뒤에도 남는다는 점은 스코어보드·태그의 기본 동작입니다(B4, C2). 26.4에서도 같습니다(확인: 변경 기록에 변경 없음).</li>
+<li>플레이어 NBT <code>Pos</code>·<code>Rotation</code>·<code>Dimension</code>: 교재(26.3)와 지금의 위키 문서가 같은 이름입니다(확인). 26.4 실행은 미확인입니다. <code>/data get entity @s Dimension</code> 으로 직접 확인할 수 있습니다.</li>
+<li><code>minecraft.custom:minecraft.leave_game</code> 은 B4에서 배운 통계 기준과 같은 계열입니다. 혼자 하는 월드에서 나갈 때 오른 점수가 저장되어 다음 접속 때 남아 있는지는 미확인입니다. 8단계의 성공 ④가 보이지 않으면 친구가 남아 있는 상태(LAN 공개)에서 나갔다 들어와 확인합니다.</li>
+<li>매크로에 실수(<code>12.5d</code>)가 접미사 없이 끼워진다는 규칙은 C4에서 배운 그대로입니다. <code>tp</code> 의 방향 자리에 <code>float</code> 값을 끼우는 것도 교재(26.3)의 <code>restore_tp</code> 와 같은 모양입니다. 26.4 실행은 미확인입니다.</li>
+<li><code>saves.s$(id).pos</code> 처럼 중간 묶음이 없는 경로에 <code>set</code> 을 하면 중간 묶음이 만들어지는지는 미확인입니다. 그래서 교재와 같이 첫 줄에서 <code>saves.s$(id)</code> 묶음을 먼저 만듭니다.</li>
+<li>방금 접속한 플레이어의 자리가 아직 불러와지지 않았을 수 있습니다. 구라스마스의 <code>join</code> 은 <code>execute unless loaded ~ ~ ~ run return 0</code> 으로 미룹니다. 3장의 <code>multi/rejoin</code> 에서 <code>tp</code> 가 실패하는 경우가 있는지는 미확인입니다.</li>
+<li>&quot;LAN에 공개&quot;로 들어온 사람에게도 tick 함수와 점수는 똑같이 적용됩니다. 명령어를 직접 치려면 공개할 때 &quot;치트 허용&quot;을 켜야 합니다(미확인).</li>
+</ul>
+<nav class="bottom"><a href="F14.html">← F14</a><a href="index.html">목차</a><a href="F16.html">F16 →</a></nav></main></body></html>

@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F10 최적화와 디버깅</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="F9.html">← F9</a><a href="index.html">목차</a><a href="F11.html">F11 →</a></nav><h1>F10 최적화와 디버깅</h1>
+<ul>
+<li>구간: F. 최종 — My_final 세 맵</li>
+<li>교재: ILLAGER SIEGE, 커맨드 대소동, 구라스마스 (셋 다 원본 26.3)</li>
+<li>이번에 새로 배우는 것: 선택자의 비용과 줄이는 법, <code>return</code> 으로 조기 종료하기, &quot;할 일이 있을 때만&quot; 도는 깃발 점수, <code>execute if loaded</code>, 스톱워치로 틱 지연 재기, <code>/tick query|rate|freeze|unfreeze|step|sprint</code>, <code>/data get</code> 으로 들여다보기, 디버그 태그 출력, 게임 로그(<code>latest.log</code>) 읽기</li>
+<li>미리 알아야 하는 것: A2(선택자 인자), C3(<code>data get</code>), D4(<code>return</code>), F2(가짜 플레이어), F5(웨이브), F6(<code>stopwatch</code>, 저장소 HUD), F1~F9에서 만든 <code>f_lab</code> 팩</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 한 틱은 0.05초</h3>
+<p>게임은 1초에 20틱을 돕니다. 한 틱에 주어진 시간은 0.05초(50밀리초)입니다. 그 안에 게임 자체의 일(몹 이동, 블록 갱신)과 우리 함수가 모두 끝나야 합니다. 넘치면 틱이 밀려 게임 전체가 느려집니다. 이것이 &quot;렉&quot;입니다.</p>
+<p>우리 함수가 쓰는 시간은 대략 <strong>실행한 명령어 수 × 명령어 하나의 무게</strong>입니다. 최적화는 두 가지뿐입니다.</p>
+<ol>
+<li>실행하지 않아도 되는 명령어를 실행하지 않는다.</li>
+<li>무거운 명령어를 가벼운 것으로 바꾼다.</li>
+</ol>
+<h3>1-2. 선택자의 비용</h3>
+<p>가장 흔한 무거운 명령어는 <code>@e</code> 선택자입니다. <code>@e</code> 는 <strong>불러온 모든 개체</strong>를 하나씩 살펴 조건에 맞는지 봅니다. 개체가 2,000마리면 <code>@e[tag=lab.enemy]</code> 한 번에 2,000번 검사합니다. 이것이 tick 함수에 열 줄 있으면 틱마다 20,000번입니다.</p>
+<table>
+<thead>
+<tr>
+<th>방법</th>
+<th>예</th>
+<th>왜 가벼운가</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@s</code> 를 쓴다</td>
+<td><code>execute as @e[...] run function f</code> 로 한 번 고른 뒤 <code>f</code> 안에서는 <code>@s</code></td>
+<td>찾지 않는다. 가장 가볍다</td>
+</tr>
+<tr>
+<td><code>@a</code> 를 쓴다</td>
+<td>플레이어만 볼 때 <code>@e[type=player]</code> 대신 <code>@a</code></td>
+<td>플레이어 목록만 본다</td>
+</tr>
+<tr>
+<td><code>type=</code> 을 적는다</td>
+<td><code>@e[type=minecraft:husk,tag=lab.enemy]</code></td>
+<td>종류가 다른 개체를 먼저 걸러 낸다</td>
+</tr>
+<tr>
+<td>범위를 준다</td>
+<td><code>distance=..16</code>, <code>dx/dy/dz</code></td>
+<td>근처 구역의 개체만 살핀다</td>
+</tr>
+<tr>
+<td><code>limit=1</code> 을 적는다</td>
+<td>하나만 필요할 때</td>
+<td>하나 찾으면 멈춘다(<code>sort</code> 가 없을 때)</td>
+</tr>
+<tr>
+<td><code>nbt=</code> 를 피한다</td>
+<td><code>@e[nbt={...}]</code> 대신 태그·점수</td>
+<td>NBT 검사는 개체 정보를 통째로 풀어야 해서 가장 무겁다</td>
+</tr>
+</tbody>
+</table>
+<p>위 표는 널리 알려진 경험칙입니다. 정확한 수치는 버전과 상황에 따라 다르므로(미확인), 1-5의 방법으로 직접 재어 판단합니다.</p>
+<h3>1-3. 조기 종료와 깃발 점수</h3>
+<p><strong>조기 종료</strong>: 함수의 첫머리에서 &quot;지금 할 일이 없으면 끝낸다&quot;를 먼저 검사합니다.</p>
+<pre><code>execute unless entity @a run return 0
+</code></pre>
+<p>플레이어가 없으면 그 아래 수십 줄을 건너뜁니다. 검사 한 번으로 나머지를 전부 아낍니다.</p>
+<p><strong>깃발 점수</strong>: &quot;적이 있을 때만 적 처리 함수를 돈다&quot;를 <code>execute if entity @e[tag=enemy]</code> 로 쓰면 검사 자체가 <code>@e</code> 한 번입니다. 대신 적을 소환할 때 <code>#has_enemy</code> 점수를 1로 켜 두고, tick에서는 <code>execute if score #has_enemy lab matches 1.. run ...</code> 처럼 점수만 봅니다. 점수 비교는 개체 수와 상관없이 가볍습니다.</p>
+<p><strong>읽어 둔 값을 다시 쓰기</strong>: 같은 개체 NBT를 한 틱에 여러 번 <code>data get</code> 하지 말고, 한 번 읽어 점수나 저장소에 옮긴 뒤 그것을 봅니다(F4의 <code>data modify storage gun:io e set from entity @s</code>).</p>
+<p><strong>매 틱 하지 않기</strong>: HUD처럼 조금 늦어도 되는 일은 2틱이나 5틱에 한 번만 합니다. 또는 값이 바뀔 때만 합니다(F6의 ILLAGER SIEGE).</p>
+<h3>1-4. <code>/tick</code></h3>
+<p><code>/tick</code> 은 게임의 틱 진행을 조절하는 명령어입니다. 디버깅에서 &quot;시간을 멈추고 한 틱씩 넘겨 보기&quot;에 씁니다.</p>
+<table>
+<thead>
+<tr>
+<th>명령어</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tick query</code></td>
+<td>지금 틱 속도와, 한 틱에 걸리는 시간(밀리초)을 보여 줍니다</td>
+</tr>
+<tr>
+<td><code>tick rate &lt;숫자&gt;</code></td>
+<td>목표 틱 속도를 바꿉니다. 기본 20, 범위 1~10000</td>
+</tr>
+<tr>
+<td><code>tick freeze</code> / <code>tick unfreeze</code></td>
+<td>틱을 멈춥니다 / 다시 돌립니다. 멈춰도 플레이어는 움직일 수 있습니다</td>
+</tr>
+<tr>
+<td><code>tick step [&lt;시간&gt;]</code></td>
+<td>멈춘 상태에서 그만큼만 진행하고 다시 멈춥니다. 기본 1틱</td>
+</tr>
+<tr>
+<td><code>tick sprint [&lt;시간&gt;]</code></td>
+<td>그 틱 수만큼을 낼 수 있는 가장 빠른 속도로 돌립니다</td>
+</tr>
+</tbody>
+</table>
+<p><code>/tick</code> 은 권한 수준 3이 필요하고 명령 블록에서는 실행할 수 없습니다. 혼자 하는 월드에서 명령어 허용을 켰다면 채팅으로 쓸 수 있습니다. 함수 파일 안에서는 권한이 모자라 실행되지 않는 것으로 보입니다(미확인). 맵의 기능으로 쓰는 것이 아니라 <strong>만드는 사람이 채팅으로 쓰는 도구</strong>로 생각하세요.</p>
+<h3>1-5. 들여다보는 도구</h3>
+<table>
+<thead>
+<tr>
+<th>무엇을</th>
+<th>어떻게</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>점수</td>
+<td><code>scoreboard players get #state lab</code>, 또는 <code>scoreboard objectives setdisplay sidebar lab</code></td>
+</tr>
+<tr>
+<td>개체의 NBT</td>
+<td><code>data get entity @n[tag=lab.cam]</code>, 한 항목만: <code>data get entity @s Health</code></td>
+</tr>
+<tr>
+<td>저장소</td>
+<td><code>data get storage lab:hud</code></td>
+</tr>
+<tr>
+<td>함수가 어디까지 갔는지</td>
+<td>함수 중간에 <code>tellraw @a[tag=lab.debug] {text:&quot;여기 지남&quot;}</code></td>
+</tr>
+<tr>
+<td>한 틱이 얼마나 걸리는지</td>
+<td><code>tick query</code>, 또는 스톱워치로 20틱을 재기(3장)</td>
+</tr>
+<tr>
+<td>왜 안 불러와지는지</td>
+<td>게임 로그</td>
+</tr>
+</tbody>
+</table>
+<p><strong>게임 로그</strong>: 게임이 내는 모든 메시지는 <code>.minecraft/logs/latest.log</code> 에 적힙니다. 런처의 설정에서 &quot;게임 시작 시 출력 로그 열기&quot;를 켜면 창으로도 볼 수 있습니다. 데이터팩 파일에 문법 오류가 있으면 <code>/reload</code> 할 때 <strong>그 파일은 통째로 빠지고</strong> 로그에 이유가 적힙니다. 채팅에는 아무 말도 나오지 않는 경우가 많습니다. &quot;함수를 만들었는데 자동 완성에 안 나온다&quot;면 로그를 봅니다.</p>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 첫 줄에서 끝내기</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/tick.mcfunction</code> (7줄 중 첫 줄)</p>
+<pre><code>execute unless entity @a run return 0
+</code></pre>
+<p><strong>원본: 커맨드 대소동 (26.3 버전 코드)</strong> — 데이터팩 <code>data/map_r6/function/multi/actor_tick.mcfunction</code> (9줄 중 첫 줄)</p>
+<pre><code>execute unless loaded ~ ~ ~ run return 0
+</code></pre>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_cut</code> 팩 <code>data/guncut/function/run.mcfunction</code> (9줄 중 둘째 줄)</p>
+<pre><code>execute unless entity @a[tag=gc.on] run return run function guncut:finish
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫째: 플레이어가 아무도 없으면 메인 tick을 끝냅니다. F1에서 우리 팩의 첫 줄로 쓴 그 줄입니다.</li>
+<li>둘째: <code>execute if loaded &lt;위치&gt;</code> 는 &quot;그 위치의 청크가 완전히 불러와져 있으면 참&quot;인 조건입니다. 여기서는 <code>unless</code> 이므로, 플레이어가 서 있는 곳이 아직 덜 불러와졌으면 그 플레이어의 처리를 통째로 건너뜁니다. 덜 불러온 곳에서 개체를 찾거나 블록을 바꾸면 실패하거나 엉뚱한 결과가 나오기 때문입니다.</li>
+<li>셋째: 컷신을 보는 사람이 한 명도 없으면 컷신을 끝내는 함수를 실행하고 나갑니다. 조기 종료이면서 동시에 &quot;보는 사람이 나가 버렸을 때의 뒷정리&quot;입니다. 조기 종료는 속도뿐 아니라 <strong>안전장치</strong>로도 씁니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>execute if loaded</code> 는 1.19.4에서 추가되었습니다(확인). 26.4에서도 같습니다.</li>
+<li><code>return 0</code> 과 <code>return run</code> 은 26.4에서도 같습니다(F2 메모 참고).</li>
+</ul>
+<h3>2-2. 깃발 점수와 좁은 선택자</h3>
+<p><strong>원본: 커맨드 대소동 (26.3 버전 코드)</strong> — 데이터팩 <code>data/map_r6/function/tick.mcfunction</code> (29줄 중 9번째 줄)</p>
+<pre><code>execute if score #mp_scan_enemy map_r6 matches 1.. run function map_r6:multi/scans/enemy
+</code></pre>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun</code> 팩 <code>data/gun/function/core/tick.mcfunction</code> (24줄 중 18번째 줄)</p>
+<pre><code>execute if score #weapon_n gun.slowclk matches 1.. as @e[type=marker,tag=gun.shelltimer] at @s run function gun:weapon/shell/tick
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫째: 적을 훑는 함수(<code>multi/scans/enemy</code>)는 <code>@e</code> 로 적을 찾는 무거운 함수입니다. 그래서 깃발 점수 <code>#mp_scan_enemy</code> 가 1 이상일 때만 부릅니다. 적이 없는 동안에는 점수 비교 한 번으로 끝납니다. 같은 tick 함수에 <code>#mp_scan_dying</code>, <code>#mp_scan_corpse</code>, <code>#mp_scan_rbfx</code> 깃발도 있습니다.</li>
+<li>둘째: 탄피 타이머 개체를 찾는 선택자에 <code>type=marker</code> 가 붙어 있습니다. 태그만 적어도 결과는 같지만, 종류를 적으면 marker가 아닌 개체를 일찍 걸러 냅니다. 앞의 점수 조건(<code>#weapon_n ... matches 1..</code>)이 거짓이면 선택자는 아예 실행되지 않습니다. <strong>가벼운 조건을 앞에, 무거운 선택자를 뒤에</strong> 적는 순서입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>execute</code> 의 하위 명령어는 왼쪽부터 차례로 처리되고, 조건이 거짓이면 뒤는 처리되지 않습니다. 1.13부터 같습니다(확인: <code>/execute</code> 문서).</li>
+</ul>
+<h3>2-3. 틱 지연 재기</h3>
+<p><strong>원본: 커맨드 대소동 (26.3 버전 코드)</strong> — 데이터팩 <code>data/map_r6/function/multi/tps.mcfunction</code> (4줄 중 앞 3줄)</p>
+<pre><code>execute store result score #tps_ms map_r6 run stopwatch query map_r6:tps 1000
+stopwatch restart map_r6:tps
+scoreboard players set #tps_n map_r6 0
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>이 함수는 메인 tick의 <code>execute if score #tps_n map_r6 matches 30.. run function map_r6:multi/tps</code> 로 <strong>30틱마다 한 번</strong> 불립니다(바로 윗줄에서 <code>#tps_n</code> 을 매 틱 1씩 올립니다).</li>
+<li>스톱워치(F6)를 밀리초로 읽으면 &quot;지난 30틱에 실제로 걸린 시간&quot;입니다. 정상(1초에 20틱)이면 1500 근처, 게임이 밀리고 있으면 그보다 큽니다. 읽은 뒤 스톱워치와 틱 카운터를 다시 0으로 돌립니다.</li>
+<li>틱 타이머는 게임이 느려지면 같이 느려지므로 스스로 느려진 것을 알 수 없습니다. 실제 시간을 재는 스톱워치와 틱 수를 <strong>비교</strong>해야 지연을 알 수 있습니다.</li>
+<li>세 맵 모두 이런 측정 함수를 가지고 있고(ILLAGER SIEGE <code>catchup/measure</code>, 구라스마스 <code>core/rate/window</code>), 느려졌다고 판단하면 이펙트를 줄이거나 애니메이션 프레임을 건너뜁니다. 그 대응 부분은 수십~수백 줄이며 이 수업에서는 다루지 않습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>/stopwatch</code> 는 1.21.11부터입니다(확인). 그 전 버전에서는 데이터팩이 실제 시간을 알 방법이 사실상 없었습니다(미확인 — 월드 경계 크기 변화를 이용하는 우회 방법이 있었다고 알려져 있음).</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>F1~F9에서 만든 <code>f_lab</code> 팩을 점검하고 고칩니다.</p>
+<p><strong>1단계. 틱 지연 측정기.</strong> <code>load.mcfunction</code> 에 추가합니다.</p>
+<pre><code>stopwatch create lab:tps
+</code></pre>
+<p><code>lab/function/perf/tick.mcfunction</code>:</p>
+<pre><code>scoreboard players add #tps_n lab 1
+execute if score #tps_n lab matches 20.. run function lab:perf/measure
+</code></pre>
+<p><code>lab/function/perf/measure.mcfunction</code>:</p>
+<pre><code>execute store result score #tps_ms lab run stopwatch query lab:tps 1000
+stopwatch restart lab:tps
+scoreboard players set #tps_n lab 0
+execute if score #tps_ms lab matches 1100.. run tellraw @a[tag=lab.debug] [{text:&quot;[지연] 20틱에 &quot;,color:&quot;red&quot;},{score:{name:&quot;#tps_ms&quot;,objective:&quot;lab&quot;}},{text:&quot;ms&quot;}]
+</code></pre>
+<p><code>tick.mcfunction</code> 의 <strong>첫 줄 바로 다음</strong>(<code>return 0</code> 줄 아래)에 추가합니다.</p>
+<pre><code>function lab:perf/tick
+</code></pre>
+<p><code>/reload</code> 한 뒤 <code>/tag @s add lab.debug</code> 를 입력합니다. <code>lab.debug</code> 는 F1에서 쓰던 그 태그를 다시 쓰는 것입니다. 스톱워치는 실제 시간으로 흐르므로, 뒤의 3단계에서 <code>/tick freeze</code> 로 멈췄다 풀면 <code>[지연]</code> 메시지가 한 번 크게 나옵니다. 오류가 아니라 정상입니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 평소에는 아무 말이 없습니다. <code>/scoreboard players get #tps_ms lab</code> 을 입력하면 1000 근처의 값이 나옵니다.</li>
+</ul>
+<p><strong>2단계. 일부러 느리게 만들어 보기.</strong> 채팅에 입력합니다.</p>
+<pre><code>/tick rate 10
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 게임이 절반 속도가 되고, 2초쯤마다 빨간 <code>[지연] 20틱에 2000ms</code> 근처의 메시지가 나옵니다. <code>/tick rate 20</code> 으로 되돌리면 메시지가 멈춥니다.</li>
+</ul>
+<p><strong>3단계. 멈추고 한 틱씩 넘기기.</strong> <code>/function lab:click/setup</code> 을 한 뒤 입력합니다.</p>
+<pre><code>/tick freeze
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공 ①: 몹과 입자가 멈춥니다. 나는 움직일 수 있습니다.</li>
+<li>좌클릭을 한 번 한 뒤 <code>/tick step 1</code> 을 입력합니다. 한 틱이 지나며 레이캐스트 입자 선이 나타나 그대로 멈춰 있습니다. 선이 어디서 시작해 어디서 끝나는지 돌아다니며 볼 수 있습니다.</li>
+<li><code>/tick query</code> 를 입력하면 틱 상태와 한 틱 평균 시간이 나옵니다. <code>/tick unfreeze</code> 로 풉니다.</li>
+<li>멈춘 동안 tick 함수도 멈춘다는 것을 <code>#beat</code> 점수(F2)가 오르지 않는 것으로 확인해 보세요(미확인 — 직접 확인할 부분).</li>
+</ul>
+<p><strong>4단계. 선택자 좁히기.</strong> 아래 표대로 고칩니다. 동작은 그대로이고 살펴보는 개체 수만 줄어듭니다.</p>
+<table>
+<thead>
+<tr>
+<th>파일</th>
+<th>고치기 전</th>
+<th>고친 뒤</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>wave/tick</code> 넷째 줄</td>
+<td><code>execute as @e[tag=lab.enemy] at @s run ...</code></td>
+<td><code>execute as @e[type=!minecraft:player,tag=lab.enemy] at @s run ...</code></td>
+</tr>
+<tr>
+<td><code>hud/refresh</code> 첫 줄</td>
+<td><code>execute unless entity @e[tag=lab.boss] run return 0</code></td>
+<td><code>execute unless entity @e[type=minecraft:husk,tag=lab.boss,limit=1] run return 0</code></td>
+</tr>
+<tr>
+<td><code>ray/step</code> 둘째 줄</td>
+<td><code>@e[tag=lab.target,dx=0,dy=0,dz=0]</code></td>
+<td>그대로 둡니다. <code>dx/dy/dz</code> 가 이미 범위를 1칸으로 좁히고 있습니다</td>
+</tr>
+</tbody>
+</table>
+<p>적의 종류가 허스크와 변명자 두 가지라서 <code>type=</code> 을 하나로 적을 수 없습니다. 이럴 때는 E6의 개체 태그 파일(<code>data/lab/tags/entity_type/enemy.json</code> 에 두 종류를 적고 <code>type=#lab:enemy</code>)을 쓰는 것이 정석입니다. 위에서는 간단히 &quot;플레이어가 아닌 것&quot;으로 좁혔습니다.</p>
+<p><strong>5단계. HUD를 2틱에 한 번만 갱신하기.</strong> <code>wave/tick</code> 은 이미 첫 줄에서 <code>#wave_on</code> 깃발을 보고 조기 종료합니다(F5). HUD에도 같은 생각을 적용해, <code>tick.mcfunction</code> 의 <code>function lab:hud/refresh</code> 줄을 아래 두 줄로 바꿉니다.</p>
+<pre><code>scoreboard players add #hud_n lab 1
+execute if score #hud_n lab matches 2.. run function lab:hud/refresh
+</code></pre>
+<p>그리고 <code>hud/refresh.mcfunction</code> 의 <strong>맨 첫 줄</strong>에 추가합니다.</p>
+<pre><code>scoreboard players set #hud_n lab 0
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: HUD가 전과 똑같이 보입니다. 갱신은 2틱에 한 번으로 줄었습니다.</li>
+</ul>
+<p><strong>6단계. 일부러 오류 내고 로그 읽기.</strong> <code>lab/function/fx/flash.mcfunction</code> 의 첫 줄을 <code>posteffec add @s minecraft:invert</code> 로(끝의 t를 빼고) 고쳐 저장한 뒤 <code>/reload</code> 합니다.</p>
+<ul>
+<li>이렇게 보이면 성공 ①: 채팅에 <code>/function lab:fx/</code> 까지 치면 자동 완성에 <code>flash</code> 가 없습니다. 파일이 통째로 빠진 것입니다. <code>flash</code> 를 부르던 <code>ray/hit</code> 이 어떻게 되는지(그 줄만 실패하는지, <code>ray/hit</code> 까지 빠지는지)는 미확인입니다. 자동 완성에 <code>ray/hit</code> 이 보이는지로 직접 확인할 수 있습니다.</li>
+<li>이렇게 보이면 성공 ②: <code>latest.log</code> (또는 출력 로그 창)의 맨 아래 근처에 <code>lab:fx/flash</code> 라는 이름과 함께, 몇 번째 줄(<code>line 1</code>)의 어느 낱말에서 막혔는지가 영어로 적혀 있습니다. 정확한 문장은 버전마다 다릅니다(미확인). <strong>함수 이름과 줄 번호</strong>만 찾으면 됩니다.</li>
+<li>오타를 고치고 <code>/reload</code> 하면 자동 완성에 다시 나옵니다.</li>
+</ul>
+<p><strong>7단계. 저장소와 NBT 들여다보기.</strong> 표적 허스크를 소환한 상태에서 입력합니다.</p>
+<pre><code>/data get storage lab:hud
+/data get entity @n[tag=lab.target] Health
+/data get entity @n[type=minecraft:interaction,tag=lab.click]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 차례로 HUD 조각 목록, 허스크의 체력(예: <code>14.5f</code>), 클릭 상자의 <code>width</code>·<code>height</code>·<code>Tags</code> 가 나옵니다. 좌클릭 직후 <code>/tick freeze</code> 상태에서 셋째 명령어를 치면 <code>attack</code> 기록이 아직 남아 있는 것도 볼 수 있습니다.</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li>1단계의 측정기에 &quot;초당 틱 수&quot;를 계산해 넣어 보세요. <code>20 × 1000 ÷ #tps_ms</code> 입니다. <code>#20000 lab</code> 에 20000을 넣어 두고 <code>scoreboard players operation #tps lab = #20000 lab</code>, <code>scoreboard players operation #tps lab /= #tps_ms lab</code> 으로 구합니다.</li>
+<li><code>/summon</code> 으로 갑옷 거치대를 500개쯤 소환한 뒤(같은 명령어를 반복 명령 블록에 잠깐 넣었다 빼면 됩니다) <code>/tick query</code> 의 한 틱 시간을 적어 두고, 4단계의 <code>type=</code> 을 뺀 경우와 넣은 경우를 비교해 보세요. 차이가 재어지지 않을 만큼 작을 수도 있습니다. &quot;재어 보고 판단한다&quot;가 요점입니다. 끝나면 <code>/kill @e[type=minecraft:armor_stand]</code> 로 지웁니다.</li>
+<li>디버그 출력을 한곳에 모아 보세요. <code>lab/function/debug/show.mcfunction</code> 을 만들어 <code>#state</code>, <code>#wave</code>, <code>#spawned</code>, <code>#tps_ms</code> 를 <code>tellraw @s</code> 로 한 줄에 보여 주게 하고, 필요할 때 <code>/function lab:debug/show</code> 로 부릅니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li><code>execute as @e[tag=lab.enemy] run ...</code> 와 <code>execute as @e[type=minecraft:husk,tag=lab.enemy] run ...</code> 중 어느 쪽이 가볍고, 그 이유는 무엇입니까?
+<ul>
+<li>정답: 뒤의 것. 종류가 허스크가 아닌 개체를 태그 검사 전에 걸러 내기 때문입니다.</li>
+</ul>
+</li>
+<li>함수를 새로 만들고 <code>/reload</code> 했는데 자동 완성에 나오지 않습니다. 어디를 봐야 합니까?
+<ul>
+<li>정답: 게임 로그(<code>latest.log</code>). 그 함수 이름과 오류가 난 줄 번호가 적혀 있습니다. 문법 오류가 있는 함수 파일은 통째로 불러와지지 않습니다.</li>
+</ul>
+</li>
+<li>틱 타이머만으로는 게임이 느려진 것을 알 수 없는 이유는 무엇입니까? 교재 맵은 어떻게 알아냅니까?
+<ul>
+<li>정답: 틱 타이머는 게임과 함께 느려지기 때문입니다. 교재 맵은 실제 시간을 재는 스톱워치로 &quot;30틱에 실제로 몇 밀리초 걸렸는지&quot;를 잽니다.</li>
+</ul>
+</li>
+<li><code>/tick freeze</code> 를 맵의 &quot;시간 정지 스킬&quot;로 함수에 넣으려는 생각은 왜 좋지 않습니까?
+<ul>
+<li>정답: <code>/tick</code> 은 권한 수준 3이 필요한 관리용 명령어이고 명령 블록에서 실행할 수 없습니다. 멈춘 동안에는 우리 tick 함수도 함께 멈출 수 있어(미확인) 스스로 풀어 줄 방법이 없어집니다. 만드는 사람이 채팅으로 쓰는 디버깅 도구입니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li><code>/tick</code>: 1.20.3(23w43a) 추가, 권한 수준 3, 명령 블록에서 실행 불가(확인). <code>tick rate</code> 범위 1.0~10000.0, 기본 20(확인). <code>tick freeze</code> 중에는 플레이어와 플레이어가 탄 개체만 움직입니다(확인). 함수 태그(tick)가 멈추는지, 함수 안에서 <code>/tick</code> 이 거부되는지는 미확인입니다.</li>
+<li><code>execute if loaded</code>: 1.19.4 추가(확인).</li>
+<li><code>/stopwatch</code>: 1.21.11 추가(확인).</li>
+<li>선택자 <code>@n</code>(가장 가까운 개체 하나)은 1.21에서 추가되었습니다(A2에서 다룬 내용, 확인).</li>
+<li>로그의 오류 문장 형식은 버전마다 조금씩 다릅니다(미확인). 함수 이름과 줄 번호가 들어 있다는 점은 같습니다.</li>
+<li>선택자 비용 표(1-2)는 경험칙이며 버전별 수치는 미확인입니다.</li>
+<li>세 교재 맵의 지연 대응 코드에는 비공식 가속 도구(<code>dturbo</code>, 정체 미확인)를 확인하는 부분이 섞여 있습니다. 이 수업에서는 다루지 않습니다.</li>
+</ul>
+<nav class="bottom"><a href="F9.html">← F9</a><a href="index.html">목차</a><a href="F11.html">F11 →</a></nav></main></body></html>

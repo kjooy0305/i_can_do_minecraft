@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F17 실제 시간에 맞추기: 지난 시간 누적, 음악 반복, 틱 예산</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="F16.html">← F16</a><a href="index.html">목차</a><a href="F18.html">F18 →</a></nav><h1>F17 실제 시간에 맞추기: 지난 시간 누적, 음악 반복, 틱 예산</h1>
+<ul>
+<li>구간: F. 최종 (보충)</li>
+<li>교재: 구라스마스 (원본 26.3), 커맨드 대소동 (원본 26.3), ILLAGER SIEGE (원본 26.3)</li>
+<li>이번에 새로 배우는 것: 스톱워치 값의 차이로 &quot;지난 틱에서 지금까지 흐른 실제 시간(밀리초)&quot; 구하기, 그 값을 누적해 실제 시간 기준 타이머 만들기, 음악 길이에 맞춰 다시 재생하기, 초당 틱 수 추정, 한 틱에 할 일의 상한(예산)을 두고 남은 일을 다음 틱으로 넘기기. 한 줄 소개: <code>time query gametime</code></li>
+<li>미리 알아야 하는 것: D4(점수 연산), D7(<code>playsound</code>, <code>stopsound</code>), D11(<code>stream</code> 소리), F2(틱 타이머), F4(재귀 함수), F6(<code>stopwatch</code>), F10(틱 지연 재기, <code>/tick</code>, 조기 종료), F1~F10의 실습 팩 <code>f_lab</code></li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 틱 타이머가 틀리는 때</h3>
+<p>F2의 타이머는 &quot;20틱 = 1초&quot;를 믿습니다. 게임이 한가할 때는 맞습니다. 하지만 서버가 느려져 1초에 14틱밖에 못 돌면 &quot;20틱&quot;은 실제로 1.4초가 됩니다. 대부분의 게임 규칙은 그래도 괜찮습니다. 게임 전체가 함께 느려지기 때문입니다.</p>
+<p>괜찮지 않은 것이 있습니다. <strong>플레이어의 컴퓨터에서 따로 흐르는 것</strong>, 곧 소리입니다. 음악은 서버가 느려져도 제 속도로 재생됩니다. &quot;음악이 96초짜리니까 1920틱 뒤에 다시 틀자&quot;고 하면, 서버가 느린 날에는 음악이 끝나고 한참 뒤에야 다음 곡이 나옵니다. 컷신의 화면과 음악이 어긋나는 것도 같은 이유입니다.</p>
+<h3>1-2. 지난 시간(델타 타임) 구하기</h3>
+<p>F6에서 스톱워치는 실제 시간으로 흐른다고 배웠습니다. 매 틱 스톱워치를 읽어 <strong>지난 틱에 읽은 값과의 차이</strong>를 구하면 &quot;이번 틱이 실제로 몇 밀리초였는지&quot;가 나옵니다.</p>
+<pre><code>execute store result score #rt_now lab run stopwatch query lab:rt 1000
+scoreboard players operation #rt_dt lab = #rt_now lab
+scoreboard players operation #rt_dt lab -= #rt_prev lab
+scoreboard players operation #rt_prev lab = #rt_now lab
+</code></pre>
+<ul>
+<li><code>stopwatch query &lt;이름&gt; 1000</code> 의 결과값은 초 × 1000, 곧 밀리초입니다(F6).</li>
+<li><code>#rt_dt</code> 는 평소 50 근처입니다(한 틱 = 50밀리초).</li>
+<li>이 값을 매 틱 더해 가면(누적) 실제 시간 기준 시계가 됩니다. &quot;누적값이 1000 이상이면 1초가 지났다&quot;처럼 씁니다.</li>
+</ul>
+<p>손볼 것이 두 가지 있습니다.</p>
+<ul>
+<li><strong>튀는 값 자르기.</strong> 게임을 일시정지했다 풀거나 서버가 잠깐 멈췄다 돌면 차이가 수천이 됩니다. 그대로 더하면 밀린 일이 한꺼번에 터집니다. 상한(예: 250)을 두어 자릅니다.</li>
+<li><strong>남은 값 버리지 않기.</strong> 누적값이 1000을 넘었을 때 0으로 되돌리지 말고 <strong>1000을 뺍니다.</strong> 1030이었다면 30이 남아 다음 1초가 그만큼 빨리 옵니다. 0으로 되돌리면 오차가 쌓여 점점 늦어집니다.</li>
+</ul>
+<h3>1-3. 음악을 길이에 맞춰 다시 틀기</h3>
+<ol>
+<li>재생할 때 스톱워치(또는 누적값)를 0으로 맞추고 <code>playsound</code> 한다.</li>
+<li>매 틱 지난 시간을 더한다.</li>
+<li>누적값이 음악의 길이(밀리초) 이상이면 <code>stopsound</code> 로 끊고 1번으로 돌아간다.</li>
+</ol>
+<p>음악의 길이는 게임이 알려 주지 않습니다. 소리 파일의 길이를 직접 재서 숫자로 적어 둡니다. 긴 음악은 D11의 <code>stream</code> 을 켠 소리로 등록합니다.</p>
+<h3>1-4. 초당 틱 수 추정</h3>
+<p>F10에서는 &quot;20틱에 몇 밀리초가 걸렸나&quot;를 쟀습니다. 뒤집어 계산하면 초당 틱 수가 나옵니다.</p>
+<pre><code>초당 틱 수 = 센 틱 수 × 1000 ÷ 걸린 밀리초
+</code></pre>
+<p>교재 맵은 이 값으로 서버가 20틱으로 도는지 더 빠르게(60틱 등) 도는지 판단해 타이머 숫자를 바꿉니다.</p>
+<h3>1-5. 틱 예산</h3>
+<p>한 틱에 할 일이 몰리면 그 틱이 길어집니다(F10). F14에서는 큰 일을 조각으로 나눠 한 틱에 하나씩 했습니다. 이것을 일반화하면 <strong>예산</strong>입니다. 예산 자체는 실제 시간을 재지 않습니다. 이 회차에 함께 넣은 까닭은 둘이 짝이기 때문입니다. 1-1의 &quot;지난 시간&quot;이 길다는 것은 틱이 밀리고 있다는 뜻이고, 그때 예산을 줄이면 밀림이 풀립니다(변형 2). 이 회차는 이렇게 지난 시간 누적, 음악 반복, 초당 틱 수, 틱 예산 네 가지를 묶은 보충 회차입니다.</p>
+<pre><code>매 틱:  예산 = 3
+일 하나를 할 때마다:  예산이 0이면 그만(다음 틱에 계속), 아니면 예산 −1 하고 일을 한다
+</code></pre>
+<p>할 일이 3개 이하인 틱에는 모두 처리되고, 100개가 몰리면 34틱에 걸쳐 나뉩니다. 플레이어는 조금 늦게 끝나는 것만 느끼고 멈칫함은 느끼지 않습니다.</p>
+<h3>1-6. 한 줄 소개: <code>time query gametime</code></h3>
+<p><code>time query gametime</code> 은 월드가 만들어진 뒤 지난 틱 수를 결과값으로 냅니다. <code>execute store result score</code> 로 받아 &quot;시각 도장&quot;으로 씁니다. 도장이 지난번과 같으면 &quot;같은 틱에 또 불렸다&quot;는 뜻입니다.</p>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 지난 시간과 음악 반복</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_cut</code> 팩 <code>data/guncut/function/music/tick.mcfunction</code> (12줄 중 1~4번째, 8~10번째 줄)</p>
+<pre><code>execute store result score #music_raw guncut.cfg run stopwatch query guncut:music 1000
+scoreboard players operation #music_gap guncut.cfg = #music_raw guncut.cfg
+scoreboard players operation #music_gap guncut.cfg -= #music_prev guncut.cfg
+scoreboard players operation #music_prev guncut.cfg = #music_raw guncut.cfg
+scoreboard players operation #music_ms guncut.cfg = #music_raw guncut.cfg
+scoreboard players operation #music_ms guncut.cfg -= #music_off guncut.cfg
+execute if score #music_ms guncut.cfg &gt;= #music_len guncut.cfg run scoreboard players set #music_on guncut.cfg 0
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>앞 네 줄이 1-2의 모양 그대로입니다. <code>#music_gap</code> 이 이번 틱의 실제 길이(밀리초)입니다.</li>
+<li>줄인 5~7번째 줄은 &quot;혼자 하는 중이고 <code>#music_gap</code> 이 1500 이상이면 그만큼을 <code>#music_off</code> 에 더한다&quot;입니다. 1.5초 넘게 건너뛰었다면 게임이 일시정지되었던 것으로 보고, 그 시간을 음악 시간에서 빼 주는 보정입니다.</li>
+<li><code>#music_ms</code>(음악이 흐른 시간)가 <code>#music_len</code>(음악 길이)을 넘으면 <code>#music_on</code> 을 0으로 합니다. 다른 함수(<code>game/tick</code>)가 이 0을 보고 같은 곡을 다시 재생합니다.</li>
+</ul>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_cut</code> 팩 <code>data/guncut/function/music/n/04_boss_a.mcfunction</code> (12줄 중 3번째, 5번째 줄)</p>
+<pre><code>stopsound @a * guncut:cut.04_boss_a
+scoreboard players set #music_len guncut.cfg 102855
+</code></pre>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun_cut</code> 팩 <code>data/guncut/function/zz/1b.mcfunction</code> (8줄 중 1~2번째, 5번째 줄)</p>
+<pre><code>stopwatch restart guncut:music
+scoreboard players set #music_prev guncut.cfg 0
+scoreboard players set #music_on guncut.cfg 1
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>곡마다 &quot;재생 시작&quot; 함수가 하나씩 있습니다. 먼저 같은 소리를 끊고(겹쳐 들리지 않게), 길이를 밀리초로 적습니다. 이 곡은 102.855초입니다.</li>
+<li>실제 <code>playsound guncut:cut.04_boss_a record @s ~ ~ ~ 1.0</code> 은 <code>music/h/04_boss_a</code> 에 있습니다.</li>
+<li>재생 직후 <code>zz/1b</code> 가 스톱워치를 0부터 다시 돌리고 <code>#music_prev</code> 도 0으로 맞춥니다. 이전 값도 함께 되돌려야 첫 틱의 차이가 음수가 되지 않습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>stopwatch query &lt;이름&gt; &lt;배율&gt;</code> 과 <code>restart</code>: 1.21.11 추가(F6, 확인). 26.4 변경 기록에 스톱워치 변경은 없습니다(확인).</li>
+</ul>
+<h3>2-2. 튀는 값 자르기와 누적</h3>
+<p><strong>원본: 커맨드 대소동 (26.3 버전 코드)</strong> — 데이터팩 <code>data/map_r6/function/music/clock_tick.mcfunction</code> (12줄 중 5~8번째 줄)</p>
+<pre><code>execute if score #mus_raw map_r6 matches ..-1 run scoreboard players set #mus_raw map_r6 0
+scoreboard players operation #mus_d map_r6 = #mus_raw map_r6
+execute if score #mus_d map_r6 matches 151.. run scoreboard players set #mus_d map_r6 150
+execute if score #mus map_r6 matches 1.. run scoreboard players operation #mus_age map_r6 += #mus_raw map_r6
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>이 파일의 1~4번째 줄도 2-1과 같은 &quot;차이 구하기&quot;입니다. <code>#mus_raw</code> 가 이번 틱의 길이입니다.</li>
+<li>음수면 0으로(스톱워치를 다시 돌린 직후), 150을 넘으면 150으로 자른 값을 <code>#mus_d</code> 에 따로 둡니다. 음악 페이드처럼 &quot;부드럽게 변해야 하는 것&quot;에는 자른 값을 씁니다.</li>
+<li>음악의 나이 <code>#mus_age</code> 에는 자르지 않은 값을 더합니다. 음악은 서버가 멈춘 동안에도 플레이어 쪽에서 계속 흘렀기 때문입니다. 무엇에 쓰느냐에 따라 자를지 말지가 달라집니다.</li>
+</ul>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun</code> 팩 <code>data/gun/function/core/vt/step.mcfunction</code> (32줄 중 12~16번째 줄)</p>
+<pre><code>scoreboard players operation #dtc gun.k = #dtraw gun.k
+execute if score #dtc gun.k matches 251.. run scoreboard players set #dtc gun.k 250
+scoreboard players operation #dtn gun.k = #dtc gun.k
+scoreboard players operation #dtn gun.k *= #rate gun.k
+scoreboard players operation #tacc gun.k += #dtn gun.k
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>총 게임의 &quot;가상 틱&quot; 장치입니다. <code>#dtraw</code> 는 이번 틱의 실제 길이이고, 250으로 자른 값이 <code>#dtc</code> 입니다.</li>
+<li>거기에 <code>#rate</code>(초당 틱 수, 20 또는 60)를 곱해 <code>#tacc</code> 에 누적합니다. &quot;밀리초 × 초당 틱 수&quot;가 1000이 될 때마다 가상의 한 틱이 지난 것입니다. 실제 틱이 느려지면 한 번에 두 틱어치를 처리해 따라잡습니다.</li>
+<li>그 아래 줄들은 누적값에서 처리한 만큼(1000 단위)을 <strong>빼고</strong> 나머지를 남깁니다(1-2의 &quot;남은 값 버리지 않기&quot;).</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>점수 연산(<code>+=</code>, <code>-=</code>, <code>*=</code>)과 <code>matches</code> 범위는 B4·D4에서 배운 문법 그대로입니다. 26.4에서도 같습니다(확인: 변경 기록에 변경 없음).</li>
+</ul>
+<h3>2-3. 초당 틱 수 추정</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — <code>gun</code> 팩 <code>data/gun/function/core/rate/window.mcfunction</code> (14줄 중 3~4번째, 6~9번째 줄)</p>
+<pre><code>execute store result score #ms gun.k run stopwatch query gun:clock 1000
+stopwatch restart gun:clock
+scoreboard players operation #r gun.k = #win gun.k
+scoreboard players operation #r gun.k /= #ms gun.k
+execute if score #r gun.k matches 40.. run scoreboard players set #r gun.k 60
+execute if score #r gun.k matches ..39 run scoreboard players set #r gun.k 20
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>일정한 틱 수(창)마다 불리는 함수입니다. 그동안 걸린 밀리초를 읽고 스톱워치를 다시 돌립니다.</li>
+<li><code>#win</code> 은 <code>core/load</code> 에서 12000 으로 정해 둔 값입니다(12틱 × 1000). 1-4의 식대로 <code>12000 ÷ 걸린 밀리초</code> 가 초당 틱 수입니다. 12틱에 600밀리초면 20, 200밀리초면 60입니다.</li>
+<li>결과를 40을 경계로 20 아니면 60으로 <strong>둘 중 하나로 정리</strong>합니다. 잰 값은 매번 조금씩 흔들리기 때문입니다. 이 맵은 <code>/tick rate 60</code> 으로 돌리는 경우까지 대비했습니다.</li>
+<li>줄인 5번째 줄은 걸린 시간이 1~2000밀리초 밖이면 이번 측정을 버립니다(일시정지 등).</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>/=</code> 는 정수 나눗셈(내림)입니다(D4). 이 맵이 대비한 60틱은 <code>/tick rate 60</code>(F10)으로 만든 상태입니다. 26.4에서도 <code>tick rate</code> 의 범위는 같습니다(확인).</li>
+</ul>
+<h3>2-4. 틱 예산</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/catchup/maintenance.mcfunction</code> (10줄 중 7~9번째 줄)</p>
+<pre><code>scoreboard players set #lod_budget lu.sys 1
+execute if score #gfx lu.sys matches 1 run scoreboard players set #lod_budget lu.sys 2
+execute if score #gfx lu.sys matches 2 run scoreboard players set #lod_budget lu.sys 4
+</code></pre>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/factory/tick.mcfunction</code> (20줄 중 3번째 줄)</p>
+<pre><code>execute if entity @s[tag=lumina.lod_want] if score #lod_budget lu.sys matches 1.. run function illager_siege:factory/lod_near
+</code></pre>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/factory/lod_near.mcfunction</code> (4번째 줄)</p>
+<pre><code>scoreboard players remove #lod_budget lu.sys 1
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>이 맵은 멀리 있는 타워를 단순한 모델로 바꿔 두었다가, 플레이어가 다가오면 자세한 모델로 되돌립니다. 되돌리기는 개체를 여럿 소환하는 무거운 일입니다.</li>
+<li><code>maintenance</code> 가 매번 예산을 채웁니다. 그래픽 설정(<code>#gfx</code>)에 따라 1, 2, 4입니다.</li>
+<li>타워의 tick 은 &quot;되돌리고 싶다(<code>lod_want</code>)&quot;는 태그가 있어도 <strong>예산이 남았을 때만</strong> <code>lod_near</code> 를 부릅니다. <code>lod_near</code> 는 예산을 1 깎고 일을 합니다. 큰 타워(<code>bigha</code>)는 한 번에 4를 깎습니다.</li>
+<li>예산이 떨어진 틱에는 태그가 그대로 남아 있으므로 다음에 다시 시도됩니다. 플레이어가 타워 스무 개 사이로 뛰어들어도 한 번에 한두 개씩만 바뀝니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>새 문법은 없습니다. <code>scoreboard players remove</code> 와 <code>if score ... matches 1..</code> 만으로 만든 장치라 어느 버전에서나 같습니다(확인).</li>
+</ul>
+<h3>2-5. 한 줄 소개의 원본</h3>
+<p><strong>원본: ILLAGER SIEGE (26.3 버전 코드)</strong> — 데이터팩 <code>data/illager_siege/function/menu/tps/tick.mcfunction</code> (5줄 중 2~3번째 줄)</p>
+<pre><code>execute store result score #mtp_now lu.sys run time query gametime
+execute if score #mtp_now lu.sys = #mtp_started lu.sys run return 0
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>지금의 게임 틱 번호를 받아, 측정을 시작한 틱과 같으면 끝냅니다. 같은 틱에 두 번 세지 않으려는 확인입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>time query gametime</code> 은 26.4에서도 있습니다(확인: 위키 <code>/time</code> 문서). 값이 2,147,483,647 을 넘으면 나머지로 돌아갑니다(확인). 26.1에서 <code>/time</code> 이 &quot;월드 시계&quot; 기준으로 바뀌어 <code>time of &lt;시계&gt; ...</code> 꼴이 생겼습니다(확인, 이 수업에서는 쓰지 않음).</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p><code>f_lab</code> 팩에 <code>rt</code> 묶음을 더합니다. 실제 시간 메트로놈, 음악 반복, 초당 틱 수 표시, 틱 예산을 차례로 만듭니다. 폴더는 <code>f_lab/data/lab/function/rt/</code> 입니다.</p>
+<p><strong>1단계. <code>load.mcfunction</code> 에 추가합니다.</strong></p>
+<pre><code>stopwatch create lab:rt
+scoreboard players set #1000 lab 1000
+</code></pre>
+<p>(F6·F10처럼, 스톱워치가 이미 있으면 <code>create</code> 는 실패할 뿐 문제없습니다.)</p>
+<p><strong>2단계. 지난 시간.</strong></p>
+<p><code>rt/tick.mcfunction</code>:</p>
+<pre><code>execute store result score #rt_now lab run stopwatch query lab:rt 1000
+scoreboard players operation #rt_raw lab = #rt_now lab
+scoreboard players operation #rt_raw lab -= #rt_prev lab
+scoreboard players operation #rt_prev lab = #rt_now lab
+execute if score #rt_raw lab matches ..-1 run scoreboard players set #rt_raw lab 0
+scoreboard players operation #rt_dt lab = #rt_raw lab
+execute if score #rt_dt lab matches 251.. run scoreboard players set #rt_dt lab 250
+execute if score #rt_now lab matches 1000000000.. run function lab:rt/rebase
+function lab:rt/tps
+execute if score #rt_on lab matches 1 run function lab:rt/beat
+execute if score #mus_on lab matches 1 run function lab:rt/music/tick
+function lab:rt/work/tick
+</code></pre>
+<p><code>rt/rebase.mcfunction</code> — 점수의 한계(약 21억)에 닿기 전에 스톱워치를 다시 돌립니다.</p>
+<pre><code>stopwatch restart lab:rt
+scoreboard players set #rt_prev lab 0
+</code></pre>
+<p><code>tick.mcfunction</code> 끝에 <code>function lab:rt/tick</code> 한 줄을 추가합니다.</p>
+<p><strong>3단계. 메트로놈 두 개.</strong> 실제 시간 1초마다 높은 소리, 20틱마다 낮은 소리를 냅니다.</p>
+<p><code>rt/beat.mcfunction</code>:</p>
+<pre><code>scoreboard players operation #rt_acc lab += #rt_dt lab
+scoreboard players add #rt_tk lab 1
+execute if score #rt_acc lab matches 1000.. run function lab:rt/beat_real
+execute if score #rt_tk lab matches 20.. run function lab:rt/beat_game
+</code></pre>
+<p><code>rt/beat_real.mcfunction</code>:</p>
+<pre><code>scoreboard players remove #rt_acc lab 1000
+execute as @a at @s run playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2
+</code></pre>
+<p><code>rt/beat_game.mcfunction</code>:</p>
+<pre><code>scoreboard players set #rt_tk lab 0
+execute as @a at @s run playsound minecraft:block.note_block.bass master @s ~ ~ ~ 1 0.5
+</code></pre>
+<p><strong>4단계. 초당 틱 수.</strong></p>
+<p><code>rt/tps.mcfunction</code>:</p>
+<pre><code>scoreboard players add #rtps_n lab 1
+scoreboard players operation #rtps_ms lab += #rt_raw lab
+execute unless score #rtps_ms lab matches 1000.. run return 0
+scoreboard players operation #rtps lab = #rtps_n lab
+scoreboard players operation #rtps lab *= #1000 lab
+scoreboard players operation #rtps lab /= #rtps_ms lab
+scoreboard players set #rtps_n lab 0
+scoreboard players set #rtps_ms lab 0
+execute if score #rt_on lab matches 1 run title @a[tag=lab.debug] actionbar [{text:&quot;초당 틱 수 &quot;,color:&quot;gray&quot;},{score:{name:&quot;#rtps&quot;,objective:&quot;lab&quot;},color:&quot;yellow&quot;}]
+</code></pre>
+<p>(F10의 <code>perf</code> 가 쓰는 <code>#tps_ms</code>, <code>#tps_n</code> 과 겹치지 않게 이름 앞에 <code>r</code> 을 붙였습니다.)</p>
+<p><strong>5단계. 실행 (메트로놈).</strong> <code>/reload</code> 한 뒤 <code>/tag @s add lab.debug</code>, <code>/scoreboard players set #rt_on lab 1</code> 을 입력합니다. F6의 HUD(<code>lab.fighter</code> 로 전투 중일 때)나 F3의 <code>lab.keys</code> 표시가 켜져 있으면 꺼 둡니다. 초당 틱 수는 1초에 한 번만 액션바에 보내므로, 매 틱 액션바를 보내는 쪽에 덮여 보이지 않습니다.</p>
+<ul>
+<li>이렇게 보이면 성공 ①: 높은 &quot;띵&quot;과 낮은 &quot;둥&quot;이 1초마다 <strong>거의 동시에</strong> 들립니다. 액션바에 <code>초당 틱 수 20</code>(또는 19~21)이 보입니다.</li>
+<li><code>/tick rate 10</code> 을 입력합니다.</li>
+<li>이렇게 보이면 성공 ②: 높은 소리는 여전히 1초마다, 낮은 소리는 2초마다 납니다. 액션바는 <code>초당 틱 수 10</code> 근처입니다. 높은 소리가 실제 시간 타이머, 낮은 소리가 틱 타이머입니다.</li>
+<li><code>/tick rate 20</code> 으로 되돌립니다. <code>/tick freeze</code> 를 5초쯤 했다가 <code>/tick unfreeze</code> 합니다.</li>
+<li>이렇게 보이면 성공 ③: 풀린 직후 높은 소리가 <strong>연달아 여러 번 나지 않습니다.</strong> <code>#rt_dt</code> 를 250으로 잘랐기 때문입니다. (<code>rt/tick</code> 의 일곱째 줄을 지우고 다시 해 보면 차이를 알 수 있습니다.)</li>
+<li>끄려면 <code>/scoreboard players set #rt_on lab 0</code> 입니다.</li>
+</ul>
+<p><strong>6단계. 음악 반복.</strong> 게임 기본 음반 소리를 씁니다. 확인하기 쉽게 길이를 8초(8000)로 두었습니다.</p>
+<p><code>rt/music/start.mcfunction</code>:</p>
+<pre><code>stopsound @a record minecraft:music_disc.cat
+execute as @a at @s run playsound minecraft:music_disc.cat record @s ~ ~ ~ 1 1
+scoreboard players set #mus_len lab 8000
+scoreboard players set #mus_ms lab 0
+scoreboard players set #mus_on lab 1
+</code></pre>
+<p><code>rt/music/tick.mcfunction</code>:</p>
+<pre><code>scoreboard players operation #mus_ms lab += #rt_raw lab
+execute if score #mus_ms lab &gt;= #mus_len lab run function lab:rt/music/start
+</code></pre>
+<p><code>rt/music/stop.mcfunction</code>:</p>
+<pre><code>scoreboard players set #mus_on lab 0
+stopsound @a record minecraft:music_disc.cat
+</code></pre>
+<p><code>/reload</code> 한 뒤 <code>/function lab:rt/music/start</code> 를 입력합니다(설정의 &quot;주크박스/소리 블록&quot; 음량이 켜져 있어야 합니다).</p>
+<ul>
+<li>이렇게 보이면 성공 ①: 음악이 나오다가 8초마다 처음부터 다시 시작합니다.</li>
+<li>이렇게 보이면 성공 ②: <code>/tick rate 10</code> 으로 바꿔도 <strong>여전히 8초마다</strong> 다시 시작합니다. (<code>music/tick</code> 을 틱 타이머로 짰다면 16초가 되었을 것입니다.)</li>
+<li>실제 맵에서는 <code>#mus_len</code> 에 곡의 진짜 길이를 넣습니다. <code>music_disc.cat</code> 은 3분 5초, 곧 185초(185000)입니다(확인: 위키 Music Disc 문서). 다른 곡의 길이를 직접 재려면 이 순서로 합니다. ① <code>/function lab:rt/music/start</code> 를 실행합니다(이 함수가 <code>#mus_len</code> 을 8000으로 되돌립니다). ② 그 <strong>직후 8초 안에</strong> <code>/scoreboard players set #mus_len lab 999999</code> 를 입력합니다(늦으면 8초에 다시 시작해 버립니다). ③ 곡이 끝나는 순간 <code>/scoreboard players get #mus_ms lab</code> 으로 읽습니다.</li>
+<li>끝내려면 <code>/function lab:rt/music/stop</code>, <code>/tick rate 20</code> 입니다.</li>
+</ul>
+<p><strong>7단계. 틱 예산.</strong> 눈덩이 200개를 한 틱에 3개씩만 떨어뜨립니다.</p>
+<p><code>rt/work/add.mcfunction</code>:</p>
+<pre><code>scoreboard players add #todo lab 200
+</code></pre>
+<p><code>rt/work/tick.mcfunction</code>:</p>
+<pre><code>execute unless score #todo lab matches 1.. run return 0
+scoreboard players set #budget lab 3
+function lab:rt/work/step
+</code></pre>
+<p><code>rt/work/step.mcfunction</code> — 자기 자신을 다시 부릅니다(F4).</p>
+<pre><code>execute unless score #todo lab matches 1.. run return 0
+execute unless score #budget lab matches 1.. run return 0
+scoreboard players remove #todo lab 1
+scoreboard players remove #budget lab 1
+execute at @a[tag=lab.debug,limit=1] run summon minecraft:snowball ~ ~12 ~
+function lab:rt/work/step
+</code></pre>
+<p><code>/reload</code> 한 뒤 <code>/function lab:rt/work/add</code> 를 입력합니다.</p>
+<ul>
+<li>이렇게 보이면 성공 ①: 머리 위에서 눈덩이가 한꺼번에가 아니라 3초 남짓(200 ÷ 3 ≈ 67틱)에 걸쳐 줄줄이 떨어집니다.</li>
+<li>이렇게 보이면 성공 ②: 떨어지는 도중 <code>/scoreboard players get #todo lab</code> 을 입력하면 0보다 큰 수가 나오고, 다 떨어진 뒤에는 0입니다.</li>
+<li><code>work/tick</code> 의 <code>3</code> 을 <code>200</code> 으로 바꿔 <code>/reload</code> 하고 다시 <code>add</code> 하면 한 틱에 모두 쏟아집니다. 일이 무거울수록 이 차이가 멈칫함으로 느껴집니다.</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li><code>arena</code>(F12)의 <code>cut/tick</code> 은 <code>#cut</code> 을 매 틱 1씩 올려 10·55·100틱에 장면을 바꿉니다. <code>arena</code> 팩에 2단계의 네 줄을 옮겨 <code>#cut</code> 대신 누적 밀리초(<code>#cut_ms</code>)로 500·2750·5000 에 장면을 바꾸도록 고쳐 보세요. <code>/tick rate 10</code> 에서도 컷신이 5초에 끝나는지 확인합니다(카메라의 <code>teleport_duration</code> 은 틱 기준이라 움직임 자체는 느려집니다).</li>
+<li>예산을 실제 시간에 맞춰 보세요. <code>work/tick</code> 에서 <code>#rt_raw</code> 가 60 이상이면(틱이 밀리고 있으면) 예산을 1로, 아니면 5로 정합니다. <code>/tick rate 10</code> 은 &quot;밀리는 것&quot;이 아니라 일부러 느리게 한 것이라 구분되지 않는다는 점도 생각해 보세요.</li>
+<li><code>rt/tps</code> 의 결과를 구라스마스처럼 &quot;15 미만이면 느림, 아니면 정상&quot; 두 가지로 정리하고, 세 번 연속 같은 판정이 나왔을 때만 <code>tellraw</code> 로 알리게 해 보세요(흔들리는 값에 바로 반응하지 않기).</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li>서버가 느릴 때 &quot;1920틱 뒤에 음악을 다시 튼다&quot;가 어긋나는 이유는 무엇입니까?
+<ul>
+<li>정답: 음악은 플레이어의 컴퓨터에서 실제 시간으로 재생되는데, 틱은 서버가 느려지면 함께 느려지기 때문입니다. 1920틱이 실제로는 96초보다 길어져 음악이 끝난 뒤 빈 시간이 생깁니다.</li>
+</ul>
+</li>
+<li>누적값이 1000을 넘었을 때 <code>set ... 0</code> 이 아니라 <code>remove ... 1000</code> 을 쓰는 이유는 무엇입니까?
+<ul>
+<li>정답: 넘친 만큼(예: 30밀리초)을 다음 주기로 넘겨야 오차가 쌓이지 않기 때문입니다. 0으로 되돌리면 매번 조금씩 늦어집니다.</li>
+</ul>
+</li>
+<li>지난 시간 <code>#rt_dt</code> 에 상한(250)을 두는 이유는 무엇입니까? 상한을 두면 안 되는 경우도 하나 쓰십시오.
+<ul>
+<li>정답: 일시정지나 멈춤 뒤에 큰 값이 한꺼번에 들어와 밀린 일이 터지는 것을 막기 위해서입니다. 음악의 경과 시간처럼 서버가 멈춘 동안에도 실제로 흘러간 것을 셀 때는 자르지 않은 값을 씁니다.</li>
+</ul>
+</li>
+<li>틱 예산을 다 쓴 틱에 처리하지 못한 일은 어떻게 됩니까?
+<ul>
+<li>정답: 없어지지 않고 남아(남은 일 점수나 &quot;하고 싶다&quot; 태그가 그대로) 다음 틱에 예산이 다시 채워지면 이어서 처리됩니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li><code>stopwatch</code>: 1.21.11 추가, 틱 속도와 서버 지연의 영향을 받지 않음(확인: F6). 싱글플레이에서 Esc로 일시정지한 동안에도 스톱워치는 흐릅니다(확인: 위키 <code>/stopwatch</code> 문서 — 실제 시간을 재므로 틱 속도, 일시정지, <code>/tick</code>, 서버 지연의 영향을 받지 않음). 구라스마스가 &quot;1.5초 넘는 틈은 일시정지로 보고 뺀다&quot;는 보정을 둔 까닭입니다.</li>
+<li><code>stopwatch query &lt;이름&gt; 1000</code> 의 결과는 내림이고 32비트 정수 범위를 넘으면 잘립니다(확인: F6). 1000배면 약 24일에 한계에 닿습니다. 3장의 <code>rebase</code> 와 구라스마스의 <code>core/vt/rebase</code> 가 이것에 대비한 것입니다.</li>
+<li><code>/tick rate</code>: F10에서 배운 디버깅 도구(권한 수준 3). 5·6단계의 확인에만 씁니다.</li>
+<li><code>time query gametime</code>: 26.4에도 있음(확인). <code>time query daytime</code> 등 다른 꼴은 26.1의 월드 시계 개편으로 달라졌습니다(확인: 위키 <code>/time</code>). 이 수업에서는 <code>gametime</code> 만 씁니다.</li>
+<li><code>minecraft:music_disc.cat</code> 의 길이는 3:05(185초)입니다(확인: 위키 Music Disc 문서). 게임 기본 음반 소리가 <code>stream</code> 으로 등록되어 있는지는 미확인입니다.</li>
+<li><code>playsound</code> 의 <code>record</code> 분류 음량은 설정의 &quot;주크박스/소리 블록&quot; 막대를 따릅니다(D7).</li>
+<li><code>execute at ... run summon minecraft:snowball</code> 로 소환한 눈덩이가 던진 사람 없이 떨어지는지는 미확인입니다(F16과 같은 전제). 안 되면 <code>minecraft:item</code> 이나 입자로 바꿉니다.</li>
+<li>2-3의 <code>/tick rate 60</code> 대비는 교재 맵의 사정입니다. 일반 서버의 기본은 20입니다.</li>
+</ul>
+<nav class="bottom"><a href="F16.html">← F16</a><a href="index.html">목차</a><a href="F18.html">F18 →</a></nav></main></body></html>

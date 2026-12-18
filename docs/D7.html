@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D7 소리, 글꼴 UI, 글자 조각 심화</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="D6.html">← D6</a><a href="index.html">목차</a><a href="D8.html">D8 →</a></nav><h1>D7 소리, 글꼴 UI, 글자 조각 심화</h1>
+<ul>
+<li>구간: D. 데이터팩 심화 + 리소스팩</li>
+<li>교재: 디멘션 컴프레서 (원본 26.2)</li>
+<li>이번에 새로 배우는 것: <code>playsound</code>, <code>stopsound</code>, 리소스팩의 <code>sounds.json</code>(소리 이벤트 추가·교체), 글꼴 파일(<code>font/*.json</code>)과 제공자 <code>bitmap</code>·<code>space</code>, <code>title ... actionbar</code>, 글자 조각(텍스트 컴포넌트)의 <code>score</code>, <code>nbt</code>+<code>storage</code>+<code>interpret</code>, <code>extra</code>, <code>font</code>, <code>hover_event</code>, <code>click_event</code>, 목록 첫 칸 <code>&quot;&quot;</code> 의 뜻, (보충) 글자 조각 종류 <code>keybind</code>, 꾸밈 <code>shadow_color</code></li>
+<li>미리 알아야 하는 것: D1(실습 팩), D4(<code>dc:upgrade/tool</code>, <code>#crystal</code>), D6(리소스팩 <code>dclass_rp</code>, F3+T), B5(<code>title</code>, <code>tellraw</code> 기초), B3(<code>execute at</code>), C3(storage)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 소리 틀기와 멈추기</h3>
+<pre><code>playsound &lt;소리&gt; [분류] [듣는 사람] [좌표] [크기] [높낮이] [최소 크기]
+stopsound &lt;대상&gt; [분류] [소리]
+</code></pre>
+<ul>
+<li>소리: <code>minecraft:block.note_block.pling</code> 같은 <strong>소리 이벤트</strong> 이름. <code>minecraft:</code> 는 생략할 수 있습니다.</li>
+<li>분류: 설정의 음량 슬라이더 중 어느 것을 따를지. <code>master</code>, <code>music</code>, <code>record</code>, <code>weather</code>, <code>block</code>, <code>hostile</code>, <code>neutral</code>, <code>player</code>, <code>ambient</code>, <code>voice</code>, <code>ui</code>.</li>
+<li>좌표: 소리가 나는 곳. 멀수록 작게 들립니다.</li>
+<li>크기: 1이면 16칸까지 들립니다. 1보다 크면 더 멀리까지 들릴 뿐 더 커지지는 않습니다.</li>
+<li>높낮이: 0.5~2. 1이 원래 소리, 2는 높고 빠르게, 0.5는 낮고 느리게.</li>
+<li>듣는 사람 자신의 위치에서 틀려면 <code>execute at @s run playsound ... @s ~ ~ ~</code> 로 씁니다.</li>
+<li><code>stopsound @s</code> 는 그 사람에게 들리는 모든 소리를 멈춥니다. 분류나 소리 이름을 붙이면 그것만 멈춥니다.</li>
+</ul>
+<h3>1-2. <code>sounds.json</code>: 소리 이벤트 정의</h3>
+<p>리소스팩의 <code>assets/&lt;네임스페이스&gt;/sounds.json</code> 은 &quot;소리 이벤트 이름 → 실제 소리 파일&quot;을 정합니다.</p>
+<pre><code class="language-json">{
+  &quot;shop.buy&quot;: {
+    &quot;sounds&quot;: [ &quot;dc:shop/buy&quot; ]
+  }
+}
+</code></pre>
+<ul>
+<li>이 파일이 <code>assets/dc/</code> 에 있으면 이벤트 이름은 <code>dc:shop.buy</code> 가 됩니다.</li>
+<li><code>&quot;dc:shop/buy&quot;</code> 는 <code>assets/dc/sounds/shop/buy.ogg</code> 파일입니다(OGG 형식만 됨).</li>
+<li><code>sounds</code> 에 여러 개를 적으면 틀 때마다 하나가 무작위로 나옵니다.</li>
+<li>파일 대신 <strong>이미 있는 다른 이벤트</strong>를 가리킬 수도 있습니다: <code>{ &quot;name&quot;: &quot;minecraft:block.note_block.pling&quot;, &quot;type&quot;: &quot;event&quot; }</code>. 소리 파일을 만들지 않아도 됩니다.</li>
+<li><code>&quot;replace&quot;: true</code> 를 넣으면 같은 이름의 기존 정의에 보태지 않고 통째로 바꿉니다. 기본 소리를 다른 소리(또는 무음)로 바꿀 때 씁니다.</li>
+</ul>
+<h3>1-3. 글꼴로 아이콘 만들기</h3>
+<p>글자는 사실 &quot;문자 → 작은 그림&quot;의 표입니다. 리소스팩의 <code>assets/&lt;네임스페이스&gt;/font/&lt;이름&gt;.json</code> 에 내 표를 만들면, 어떤 문자를 내 그림으로 그리게 할 수 있습니다.</p>
+<pre><code class="language-json">{
+  &quot;providers&quot;: [
+    { &quot;type&quot;: &quot;bitmap&quot;, &quot;file&quot;: &quot;minecraft:item/emerald.png&quot;, &quot;height&quot;: 9, &quot;ascent&quot;: 8, &quot;chars&quot;: [&quot;e&quot;] },
+    { &quot;type&quot;: &quot;space&quot;, &quot;advances&quot;: { &quot; &quot;: 4 } }
+  ]
+}
+</code></pre>
+<ul>
+<li><code>bitmap</code> 제공자: 그림 파일을 문자에 붙입니다. <code>file</code> 은 <code>textures/</code> 아래 경로이고 <code>.png</code> 까지 씁니다. <code>height</code> 는 화면에 그릴 높이, <code>ascent</code> 는 글자 기준선에서 위로 올라가는 높이(<code>height</code> 이하), <code>chars</code> 는 이 그림이 맡을 문자입니다.</li>
+<li><code>space</code> 제공자: 그림 없이 너비만 있는 문자를 정합니다. 음수 너비를 주면 다음 글자가 왼쪽으로 당겨져 겹치기에 씁니다.</li>
+<li>이 글꼴을 쓰려면 글자 조각에 <code>font:&quot;dc:icons&quot;</code> 를 붙입니다. 그러면 <code>e</code> 가 에메랄드 그림으로 나옵니다.</li>
+<li>보스바, 액션바, 채팅, 제목 어디든 글자가 들어가는 곳에는 그림을 넣을 수 있게 됩니다. 큰 맵의 체력 막대·메뉴 화면이 이 방법입니다(F6에서 응용).</li>
+</ul>
+<h3>1-4. 글자 조각(텍스트 컴포넌트) 심화</h3>
+<p>B5에서 <code>{text:&quot;...&quot;,color:&quot;...&quot;}</code> 를 배웠습니다. 글자 조각에는 다른 종류도 있습니다.</p>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>표기</th>
+<th>나오는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>글자</td>
+<td><code>{text:&quot;안녕&quot;}</code></td>
+<td>그대로</td>
+</tr>
+<tr>
+<td>점수</td>
+<td><code>{score:{name:&quot;#wood&quot;,objective:&quot;dc.mat&quot;}}</code></td>
+<td>그 점수의 숫자</td>
+</tr>
+<tr>
+<td>저장소 값</td>
+<td><code>{storage:&quot;dc:tmp&quot;,nbt:&quot;msg&quot;}</code></td>
+<td>저장소의 그 경로에 든 값</td>
+</tr>
+<tr>
+<td>선택자</td>
+<td><code>{selector:&quot;@s&quot;}</code></td>
+<td>개체 이름</td>
+</tr>
+</tbody>
+</table>
+<p>꾸미기와 동작:</p>
+<ul>
+<li><code>color</code>(이름 또는 <code>&quot;#RRGGBB&quot;</code>), <code>bold</code>, <code>italic</code>, <code>underlined</code>, <code>font</code></li>
+<li><code>extra:[...]</code>: 뒤에 이어 붙일 조각들. 앞 조각의 꾸밈을 물려받습니다.</li>
+<li><code>hover_event:{action:&quot;show_text&quot;,value:...}</code>: 마우스를 올리면 나오는 설명</li>
+<li><code>click_event:{action:&quot;run_command&quot;,command:&quot;/...&quot;}</code>: 클릭하면 그 명령어를 <strong>클릭한 사람이</strong> 실행(관리자 권한이 필요한 명령어는 실행 확인 창이 먼저 뜸). <code>suggest_command</code> 는 채팅 입력창에 써 주기만 합니다.</li>
+<li>저장소 조각에 <code>interpret:true</code> 를 붙이면, 저장소에 든 값을 &quot;글자 조각&quot;으로 해석해 그립니다. 글자 조각을 저장소에 조립해 두고 나중에 보여 줄 수 있습니다.</li>
+</ul>
+<p><strong>목록 규칙:</strong> <code>[&quot;&quot;, {...}, {...}]</code> 처럼 목록으로 쓰면 첫 칸이 부모이고 나머지는 그 꾸밈을 물려받습니다. 첫 칸을 빈 글자 <code>&quot;&quot;</code> 로 두면 아무 꾸밈도 물려주지 않습니다. 원본이 거의 항상 <code>[&quot;&quot;, ...]</code> 로 시작하는 이유입니다.</p>
+<p><code>title &lt;대상&gt; actionbar &lt;글자&gt;</code> 는 화면 아래(핫바 위)에 작은 글씨를 잠깐 띄웁니다. 매 틱 다시 보내면 계속 떠 있는 표시창(HUD)이 됩니다.</p>
+<h3>1-5. 보충: 조작 키 이름(<code>keybind</code>)과 그림자 색(<code>shadow_color</code>)</h3>
+<p><strong><code>keybind</code></strong> 는 글자 조각의 다섯 번째 종류입니다. &quot;보는 사람이 그 동작에 지정해 둔 키&quot;의 이름이 나옵니다.</p>
+<pre><code>/tellraw @s [&quot;&quot;, {keybind:&quot;key.inventory&quot;,color:&quot;yellow&quot;}, &quot; 키로 가방을 엽니다. 웅크리기는 &quot;, {keybind:&quot;key.sneak&quot;,color:&quot;yellow&quot;}]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 기본 설정이면 &quot;E 키로 가방을 엽니다. 웅크리기는 왼쪽 Shift&quot;처럼 나옵니다(키 이름 표기는 언어와 설정에 따라 다릅니다). 조작 설정에서 키를 바꾸면 글자도 따라 바뀝니다.</li>
+<li>자주 쓰는 이름: <code>key.jump</code>, <code>key.sneak</code>, <code>key.sprint</code>, <code>key.inventory</code>, <code>key.drop</code>, <code>key.swapOffhand</code>(보조 손 바꾸기), <code>key.use</code>, <code>key.attack</code>. &quot;F 키를 누르세요&quot;라고 적으면 키를 바꾼 사람에게는 틀린 안내가 되므로 <code>keybind</code> 를 씁니다.</li>
+</ul>
+<p><strong><code>shadow_color</code></strong> 는 글자 뒤 그림자의 색을 정하는 꾸밈입니다. 값은 두 가지로 쓸 수 있습니다.</p>
+<ul>
+<li>목록: <code>[빨강, 초록, 파랑, 불투명도]</code>, 각각 0.0~1.0. 예: <code>shadow_color:[1.0,0.0,0.0,1.0]</code> 은 진한 빨강 그림자.</li>
+<li>정수 하나: 불투명도·빨강·초록·파랑을 각각 0~255로 놓고 <code>불투명도×16777216 + 빨강×65536 + 초록×256 + 파랑</code> 을 계산한 값. 불투명도가 128 이상이면 수가 21억을 넘어 <strong>음수</strong>로 적게 됩니다. 원본의 <code>-1426128896</code> 이 그런 값입니다.</li>
+</ul>
+<pre><code>/tellraw @s {text:&quot;그림자가 빨간 글자&quot;,color:&quot;white&quot;,shadow_color:[1.0,0.0,0.0,1.0]}
+/tellraw @s {text:&quot;그림자 없는 글자&quot;,shadow_color:[0.0,0.0,0.0,0.0]}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 첫 줄은 글자 오른쪽 아래로 빨간 그림자가 비치고, 둘째 줄은 그림자가 없어 글자가 얇아 보입니다. D5의 <code>text_display</code> 글자, 보스바 이름, 액션바에도 똑같이 쓸 수 있습니다.</li>
+</ul>
+<p><strong>한 줄로 알아 두기</strong>(실습에서는 쓰지 않습니다):</p>
+<ul>
+<li><code>insertion:&quot;글자&quot;</code>: 채팅에 나온 그 조각을 Shift+클릭하면 채팅 입력창에 그 글자가 끼워 넣어집니다. 채팅 메시지에서만 동작합니다.</li>
+<li><code>separator</code>: <code>selector</code> 나 <code>nbt</code> 조각이 값을 여러 개 낼 때 그 사이에 끼울 글자 조각입니다. 안 쓰면 <code>&quot;, &quot;</code> 입니다. D8의 원본 보스바 줄에서 <code>separator: { text: &quot; | &quot;, ... }</code> 로 다시 봅니다.</li>
+</ul>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 기본 소리를 무음으로 바꾸기</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — 리소스팩 <code>assets/minecraft/sounds.json</code></p>
+<pre><code>  &quot;entity.experience_orb.pickup&quot;: {
+    &quot;replace&quot;: true,
+    &quot;sounds&quot;: [&quot;minecraft:silence&quot;]
+  },
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>경험치 구슬을 먹을 때 나는 소리 이벤트를 <code>replace: true</code> 로 통째로 바꿉니다.</li>
+<li>바꾼 소리는 <code>minecraft:silence</code>, 즉 <code>assets/minecraft/sounds/silence.ogg</code> 입니다. 리소스팩에 들어 있는 아무 소리도 없는 파일입니다.</li>
+<li>이 맵은 경험치를 자원처럼 대량으로 주고받기 때문에 &quot;띠링&quot; 소리가 끊임없이 납니다. 그래서 소리 자체를 없앴습니다. 같은 파일에서 레벨 업 소리(<code>entity.player.levelup</code>)도 같은 방법으로 껐습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>sounds.json</code> 형식은 26.4에서도 같습니다. (확인) 26.4에서 얼음 관련 소리 이벤트가 추가되는 등 이벤트 목록은 버전마다 조금씩 늘어납니다.</li>
+</ul>
+<h3>2-2. 소리 틀기와 멈추기</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/product/overworld/wood/regen/place.mcfunction</code>, <code>npc/overworld_tool_upgrade/show_cost.mcfunction</code>, <code>scene/trial5/play.mcfunction</code></p>
+<pre><code>playsound block.wood.place weather @a[tag=player] 0.5 1.5 4.5 1 1.5
+execute at @s run playsound block.note_block.bit weather @s ~ ~ ~ 1 1
+execute if score #scene scene matches 37 as @a[tag=player] run stopsound @s
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>1줄: 나무가 다시 놓일 때, 나무 자리(0.5 1.5 4.5)에서 나무 놓는 소리를 크기 1, 높낮이 1.5로 틉니다. 플레이어가 멀리 있으면 작게 들립니다.</li>
+<li>2줄: 메뉴를 띄울 때, 그 사람의 위치에서 그 사람에게만 틉니다. 화면 조작음처럼 항상 같은 크기로 들립니다.</li>
+<li>분류가 전부 <code>weather</code> 입니다. 날씨 음량 슬라이더를 따른다는 뜻인데, 이 맵에는 실제 날씨 소리가 없으므로 &quot;맵 효과음 전용 슬라이더&quot;로 쓴 것입니다.</li>
+<li>3줄: 컷신의 37번째 장면에서 모든 소리를 끊습니다. 정적 연출입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>1.20.5부터 <code>playsound</code> 는 소리 이름만 써도 됩니다(분류 기본값 <code>master</code>, 대상 기본값 자기 자신). <code>ui</code> 분류는 1.21.6에 추가되었습니다. (확인)</li>
+</ul>
+<h3>2-3. 점수와 저장소 값을 글자에 넣기, 버튼</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — 명령 블록 (덤프의 252번째 줄)</p>
+<pre><code>execute as @a run title @s actionbar [&quot;&quot;,{score:{name:&quot;@s&quot;,objective:&quot;loc_x&quot;}},&quot;, &quot;,{score:{name:&quot;@s&quot;,objective:&quot;loc_y&quot;}},&quot;, &quot;,{score:{name:&quot;@s&quot;,objective:&quot;loc_z&quot;}}]
+</code></pre>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/npc/overworld_tool_upgrade/show_cost.mcfunction</code></p>
+<pre><code>title @s actionbar [&quot;&quot;, { text: &quot;§7§l필요한 재료:§r &quot; }, { storage: &quot;data&quot;, nbt: &quot;tmp.cost_text.tool_upgrade.text&quot;, interpret: true }]
+</code></pre>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/scene/ending/play.mcfunction</code></p>
+<pre><code>data modify storage data tmp.scene.arrow set value [&quot;\n&quot;,{ text: &quot;§a§l[&gt;]&quot;, hover_event:{action:&quot;show_text&quot;,value:{text:&quot;대화 넘기기&quot;}}, click_event:{action:&quot;run_command&quot;,command:&quot;/trigger scene_trigger set 1&quot;}}]
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>1번: D1에서 본 <code>loc_x</code>, <code>loc_y</code>, <code>loc_z</code> 점수 셋을 액션바에 &quot;x, y, z&quot;로 보여 줍니다. <code>name:&quot;@s&quot;</code> 는 &quot;이 글을 보는 실행자 자신의 점수&quot;입니다. 제작 중 좌표 확인용 블록으로 보입니다.</li>
+<li>2번: 도구 강화 비용 안내입니다. 비용 문장(&quot;나무 5개, 돌 10개&quot; 같은)은 다른 함수가 글자 조각으로 조립해 저장소 <code>data</code> 의 <code>tmp.cost_text.tool_upgrade.text</code> 에 넣어 둡니다. 여기서는 <code>interpret: true</code> 로 그것을 꺼내 그립니다.</li>
+<li>3번: 컷신의 &quot;다음&quot; 버튼을 저장소에 만들어 둡니다. <code>[&gt;]</code> 에 마우스를 올리면 &quot;대화 넘기기&quot;가 나오고, 클릭하면 <code>/trigger scene_trigger set 1</code> 이 실행됩니다. <code>/trigger</code> 는 C5에서 배운 그 명령어이고, 채팅 버튼에 다는 방법은 D8에서 다룹니다.</li>
+<li>이 맵의 리소스팩에는 <strong>글꼴 파일이 없습니다.</strong> 자원 표시는 보스바 글자(&quot;Wd 120 | St 30&quot;)로만 합니다. 1-3의 글꼴 아이콘은 3절에서 직접 만든 예시로 익힙니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>hover_event</code>, <code>click_event</code>(밑줄 표기)와 따옴표 없는 <code>{text:...}</code> 표기는 1.21.5부터입니다. 그 전에는 <code>hoverEvent</code>, <code>clickEvent</code> 였고 전체를 JSON 글자로 썼습니다. (확인)</li>
+<li><code>show_text</code> 의 내용 키는 <code>value</code>, <code>run_command</code> 의 명령어 키는 <code>command</code> 입니다(1.21.5부터). (확인)</li>
+<li>26.1에서 <code>nbt</code> 조각에 <code>plain</code> 옵션이 추가되었습니다. 원본이 쓰는 형식은 26.4에서 그대로입니다. (확인)</li>
+</ul>
+<h3>2-4. 보충: 키 이름과 그림자 색 (다른 맵, 같은 맵)</h3>
+<p><strong>원본: 베드락 탈출맵 3 (26.1.2 버전 코드)</strong> — <code>data/bedrock/function/join.mcfunction</code> (첫 줄)</p>
+<pre><code>tellraw @a [&quot;&quot;,&quot;\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n&quot;,{text:&quot;[ &quot;,color:&quot;green&quot;},{keybind:&quot;key.quickActions&quot;,color:&quot;green&quot;},{text:&quot; ] &quot;,color:&quot;green&quot;},&quot;키를 눌러 메인 메뉴를 열 수 있습니다.&quot;]
+</code></pre>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/const_def.mcfunction</code> (514번째 줄. 저장소에 넣는 큰 목록의 한 줄이라 끝에 줄 잇기 <code>\</code> 가 있습니다)</p>
+<pre><code>            [&quot;§6* &quot;, { text: &quot;§f§l석영&quot;, shadow_color: -1426128896 }, &quot;§7을 파괴하기까지 §f8§7초 소요됨&quot;],\
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>베드락 탈출맵 3: 접속한 사람에게 &quot;[ G ] 키를 눌러 메인 메뉴를 열 수 있습니다.&quot;를 보여 줍니다. <code>key.quickActions</code> 는 &quot;빠른 동작&quot; 키(기본 G)로, C5에서 배운 대화 상자를 여는 키입니다. 맨 앞의 <code>&quot;\n&quot;</code> 20개는 줄 바꿈으로 이전 채팅을 화면 위로 밀어 올려 지우는 요령입니다.</li>
+<li>디멘션 컴프레서: 강화 설명 글자 중 &quot;석영&quot;이라는 낱말에만 그림자 색을 줬습니다. <code>-1426128896</code> 을 풀면 불투명도 170, 빨강 255, 초록 0, 파랑 0입니다. 반투명한 빨간 그림자입니다(계산: 170×16777216 + 255×65536 = 2868838400, 여기서 4294967296 을 빼면 -1426128896).</li>
+<li><code>§6</code>, <code>§f§l</code> 은 옛 색 기호입니다(D3에서 읽기만 한 것).</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>keybind</code> 조각: 1.12(17w16a)부터입니다. (확인) 현재 형식 <code>{keybind:&quot;key.inventory&quot;}</code> 는 위키 &quot;Text component format&quot; 문서로 확인했습니다. (확인) <code>key.quickActions</code> 라는 이름은 26.1.2 교재 맵이 쓰는 것으로 확인했고, 그 밖에 본문에 적은 키 이름 목록은 위키에서 하나하나 대조하지 못했습니다. (미확인 — 조작 설정 화면의 순서와 <code>options.txt</code> 의 <code>key_key.…</code> 줄로 확인할 수 있습니다)</li>
+<li><code>shadow_color</code>: 1.21.4부터. 정수(ARGB) 또는 0~1 실수 4개(빨강·초록·파랑·불투명도) 목록. (확인)</li>
+<li><code>insertion</code> 은 채팅 메시지에서만 동작, <code>separator</code> 는 <code>selector</code>·<code>nbt</code> 조각에만 있고 기본값 <code>&quot;, &quot;</code>. (확인)</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>D6의 리소스팩 <code>dclass_rp</code>(형식 104)와 데이터팩 <code>dclass</code>(형식 129)에 이어서 만듭니다. 소리 파일도 그림 파일도 새로 만들지 않고, 게임에 이미 있는 것을 가리켜 씁니다.</p>
+<p><strong>1단계. 소리 틀어 보기.</strong> 채팅에 입력합니다.</p>
+<pre><code>/playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 1
+/playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 2
+/playsound minecraft:block.note_block.pling master @s ~ ~ ~ 1 0.5
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 같은 소리가 보통, 높게, 낮게 들립니다.</li>
+</ul>
+<p><strong>2단계. 내 소리 이벤트.</strong> <code>dclass_rp/assets/dc/sounds.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;shop.buy&quot;: {
+    &quot;sounds&quot;: [
+      { &quot;name&quot;: &quot;minecraft:entity.experience_orb.pickup&quot;, &quot;type&quot;: &quot;event&quot; },
+      { &quot;name&quot;: &quot;minecraft:block.note_block.pling&quot;, &quot;type&quot;: &quot;event&quot; }
+    ]
+  }
+}
+</code></pre>
+<p>F3+T 를 누르고 <code>/playsound dc:shop.buy master @s</code> 를 여러 번 입력합니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 두 소리 중 하나가 무작위로 납니다. 명령어 입력 중 자동 완성에 <code>dc:shop.buy</code> 가 나타납니다.</li>
+</ul>
+<p><strong>3단계. 기본 소리 끄기.</strong> <code>dclass_rp/assets/minecraft/sounds.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;entity.player.levelup&quot;: {
+    &quot;replace&quot;: true,
+    &quot;sounds&quot;: []
+  }
+}
+</code></pre>
+<p>F3+T 뒤 <code>/playsound minecraft:entity.player.levelup master @s</code> 를 입력합니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 아무 소리도 나지 않습니다. (빈 목록으로 무음을 만드는 방법은 실행으로 확인하지 못했습니다. 소리가 그대로 나거나 로그에 오류가 나오면 원본처럼 무음 OGG 파일을 <code>assets/minecraft/sounds/silence.ogg</code> 로 넣고 <code>&quot;sounds&quot;: [&quot;minecraft:silence&quot;]</code> 로 씁니다. — 미확인)</li>
+<li>확인이 끝나면 이 파일은 지워도 됩니다(F3+T).</li>
+</ul>
+<p><strong>4단계. 글꼴 아이콘.</strong> <code>dclass_rp/assets/dc/font/icons.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;providers&quot;: [
+    { &quot;type&quot;: &quot;bitmap&quot;, &quot;file&quot;: &quot;minecraft:block/oak_log.png&quot;, &quot;height&quot;: 9, &quot;ascent&quot;: 8, &quot;chars&quot;: [&quot;w&quot;] },
+    { &quot;type&quot;: &quot;bitmap&quot;, &quot;file&quot;: &quot;minecraft:item/amethyst_shard.png&quot;, &quot;height&quot;: 9, &quot;ascent&quot;: 8, &quot;chars&quot;: [&quot;c&quot;] },
+    { &quot;type&quot;: &quot;space&quot;, &quot;advances&quot;: { &quot; &quot;: 4 } }
+  ]
+}
+</code></pre>
+<p>게임 기본 그림 두 장(참나무 원목 옆면, 자수정 조각)을 문자 <code>w</code>, <code>c</code> 에 붙였습니다. F3+T 뒤에 입력합니다.</p>
+<pre><code>/tellraw @s [&quot;&quot;,{text:&quot;w&quot;,font:&quot;dc:icons&quot;},&quot; 나무   &quot;,{text:&quot;c&quot;,font:&quot;dc:icons&quot;},&quot; 수정&quot;]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 채팅에 &quot;(원목 그림) 나무   (자수정 그림) 수정&quot;이 나옵니다. 네모나 <code>w</code> 글자가 그대로 보이면 파일 위치(<code>assets/dc/font/icons.json</code>)와 <code>font:&quot;dc:icons&quot;</code> 를 확인합니다.</li>
+<li>실제 맵들은 <code>w</code> 같은 보통 문자 대신 아무도 쓰지 않는 특수 문자 영역(<code>\uE000</code> 부터)을 씁니다. 보통 글자와 헷갈리지 않기 위해서입니다. 지금은 입력하기 쉬운 보통 문자로 연습합니다.</li>
+</ul>
+<p><strong>5단계. 액션바 표시창.</strong> <code>dclass/data/dc/function/hud/actionbar.mcfunction</code>:</p>
+<pre><code>title @a actionbar [&quot;&quot;,{text:&quot;w&quot;,font:&quot;dc:icons&quot;},&quot; &quot;,{score:{name:&quot;#wood&quot;,objective:&quot;dc.mat&quot;},color:&quot;green&quot;},&quot;    &quot;,{text:&quot;c&quot;,font:&quot;dc:icons&quot;},&quot; &quot;,{score:{name:&quot;#crystal&quot;,objective:&quot;dc.mat&quot;},color:&quot;light_purple&quot;}]
+</code></pre>
+<p><code>tick.mcfunction</code> 에 <code>function dc:hud/actionbar</code> 를 추가하고 <code>/reload</code> 합니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 핫바 위에 &quot;(원목) 12    (자수정) 0&quot; 꼴로 계속 떠 있고, 나무를 부수면 숫자가 바로 바뀝니다.</li>
+<li>첫 칸 <code>&quot;&quot;</code> 를 지우고 <code>[{text:&quot;w&quot;,font:&quot;dc:icons&quot;}, ...]</code> 로 바꿔 보면 뒤의 숫자까지 <code>dc:icons</code> 글꼴을 물려받아 깨져 보입니다. 다시 <code>&quot;&quot;</code> 를 넣어 둡니다.</li>
+</ul>
+<p><strong>6단계. 마우스 올리기와 클릭.</strong> <code>dclass/data/dc/function/hud/menu.mcfunction</code>:</p>
+<pre><code>tellraw @s [&quot;&quot;,{text:&quot;[ 강화소 ]&quot;,color:&quot;gold&quot;,bold:true},&quot;\n보유 나무: &quot;,{score:{name:&quot;#wood&quot;,objective:&quot;dc.mat&quot;},color:&quot;green&quot;},&quot;\n&quot;,{text:&quot;[ 강화하기 ]&quot;,color:&quot;aqua&quot;,hover_event:{action:&quot;show_text&quot;,value:{text:&quot;나무를 써서 도구를 강화합니다&quot;,color:&quot;gray&quot;}},click_event:{action:&quot;run_command&quot;,command:&quot;/function dc:upgrade/tool&quot;}},&quot;  &quot;,{text:&quot;[ 명령어 보기 ]&quot;,color:&quot;gray&quot;,click_event:{action:&quot;suggest_command&quot;,command:&quot;/function dc:compress&quot;}}]
+</code></pre>
+<p><code>/reload</code> 뒤 <code>/function dc:hud/menu</code> 를 입력합니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 채팅에 메뉴가 나오고, &quot;[ 강화하기 ]&quot;에 마우스를 올리면 회색 설명이 뜹니다. 클릭하면 &quot;이 명령어를 실행할까요&quot;라는 확인 창이 뜨고, 확인을 누르면 D4의 강화 함수가 실행되어 결과 문장이 나옵니다. &quot;[ 명령어 보기 ]&quot;를 클릭하면 입력창에 <code>/function dc:compress</code> 가 써집니다.</li>
+<li><code>/function</code> 은 관리자 권한이 필요한 명령어입니다. 지금은 명령어 허용을 켠 세계라서 됩니다. 관리자 권한이 필요한 명령어는 이렇게 확인 창을 거칩니다. <code>/trigger</code> 는 거치지 않습니다. 권한 없는 플레이어도 누를 수 있는 버튼은 D8에서 만듭니다.</li>
+</ul>
+<p><strong>7단계. 효과음 붙이기.</strong> <code>dclass/data/dc/function/upgrade/tool.mcfunction</code> 의 <code>tellraw @a &quot;도구를 강화했습니다.&quot;</code> 줄 아래에 한 줄을 추가합니다.</p>
+<pre><code>execute as @a at @s run playsound dc:shop.buy master @s ~ ~ ~ 1 1.2
+</code></pre>
+<p><code>/reload</code> 합니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 강화에 성공할 때만 소리가 납니다.</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li><code>wood/break.mcfunction</code> 에 <code>playsound minecraft:entity.item.pickup master @a 0.5 -60 4.5 1 1.5</code> 를 넣어 나무를 얻을 때 소리가 나게 합니다. 나무에서 12칸쯤 떨어진 곳에서 <code>/setblock 0 -60 4 air</code> 를 입력해(함수가 &quot;부서짐&quot;으로 셉니다) 소리가 작게 들리는지 확인합니다.</li>
+<li><code>icons.json</code> 에 <code>{ &quot;type&quot;: &quot;bitmap&quot;, &quot;file&quot;: &quot;minecraft:item/emerald.png&quot;, &quot;height&quot;: 9, &quot;ascent&quot;: 8, &quot;chars&quot;: [&quot;e&quot;] }</code> 를 추가하고, <code>height</code> 를 18, <code>ascent</code> 를 14로 바꿔 크기와 높이가 어떻게 달라지는지 봅니다.</li>
+<li>6단계 메뉴에 저장소에서 꺼낸 글자 조각을 한 줄 추가합니다. <code>data modify storage dc:tmp msg set value {text:&quot;곧 압축 가능!&quot;,color:&quot;yellow&quot;}</code> 를 먼저 실행하고, 메뉴에 <code>{storage:&quot;dc:tmp&quot;,nbt:&quot;msg&quot;,interpret:true}</code> 조각을 넣습니다. <code>interpret:true</code> 를 빼면 어떻게 보이는지도 확인합니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li><code>playsound</code> 의 크기를 3으로 주면 소리가 3배 커집니까?
+<ul>
+<li>정답: 아닙니다. 1보다 큰 값은 들리는 거리만 늘립니다.</li>
+</ul>
+</li>
+<li><code>assets/dc/sounds.json</code> 에 <code>&quot;shop.buy&quot;</code> 를 정의했습니다. <code>playsound</code> 에 쓸 이름은 무엇입니까?
+<ul>
+<li>정답: <code>dc:shop.buy</code>.</li>
+</ul>
+</li>
+<li><code>[&quot;&quot;, {text:&quot;w&quot;,font:&quot;dc:icons&quot;}, &quot; 12&quot;]</code> 에서 첫 칸 <code>&quot;&quot;</code> 가 하는 일은 무엇입니까?
+<ul>
+<li>정답: 목록의 첫 칸은 나머지의 부모가 됩니다. 빈 글자를 부모로 두어 뒤 조각들이 글꼴·색을 물려받지 않게 합니다.</li>
+</ul>
+</li>
+<li><code>click_event</code> 의 <code>run_command</code> 와 <code>suggest_command</code> 의 차이는 무엇입니까?
+<ul>
+<li>정답: <code>run_command</code> 는 클릭 즉시 실행하고, <code>suggest_command</code> 는 채팅 입력창에 써 주기만 합니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li><code>playsound</code> 인자 생략 가능: 1.20.5부터. <code>ui</code> 분류: 1.21.6부터. (확인)</li>
+<li><code>stopsound &lt;대상&gt; [분류] [소리]</code>, 분류 자리에 <code>*</code>: 1.13부터. (확인)</li>
+<li>글자 조각의 SNBT 표기와 <code>hover_event</code>/<code>click_event</code>: 1.21.5부터. (확인)</li>
+<li><code>run_command</code> 로 권한이 필요한 명령어를 실행할 때 확인 창이 뜨는 것: 1.21.6부터. (확인)</li>
+<li>글꼴 <code>space</code> 제공자: 1.19부터. <code>bitmap</code> 의 <code>height</code> 기본값 8, <code>ascent</code> 는 <code>height</code> 이하. (확인)</li>
+<li><code>bitmap</code> 의 <code>file</code> 이 <code>textures/</code> 아래 경로라는 점은 26.3 교재 맵(ILLAGER SIEGE)의 글꼴 파일이 <code>...:font/hud/frame.png</code> 꼴로 쓰는 것으로 확인했습니다. 게임 기본 그림(<code>minecraft:block/oak_log.png</code>)을 글꼴에 쓰는 것은 같은 규칙이라 될 것으로 보지만 실행으로 확인하지는 못했습니다. (미확인 — 안 되면 16×16 PNG를 <code>dclass_rp/assets/dc/textures/font/wood.png</code> 로 직접 넣고 <code>&quot;file&quot;: &quot;dc:font/wood.png&quot;</code> 로 씁니다)</li>
+<li>빈 <code>sounds</code> 목록으로 무음 만들기. (미확인)</li>
+<li><code>sounds.json</code> 에서 <code>&quot;type&quot;: &quot;event&quot;</code> 로 다른 이벤트를 가리키는 형식은 위키로 확인했습니다. (확인)</li>
+<li>보충(1-5, 2-4): <code>keybind</code> 형식, <code>shadow_color</code>(1.21.4부터, 정수 또는 실수 4개), <code>insertion</code>, <code>separator</code> 는 위키로 확인. (확인) <code>keybind</code> 는 1.12(17w16a)부터. (확인) 키 이름 목록 전체는 미확인.</li>
+<li>원본은 옛 색 기호(<code>§7§l</code>)를 글자 안에 섞어 씁니다. 26.4에서도 표시되지만 실습에서는 <code>color</code>, <code>bold</code> 를 씁니다.</li>
+</ul>
+<nav class="bottom"><a href="D6.html">← D6</a><a href="index.html">목차</a><a href="D8.html">D8 →</a></nav></main></body></html>

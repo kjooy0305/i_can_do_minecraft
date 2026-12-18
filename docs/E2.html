@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E2 디스플레이 변형과 보간, 실행 위치·방향 바꾸기</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="E1.html">← E1</a><a href="index.html">목차</a><a href="E3.html">E3 →</a></nav><h1>E2 디스플레이 변형과 보간, 실행 위치·방향 바꾸기</h1>
+<ul>
+<li>구간: E. 애니메이션과 보스</li>
+<li>교재: Nether Invasion - Horde of the Hunt (원본 데이터팩 형식 94.1, 1.21.11 무렵)</li>
+<li>이번에 새로 배우는 것: 디스플레이 개체의 <code>transformation</code>(분해형·행렬형, 축-각 회전), <code>interpolation_duration</code>, <code>start_interpolation</code>, <code>teleport_duration</code>, <code>execute positioned</code>(좌표 / <code>as</code> / <code>over</code>), <code>execute rotated</code>, <code>execute anchored</code>, <code>execute facing</code>, <code>tp ... facing</code>, 선택자 인자 <code>scores={...}</code>, (보충) <code>execute align</code></li>
+<li>미리 알아야 하는 것: A1(좌표 <code>~</code>, <code>^</code>), A3(<code>tp</code>), B3(<code>execute as/at</code>), C3(<code>data merge</code>, <code>execute if/unless data</code>), D5(디스플레이 개체와 <code>summon</code> NBT), D8(<code>particle</code>), E1(실습 팩 <code>e_class</code>)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 변형(transformation)</h3>
+<p>D5에서 <code>block_display</code> 를 소환하면 블록 모양이 그 자리에 뜬다고 배웠습니다. 디스플레이 개체에는 &quot;모양을 어떻게 놓을지&quot;를 정하는 NBT <code>transformation</code> 이 있습니다. 개체의 위치(<code>Pos</code>)는 그대로 두고 <strong>보이는 모양만</strong> 옮기고, 돌리고, 늘립니다. 기준점(원점)은 개체의 위치이고, 블록 디스플레이의 블록은 원점에서 +X, +Y, +Z 쪽으로 1칸을 차지합니다(원점이 블록의 한쪽 아래 모서리).</p>
+<p>쓰는 방법은 두 가지입니다.</p>
+<p><strong>분해형</strong> — 네 가지를 이름 붙여 적습니다. 아래 순서대로 적용됩니다.</p>
+<table>
+<thead>
+<tr>
+<th>순서</th>
+<th>이름</th>
+<th>뜻</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>right_rotation</code></td>
+<td>첫 번째 회전</td>
+<td>보통 &quot;회전 없음&quot; <code>[0f,0f,0f,1f]</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>scale</code></td>
+<td>크기 (원점 기준)</td>
+<td><code>[x배, y배, z배]</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>left_rotation</code></td>
+<td>두 번째 회전 (주로 이것을 씀)</td>
+<td>아래 설명</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>translation</code></td>
+<td>이동</td>
+<td><code>[x, y, z]</code> 칸</td>
+</tr>
+</tbody>
+</table>
+<p>회전 값은 숫자 4개(사원수)로 적거나, <strong>축-각</strong> 으로 적을 수 있습니다. 축-각이 사람이 쓰기 쉽습니다.</p>
+<pre><code>left_rotation:{angle:1.5708f,axis:[0f,1f,0f]}
+</code></pre>
+<p><code>axis</code> 는 회전축 방향(위 예는 Y축 = 세로축), <code>angle</code> 은 라디안 각도입니다. 90° = 1.5708, 180° = 3.1416, 45° = 0.7854, 30° = 0.5236 입니다. 회전은 원점(블록의 모서리)을 중심으로 일어납니다. 회전 없음은 <code>[0f,0f,0f,1f]</code> 입니다.</p>
+<p><strong>행렬형</strong> — 숫자 16개를 한 줄로 적습니다. 4×4 표를 가로줄(행)부터 읽은 것입니다.</p>
+<pre><code>[ a b c  X이동
+  d e f  Y이동
+  g h i  Z이동
+  0 0 0  1 ]
+</code></pre>
+<p>4번째, 8번째, 12번째 숫자가 이동량입니다. 회전이 없을 때는 1번째, 6번째, 11번째 숫자가 X, Y, Z 크기입니다. 행렬형은 사람이 계산하기 어려워 도구(BDEngine)가 주로 씁니다. 읽을 줄만 알면 됩니다.</p>
+<h3>1-2. 보간(interpolation)</h3>
+<p>변형 값을 바꾸면 모양이 <strong>순간적으로</strong> 바뀝니다. <code>interpolation_duration</code> 에 틱 수를 주면 그 시간 동안 이전 모양에서 새 모양으로 <strong>부드럽게</strong> 바뀝니다. 20이면 1초입니다.</p>
+<ul>
+<li><code>interpolation_duration:&lt;틱&gt;</code> — 변형이 바뀌는 데 걸리는 시간. 기본 0(즉시).</li>
+<li><code>start_interpolation:0</code> — &quot;지금 바로 보간을 시작하라&quot;는 신호. 변형을 바꿀 때마다 같이 넣습니다.</li>
+</ul>
+<p>프레임을 1틱마다 다 만들지 않아도, &quot;2초 뒤 모양&quot;만 정해 주면 중간은 게임(클라이언트)이 그려 줍니다. 이것이 디스플레이 애니메이션의 핵심입니다.</p>
+<p>주의: 보간은 &quot;이미 있는 개체의 값이 바뀔 때&quot; 일어납니다. 소환하는 명령어 안에 넣은 변형은 처음 모양일 뿐입니다. 소환한 다음 틱 이후에 값을 바꿔야 움직입니다.</p>
+<h3>1-3. teleport_duration</h3>
+<p><code>interpolation_duration</code> 은 <strong>변형</strong>이 바뀔 때의 부드러움입니다. 개체 자체를 <code>tp</code> 로 옮기거나 돌릴 때의 부드러움은 따로 <code>teleport_duration:&lt;틱&gt;</code> 으로 정합니다(0~59). 0이면 순간이동처럼 뚝 끊겨 보이고, 2 정도면 매 틱 조금씩 옮겨도 매끄럽게 보입니다.</p>
+<h3>1-4. 실행 위치·방향을 바꾸는 execute 하위 명령어</h3>
+<p>B3에서 <code>execute as</code>(누가)와 <code>at</code>(어디서)을 배웠습니다. 명령어가 실행되는 &quot;가상의 자리&quot;에는 <strong>위치, 방향, 기준점(발/눈)</strong> 이 있고, 아래 하위 명령어로 하나씩 바꿀 수 있습니다. 실행하는 개체(<code>@s</code>)는 바뀌지 않습니다.</p>
+<table>
+<thead>
+<tr>
+<th>하위 명령어</th>
+<th>바꾸는 것</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>positioned &lt;x y z&gt;</code></td>
+<td>위치</td>
+<td><code>positioned ~ ~4 ~</code> (4칸 위), <code>positioned ^ ^ ^6</code> (보는 방향 6칸 앞)</td>
+</tr>
+<tr>
+<td><code>positioned as &lt;개체&gt;</code></td>
+<td>위치를 그 개체 자리로</td>
+<td>방향은 그대로</td>
+</tr>
+<tr>
+<td><code>positioned over &lt;높이맵&gt;</code></td>
+<td>위치를 그 X,Z의 지표면 바로 위로</td>
+<td><code>world_surface</code>, <code>motion_blocking</code>, <code>motion_blocking_no_leaves</code>, <code>ocean_floor</code></td>
+</tr>
+<tr>
+<td><code>rotated &lt;좌우 상하&gt;</code></td>
+<td>방향</td>
+<td><code>rotated ~ 0</code> (좌우는 그대로, 상하는 수평)</td>
+</tr>
+<tr>
+<td><code>rotated as &lt;개체&gt;</code></td>
+<td>방향을 그 개체가 보는 쪽으로</td>
+<td></td>
+</tr>
+<tr>
+<td><code>anchored eyes</code> / <code>anchored feet</code></td>
+<td><code>^ ^ ^</code> 의 기준점을 눈/발로</td>
+<td>기본은 발</td>
+</tr>
+<tr>
+<td><code>facing &lt;x y z&gt;</code></td>
+<td>방향을 그 좌표를 바라보게</td>
+<td></td>
+</tr>
+<tr>
+<td><code>facing entity &lt;개체&gt; eyes|feet</code></td>
+<td>방향을 그 개체의 눈/발을 바라보게</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><code>rotated ~ 0</code> 은 자주 씁니다. <code>^ ^ ^6</code> 은 &quot;보는 방향으로 6칸&quot;인데, 몹이 아래를 보고 있으면 땅속을 가리킵니다. 먼저 상하 각도를 0(수평)으로 고정하면 항상 &quot;앞쪽 수평 6칸&quot;이 됩니다.</p>
+<p><code>tp</code> 명령어 자체에도 <code>facing</code> 이 있습니다. <code>tp &lt;대상&gt; &lt;위치&gt; facing entity &lt;개체&gt;</code> 는 대상을 그 위치로 옮기면서 개체를 <strong>바라보게 돌립니다</strong>. <code>execute facing</code> 은 &quot;실행 방향&quot;만 바꾸고 아무도 돌리지 않는다는 점이 다릅니다.</p>
+<h3>1-5. 선택자 인자 scores</h3>
+<p>원본에 계속 나오므로 여기서 익힙니다. <code>@e[scores={목표이름=범위}]</code> 는 그 스코어보드 목표의 점수가 범위에 드는 개체만 고릅니다. <code>@e[scores={t=42}]</code>, <code>@e[scores={t=4..10}]</code>, <code>@e[scores={t=1..}]</code> 처럼 씁니다. B4의 <code>if score @s t matches 42</code> 와 같은 조건을 선택자 안에 쓴 것입니다.</p>
+<h3>1-6. (보충) execute align — 블록 눈금에 맞추기</h3>
+<p>개체의 위치는 <code>12.37 64.0 -5.81</code> 처럼 소수입니다. <code>execute align &lt;축&gt;</code> 은 실행 위치의 좌표를, 적은 축에 한해 <strong>소수점을 버려</strong>(내림) 블록의 모서리로 맞춥니다. 축은 <code>x</code>, <code>y</code>, <code>z</code> 를 붙여 적습니다(<code>align xyz</code>, <code>align xz</code>). 예: 위치 (-1.8, 2.3, 5.9) 에서 <code>align xz</code> 를 하면 (-2, 2.3, 5) 가 됩니다. 음수도 &quot;더 작은 정수&quot;로 내려갑니다.</p>
+<p>자주 쓰는 짝이 <code>align xyz positioned ~0.5 ~ ~0.5</code> 입니다. 모서리로 맞춘 다음 X,Z 로 반 칸 옮기므로 <strong>그 블록 칸의 바닥 한가운데</strong>가 됩니다. 어디에 서 있든 물건이 칸 가운데에 반듯하게 놓입니다.</p>
+<p>예시(26.4 기준) — 서 있는 칸에 딱 맞는 유리 블록 모양을 세웁니다. <code>align</code> 없이 하면 내 위치의 소수점만큼 어긋나 보입니다.</p>
+<pre><code class="language-mcfunction">execute align xyz run summon block_display ~ ~ ~ {Tags:[&quot;ec_align&quot;],block_state:{Name:&quot;minecraft:glass&quot;}}
+</code></pre>
+<p>확인한 뒤 <code>kill @e[tag=ec_align]</code> 으로 지웁니다.</p>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 프레임 한 줄: 변형 + 보간</h3>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/the_beast_animation/function/k/running/keyframe_0.mcfunction</code></p>
+<pre><code class="language-mcfunction">data merge entity @e[type=item_display,tag=the_beast_animation_0,distance=..1,limit=1,sort=nearest] {transformation:[4f,0f,0f,0f,0f,2f,0f,3.5f,0f,0f,2f,1.5f,0f,0f,0f,1f],interpolation_duration:0}
+</code></pre>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/the_beast_animation/function/k/running/keyframe_1.mcfunction</code></p>
+<pre><code class="language-mcfunction">data merge entity @e[type=item_display,tag=the_beast_animation_0,distance=..1,limit=1,sort=nearest] {transformation:[4f,0f,0f,0f,0f,1.9923893962f,0.1743114855f,3.7945172231f,0f,-0.1743114855f,1.9923893962f,1.1794747153f,0f,0f,0f,1f],interpolation_duration:2,start_interpolation:0}
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>두 줄 모두 &quot;태그가 <code>the_beast_animation_0</code> 인 아이템 디스플레이 가운데 1칸 안에서 가장 가까운 하나&quot;의 NBT를 합쳐 넣습니다(<code>data merge</code> 는 C3).</li>
+<li>0번 프레임의 행렬을 4개씩 끊어 읽습니다. <code>4 0 0 | 0</code>, <code>0 2 0 | 3.5</code>, <code>0 0 2 | 1.5</code>. 회전 없이 크기 (4, 2, 2), 이동 (0, 3.5, 1.5) 입니다. 몸통 조각 하나가 가로로 4배 늘어난 채 3.5칸 위에 놓인다는 뜻입니다.</li>
+<li>0번 프레임은 <code>interpolation_duration:0</code> 입니다. 애니메이션 시작 자세로 <strong>즉시</strong> 맞춥니다.</li>
+<li>1번 프레임의 가운데 숫자들(1.99, 0.17, -0.17, 1.99)은 X축으로 약 5° 기울인 회전이 크기와 곱해진 값입니다. 이동도 (0, 3.79, 1.18)로 조금 바뀌었습니다.</li>
+<li>1번 프레임은 <code>interpolation_duration:2,start_interpolation:0</code> 입니다. 지금부터 2틱에 걸쳐 0번 자세에서 1번 자세로 부드럽게 넘어갑니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: 디스플레이 개체는 1.19.4 에 추가되었습니다. <code>transformation</code> 의 행렬형(행 우선 16개)·분해형·축-각 표기, <code>interpolation_duration</code>(틱), <code>start_interpolation</code>(0이면 즉시 시작), <code>teleport_duration</code>(0~59)은 minecraft.wiki 의 Entity format/display entity 문서에서 확인했습니다.</li>
+<li>확인: 위키 Display 문서의 변경 기록에 26.x 항목이 없습니다. 26.4에서도 같은 이름으로 쓰면 됩니다.</li>
+<li>미확인: <code>start_interpolation</code> 을 빼고 변형만 바꿨을 때 어떻게 보이는지는 위키 두 문서의 설명이 서로 달라 확정하지 못했습니다. 항상 <code>start_interpolation:0</code> 을 같이 넣으면 문제가 없습니다.</li>
+</ul>
+<h3>2-2. 이동을 부드럽게</h3>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/the_beast_animation/function/_/create.mcfunction</code></p>
+<pre><code class="language-mcfunction">data merge entity @e[type=block_display,tag=the_beast_animation_camera,distance=..1,limit=1,sort=nearest] {teleport_duration:2}
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>모델의 기준이 되는 블록 디스플레이(태그 <code>the_beast_animation_camera</code>)에 <code>teleport_duration:2</code> 를 넣습니다.</li>
+<li>이 팩은 매 틱 보스 몹의 자리로 모델을 <code>tp</code> 합니다(E5). <code>teleport_duration</code> 이 0이면 1틱 단위로 끊겨 보이는데, 2틱에 걸쳐 따라오게 해서 매끄럽게 만듭니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: <code>teleport_duration</code> 은 1.20.2 에서 추가되었습니다(위키 Display 문서). 그 전 버전에는 없습니다.</li>
+<li>26.4에서 다른 점: 확인된 차이 없음.</li>
+</ul>
+<h3>2-3. 수평으로 고정하고 앞쪽을 가리키기</h3>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/nether_mobs/function/the_beast_attacks.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @e[scores={the_beast_big_smash=42}] at @s rotated ~ 0 run particle explosion ^ ^0.5 ^8 0 0 0 0 1 force
+execute as @e[scores={the_beast_big_smash=1..25}] at @s run tp @s ^ ^ ^ facing entity @e[team=player_mob,sort=nearest,limit=1]
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 점수 <code>the_beast_big_smash</code> 가 정확히 42인 개체(보스)가, 자기 자리에서, 방향의 상하 각도를 0으로 고정하고, 앞으로 8칸·위로 0.5칸 지점에 폭발 입자를 하나 냅니다. 내려찍기 애니메이션에서 주먹이 땅에 닿는 곳입니다.</li>
+<li>둘째 줄: 점수가 1~25인 동안 보스를 제자리(<code>^ ^ ^</code> = 지금 위치)로 <code>tp</code> 하면서 가장 가까운 상대를 바라보게 돌립니다. 준비 동작 동안 플레이어 쪽으로 몸을 돌리는 것입니다. <code>team=player_mob</code> 은 &quot;그 팀에 속한 개체&quot;라는 선택자 인자로, E5에서 배웁니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: <code>rotated</code>, <code>positioned</code>, <code>anchored</code>, <code>facing</code> 의 문법과 동작은 위키 Commands/execute 의 현재(26.x) 설명과 같습니다. 이 하위 명령어들이 처음 들어온 버전(1.13 으로 알려짐)은 미확인입니다.</li>
+<li>확인: <code>tp</code> 의 상대 회전(<code>~</code>)은 &quot;실행 방향&quot; 기준입니다(위키 Commands/teleport).</li>
+</ul>
+<h3>2-4. 눈높이 기준과 지표면</h3>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/nether_structures/function/blaze_rod_tower.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @e[scores={rod_tower=20}] at @s anchored eyes run summon minecraft:small_fireball ^ ^ ^3.5 {Tags:[&quot;rod_Bu&quot;],Fire:1000}
+</code></pre>
+<p><strong>원본: Nether Invasion (데이터팩 형식 94.1 코드)</strong> — <code>data/player_system/function/piglin_raid_system.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @a[tag=piglin_raid_player] at @s if entity @s[scores={day_time=13200}] positioned over world_surface run summon item_display ~ ~ ~ {Tags:['raid_spawn']}
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 탑의 표시용 개체가 <code>anchored eyes</code> 로 기준점을 눈으로 바꾼 뒤, 보는 방향 3.5칸 앞에 작은 화염구를 소환합니다. 화염구의 NBT는 다루지 않습니다.</li>
+<li>둘째 줄: 습격 대상 플레이어의 X,Z 위치에서 <code>positioned over world_surface</code> 로 &quot;가장 높은 블록 바로 위&quot;로 올라간 뒤, 거기에 표시용 <code>item_display</code> 를 소환합니다. 플레이어가 동굴 속에 있어도 습격 몹은 지상에 나타나게 하려는 것입니다.</li>
+<li>이 팩의 함수에는 <code>execute ... facing</code> 이 나오지 않습니다. 바라보게 하는 일은 <code>tp ... facing</code> 으로 처리했습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: <code>positioned over</code> 는 1.19.4 에서 추가되었습니다. 높이맵 이름 네 가지는 위키 Commands/execute 에서 확인했습니다.</li>
+<li>확인: <code>positioned</code> 를 쓰면 기준점이 발로 되돌아갑니다(위키). <code>anchored eyes</code> 는 <code>positioned</code> <strong>뒤에</strong> 적습니다.</li>
+</ul>
+<h3>2-5. (보충) 칸 가운데로 모으기</h3>
+<p><strong>원본: 베드락 탈출맵 3 (26.1.2 버전 코드)</strong> — <code>data/bedrock/function/tick.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @e[type=item,tag=!centered] at @s align xyz positioned ~.5 ~ ~.5 unless data entity @s Thrower run tp @s ~ ~ ~
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>아직 <code>centered</code> 태그가 없는, 떨어진 아이템 개체 각각이(<code>as</code>), 자기 자리에서(<code>at @s</code>), 위치를 블록 모서리로 맞추고(<code>align xyz</code>), 반 칸 옮겨 칸 가운데로 간 다음(<code>positioned ~.5 ~ ~.5</code>), 플레이어가 던진 것이 아니라면(<code>unless data entity @s Thrower</code>, C3의 데이터 검사), 그 자리로 자신을 옮깁니다.</li>
+<li>블록을 캐서 나온 아이템이 칸 귀퉁이로 튀지 않고 가운데에 모이게 하는 줄입니다. <code>~.5</code> 는 <code>~0.5</code> 와 같습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>확인: <code>execute align &lt;축&gt;</code> 은 적은 축의 좌표를 내림합니다(위키 Commands/execute 의 예: (-1.8, 2.3, 5.9) → <code>align xz</code> → (-2, 2.3, 5)). 26.4 동일.</li>
+<li>미확인: 아이템 개체의 <code>Thrower</code> NBT 이름이 26.4에서 그대로인지(실습에서 쓰지 않음).</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>평지 월드에서 채팅으로 입력합니다. 모든 명령어는 26.4 기준입니다.</p>
+<ol>
+<li>
+<p>금 블록 디스플레이를 소환합니다.</p>
+<pre><code class="language-mcfunction">summon block_display ~ ~1 ~ {Tags:[&quot;ec_cube&quot;],block_state:{Name:&quot;minecraft:gold_block&quot;}}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 발 위 1칸에 금 블록 모양이 뜹니다. 통과해서 걸을 수 있습니다.</li>
+</ul>
+</li>
+<li>
+<p>변형을 즉시 바꿉니다(납작하게).</p>
+<pre><code class="language-mcfunction">data merge entity @e[tag=ec_cube,limit=1] {transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],scale:[2f,0.3f,2f],right_rotation:[0f,0f,0f,1f]}}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 금 블록이 <strong>순간적으로</strong> 가로 2칸, 높이 0.3칸의 판이 됩니다.</li>
+</ul>
+</li>
+<li>
+<p>보간을 넣어 2초 동안 바꿉니다.</p>
+<pre><code class="language-mcfunction">data merge entity @e[tag=ec_cube,limit=1] {start_interpolation:0,interpolation_duration:40,transformation:{translation:[0f,2f,0f],left_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 판이 2초에 걸쳐 원래 크기의 블록으로 돌아오면서 2칸 위로 떠오릅니다.</li>
+</ul>
+</li>
+<li>
+<p>회전시킵니다(세로축으로 90°, 1초).</p>
+<pre><code class="language-mcfunction">data merge entity @e[tag=ec_cube,limit=1] {start_interpolation:0,interpolation_duration:20,transformation:{translation:[0f,2f,0f],left_rotation:{angle:1.5708f,axis:[0f,1f,0f]},scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]}}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 블록이 한쪽 모서리를 축으로 문처럼 90° 돕니다. 가운데가 아니라 모서리를 중심으로 도는 것을 확인합니다.</li>
+</ul>
+</li>
+<li>
+<p>개체 자체를 옮겨 봅니다. 먼저 <code>teleport_duration</code> 없이.</p>
+<pre><code class="language-mcfunction">execute as @e[tag=ec_cube] at @s run tp @s ~3 ~ ~
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 블록이 3칸 옆으로 <strong>뚝</strong> 옮겨집니다.</li>
+</ul>
+</li>
+<li>
+<p><code>teleport_duration</code> 을 주고 다시 옮깁니다.</p>
+<pre><code class="language-mcfunction">data merge entity @e[tag=ec_cube,limit=1] {teleport_duration:20}
+execute as @e[tag=ec_cube] at @s run tp @s ~-3 ~ ~
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 블록이 1초에 걸쳐 미끄러지듯 돌아옵니다.</li>
+</ul>
+</li>
+<li>
+<p><code>rotated ~ 0</code> 의 효과를 봅니다. 발밑을 내려다본 채로 두 명령어를 차례로 입력합니다.</p>
+<pre><code class="language-mcfunction">execute run particle minecraft:flame ^ ^ ^4 0 0 0 0 20
+execute rotated ~ 0 run particle minecraft:flame ^ ^ ^4 0 0 0 0 20
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 첫 번째는 불꽃이 발밑 땅속(안 보이거나 발치)에 생기고, 두 번째는 내려다보고 있어도 <strong>수평으로 4칸 앞</strong>에 생깁니다.</li>
+</ul>
+</li>
+<li>
+<p><code>anchored eyes</code> 를 봅니다. 정면을 보고 입력합니다.</p>
+<pre><code class="language-mcfunction">execute anchored eyes run particle minecraft:flame ^ ^ ^2 0 0 0 0 20
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 불꽃이 발 높이가 아니라 <strong>눈높이</strong> 2칸 앞에 생깁니다. <code>anchored eyes</code> 를 빼면 발 높이에 생깁니다.</li>
+</ul>
+</li>
+<li>
+<p><code>positioned</code> 로 다른 자리에서 실행합니다.</p>
+<pre><code class="language-mcfunction">execute at @e[tag=ec_cube,limit=1] positioned ~ ~4 ~ run particle minecraft:end_rod ~ ~ ~ 0.2 0.2 0.2 0 30
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 금 블록 개체의 4칸 위에 흰 입자가 생깁니다.</li>
+</ul>
+</li>
+<li>
+<p><code>facing entity</code> 로 플레이어 쪽으로 다가오게 합니다. 여러 번 입력해 봅니다.</p>
+<pre><code class="language-mcfunction">execute as @e[tag=ec_cube] at @s facing entity @p eyes run tp @s ^ ^ ^1
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 입력할 때마다 블록이 내 눈 쪽으로 1칸씩 미끄러져 옵니다. 블록의 방향 자체는 돌지 않습니다(실행 방향만 바뀌었기 때문).</li>
+</ul>
+</li>
+<li>
+<p><code>tp ... facing</code> 으로 블록이 나를 바라보게 돌립니다. 블록 주위를 돌아다니며 여러 번 입력합니다.</p>
+<pre><code class="language-mcfunction">execute as @e[tag=ec_cube] at @s run tp @s ~ ~ ~ facing entity @p
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 블록이 제자리에서 내 쪽으로 방향을 틉니다(모서리 축 기준). 개체가 돌면 그 위에 얹힌 변형도 같이 돕니다.</li>
+</ul>
+</li>
+<li>
+<p>정리합니다.</p>
+<pre><code class="language-mcfunction">kill @e[tag=ec_cube]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>1개의 개체를 죽였습니다</code> 류의 안내가 나오고 블록이 사라집니다.</li>
+</ul>
+</li>
+</ol>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li>3번 명령어의 <code>interpolation_duration</code> 을 5, 100으로 바꿔 속도 차이를 봅니다. <code>scale</code> 을 <code>[3f,3f,3f]</code> 로 바꿔 커지는 연출도 만들어 봅니다.</li>
+<li>4번에서 축을 <code>[1f,0f,0f]</code>(X축), <code>[0f,0f,1f]</code>(Z축)으로 바꿔 어느 방향으로 넘어가는지 관찰하고 표로 적어 둡니다. E3에서 팔을 돌릴 때 씁니다.</li>
+<li>가운데를 축으로 돌게 해 봅니다. 힌트: 회전 뒤에 <code>translation</code> 이 적용되므로, 회전 없이 <code>translation:[-0.5f,0f,-0.5f]</code> 로 &quot;원점이 블록 가운데 아래&quot;에 오게 한 상태에서, 변형이 아니라 11번처럼 <strong>개체를 <code>tp</code> 로 돌리면</strong> 가운데 축으로 돕니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li><code>interpolation_duration</code> 과 <code>teleport_duration</code> 은 각각 무엇을 부드럽게 합니까?
+<ul>
+<li>정답: <code>interpolation_duration</code> 은 <code>transformation</code> 등 모양 값이 바뀔 때, <code>teleport_duration</code> 은 개체의 위치·방향이 <code>tp</code> 로 바뀔 때입니다.</li>
+</ul>
+</li>
+<li>행렬형 <code>[2f,0f,0f,1f, 0f,3f,0f,0f, 0f,0f,1f,-1f, 0f,0f,0f,1f]</code> 는 크기와 이동이 각각 얼마입니까? (회전 없음)
+<ul>
+<li>정답: 크기 (2, 3, 1), 이동 (1, 0, -1).</li>
+</ul>
+</li>
+<li>몹이 땅을 내려다보고 있을 때도 &quot;수평으로 앞 5칸&quot;을 가리키려면 <code>positioned ^ ^ ^5</code> 앞에 무엇을 적어야 합니까?
+<ul>
+<li>정답: <code>rotated ~ 0</code></li>
+</ul>
+</li>
+<li><code>execute as @e[tag=a] at @s facing entity @p eyes run tp @s ^ ^ ^1</code> 과 <code>execute as @e[tag=a] at @s run tp @s ~ ~ ~ facing entity @p</code> 의 차이는 무엇입니까?
+<ul>
+<li>정답: 앞의 것은 플레이어 쪽으로 1칸 <strong>이동</strong>하고 개체의 방향은 그대로입니다. 뒤의 것은 제자리에서 플레이어를 <strong>바라보게 돌립니다</strong>.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li>확인: 디스플레이 개체 1.19.4 추가, <code>teleport_duration</code> 1.20.2 추가(0~59), <code>positioned over</code> 1.19.4 추가.</li>
+<li>확인: <code>transformation</code> 행렬형은 행 우선 16개, 분해형은 <code>right_rotation → scale → left_rotation → translation</code> 순서로 적용, 회전은 축-각(<code>angle</code> 라디안, <code>axis</code>) 표기 가능 (위키 Entity format/display entity).</li>
+<li>확인: 저장된 개체를 <code>data get</code> 으로 읽으면 변형은 항상 분해형으로 나옵니다(행렬로 넣어도).</li>
+<li>확인: 26.x 에서 디스플레이 개체 NBT가 바뀌었다는 기록은 위키에 없습니다.</li>
+<li>확인: (보충) <code>execute align</code> 은 내림(위키 Commands/execute).</li>
+<li>미확인: <code>start_interpolation</code> 을 생략했을 때의 정확한 동작. 항상 0을 같이 넣을 것.</li>
+<li>미확인: 3절의 명령어는 실제 게임에서 실행해 보지 못했습니다. 문법은 위키로 확인했으나, 입자 위치 등 &quot;보이는 결과&quot;의 세부는 직접 실행해 확인이 필요합니다.</li>
+</ul>
+<nav class="bottom"><a href="E1.html">← E1</a><a href="index.html">목차</a><a href="E3.html">E3 →</a></nav></main></body></html>

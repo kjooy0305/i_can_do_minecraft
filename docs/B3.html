@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B3 execute — 누가, 어디서, 어떤 조건일 때</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="B2.html">← B2</a><a href="index.html">목차</a><a href="B4.html">B4 →</a></nav><h1>B3 execute — 누가, 어디서, 어떤 조건일 때</h1>
+<ul>
+<li>구간: B. 명령 블록</li>
+<li>교재: 잔디의 신 (원본 26.2)</li>
+<li>이번에 새로 배우는 것: <code>execute</code> 의 하위 명령어 <code>as</code>, <code>at</code>, <code>if block</code>, <code>if entity</code>, <code>unless</code>, <code>run</code>, 실행자와 실행 위치의 구분, 하위 명령어를 이어 붙이는 법, 소수 상대 좌표(<code>~-.1</code>)</li>
+<li>미리 알아야 하는 것: A1(상대 좌표), A2(선택자와 <code>type</code>, <code>distance</code>), A3(<code>tp</code>, <code>effect</code>, <code>say</code>, <code>give</code>, <code>kill</code>), B2(명령 블록 3종, 체인, 항상 활성화, <code>setblock</code>, 블록 상태)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 명령 블록이 겪는 문제</h3>
+<p>B2에서 명령 블록 안의 <code>~ ~ ~</code> 는 <strong>블록의 위치</strong>라고 배웠습니다. 그런데 잔디의 신은 &quot;플레이어가 서 있는 칸의 풀&quot;을 베어야 합니다. 땅속에 숨겨 둔 명령 블록이 어떻게 플레이어 발밑을 가리킬 수 있을까요. 또 <code>@s</code> (자기 자신)는 명령 블록 안에서 아무도 가리키지 못합니다. 명령 블록은 개체가 아니기 때문입니다.</p>
+<p>이 두 가지를 바꿔 주는 명령어가 <code>execute</code> 입니다.</p>
+<h3>1-2. 실행자와 실행 위치</h3>
+<p>모든 명령어는 실행될 때 두 가지 정보를 가지고 있습니다.</p>
+<table>
+<thead>
+<tr>
+<th>정보</th>
+<th>뜻</th>
+<th>무엇에 영향을 주는가</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>실행자</td>
+<td>이 명령어를 &quot;누가&quot; 실행하는가</td>
+<td><code>@s</code></td>
+</tr>
+<tr>
+<td>실행 위치</td>
+<td>이 명령어가 &quot;어디서&quot; 실행되는가</td>
+<td><code>~ ~ ~</code>, <code>@p</code>, <code>distance=</code></td>
+</tr>
+</tbody>
+</table>
+<p>채팅창에 입력하면 실행자도 위치도 나입니다. 명령 블록이면 실행자는 없고 위치는 블록 자리입니다.</p>
+<h3>1-3. execute의 모양</h3>
+<pre><code>execute &lt;하위 명령어&gt; &lt;하위 명령어&gt; ... run &lt;실제로 실행할 명령어&gt;
+</code></pre>
+<p><code>execute</code> 자체는 아무 일도 하지 않습니다. 뒤에 오는 명령어의 실행자·위치를 바꾸거나, 조건을 걸어 줄 뿐입니다. 하위 명령어는 <strong>왼쪽부터 차례로</strong> 적용됩니다.</p>
+<table>
+<thead>
+<tr>
+<th>하위 명령어</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>as &lt;대상&gt;</code></td>
+<td>실행자를 대상으로 바꿉니다. 위치는 그대로입니다.</td>
+</tr>
+<tr>
+<td><code>at &lt;대상&gt;</code></td>
+<td>실행 위치(와 바라보는 방향)를 대상의 것으로 바꿉니다. 실행자는 그대로입니다.</td>
+</tr>
+<tr>
+<td><code>if block &lt;좌표&gt; &lt;블록&gt;</code></td>
+<td>그 좌표의 블록이 그 블록일 때만 계속합니다.</td>
+</tr>
+<tr>
+<td><code>if entity &lt;대상&gt;</code></td>
+<td>대상이 한 명(한 마리) 이상 있을 때만 계속합니다.</td>
+</tr>
+<tr>
+<td><code>unless ...</code></td>
+<td><code>if</code> 의 반대입니다. <code>if</code> 자리에 그대로 바꿔 넣으며, 조건이 <strong>거짓일 때만</strong> 계속합니다.</td>
+</tr>
+<tr>
+<td><code>run &lt;명령어&gt;</code></td>
+<td>맨 끝에 오며, 여기까지 통과했으면 명령어를 실행합니다.</td>
+</tr>
+</tbody>
+</table>
+<h3>1-4. as @a at @s</h3>
+<p><code>as</code> 나 <code>at</code> 의 대상이 여러 명이면, 그 뒤 부분이 <strong>한 명마다 한 번씩</strong> 따로 실행됩니다.</p>
+<pre><code>execute as @a at @s run &lt;명령어&gt;
+</code></pre>
+<ol>
+<li><code>as @a</code> : 플레이어마다 한 번씩, 그 플레이어를 실행자로 삼습니다.</li>
+<li><code>at @s</code> : 실행자(방금 정해진 그 플레이어)의 위치로 옮깁니다.</li>
+<li><code>run</code> : 이제 <code>@s</code> 는 그 플레이어, <code>~ ~ ~</code> 는 그 플레이어의 발 위치입니다.</li>
+</ol>
+<p>&quot;모든 플레이어 각자에 대해, 각자의 자리에서&quot;라는 뜻이며, 명령 블록에서 가장 자주 쓰는 머리말입니다. <code>as</code> 만 쓰면 위치는 여전히 명령 블록 자리이고, <code>at</code> 만 쓰면 <code>@s</code> 가 비어 있다는 점을 조심합니다.</p>
+<h3>1-5. 조건이 거짓이면</h3>
+<p><code>if</code>/<code>unless</code> 조건을 통과하지 못하면 그 갈래는 거기서 멈추고 <code>run</code> 뒤의 명령어는 실행되지 않습니다. 명령 블록 입장에서는 &quot;실패&quot;이므로, 그 뒤에 조건부 연쇄 블록(B2)이 있으면 그것도 실행되지 않습니다. 조건은 여러 개를 이어 쓸 수 있고, <strong>모두</strong> 통과해야 실행됩니다.</p>
+<h3>1-6. 발 위치와 소수 좌표</h3>
+<p>플레이어의 위치는 발바닥 가운데입니다. 좌표로 블록을 가리킬 때는 소수점 아래를 버린 칸이 선택됩니다.</p>
+<ul>
+<li><code>~ ~ ~</code> : 발이 들어 있는 칸(풀이나 꽃 속에 서 있으면 그 풀·꽃)</li>
+<li><code>~ ~-1 ~</code> : 평평한 땅에 서 있을 때 밟고 있는 블록</li>
+<li><code>~ ~-.1 ~</code> : 발바닥에서 0.1칸 아래. 평평한 블록 위에서는 밟고 있는 블록이고, 반 블록 위에 서 있을 때도 그 반 블록을 정확히 가리킵니다. <code>-.1</code> 은 <code>-0.1</code> 을 줄여 쓴 것입니다.</li>
+</ul>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 밟은 블록에 따라 반응하기</h3>
+<p><strong>원본: 잔디의 신 (26.2 버전 코드)</strong> — 명령 블록</p>
+<pre><code>execute as @a at @s if block ~ ~-.1 ~ minecraft:black_concrete run tp @s -80 -59 -277
+/execute as @a at @s if block ~ ~-.01 ~ minecraft:purpur_slab[waterlogged=true] run effect give @s minecraft:absorption 2 9 true
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>execute as @a at @s</code> : 모든 플레이어 각자에 대해, 각자의 자리에서.</li>
+<li><code>if block ~ ~-.1 ~ minecraft:black_concrete</code> : 발바닥 바로 아래 블록이 검은 콘크리트이면.</li>
+<li><code>run tp @s -80 -59 -277</code> : 그 플레이어를 -80 -59 -277로 보냅니다. <code>@s</code> 를 쓸 수 있는 것은 앞에서 <code>as @a</code> 로 실행자를 정했기 때문입니다.</li>
+<li>첫 줄은 &quot;검은 콘크리트를 밟으면 다른 곳으로 이동&quot;입니다. 엔딩 장소로 보내는 것으로 보이지만(추정) 그 좌표에 무엇이 있는지는 덤프만으로는 알 수 없음.</li>
+<li>둘째 줄: 발밑이 <code>purpur_slab[waterlogged=true]</code>, 즉 <strong>물이 찬 상태의 퍼퍼 반 블록</strong>이면 흡수 효과를 2초간 줍니다. 블록 상태(B2)를 조건에 넣으면 &quot;같은 블록 중에서도 이 상태인 것만&quot; 고를 수 있습니다. 블록 상태를 안 적으면 어떤 상태든 통과합니다.</li>
+<li>이 두 줄은 계속 검사해야 뜻이 있으므로 반복 블록(또는 그 뒤의 체인)에 있을 것으로 보입니다(추정. 블록 종류는 덤프만으로는 알 수 없음).</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>이 <code>execute</code> 문법은 1.13부터입니다. 그 전에는 <code>execute @a ~ ~ ~ detect ...</code> 같은 전혀 다른 모양이었습니다(1.13에 새 문법이 된 것은 확인, 옛 문법의 정확한 모양은 미확인).</li>
+<li>26.3에서 <code>execute if</code> 에 <code>slots</code> 조건이 새로 생겼지만 위 두 줄에 쓰인 부분은 26.4에서도 같습니다(확인: minecraft.wiki Commands/execute 문서의 역사 항목 26.3 Snapshot 1).</li>
+</ul>
+<h3>2-2. 주변 칸의 풀 베기</h3>
+<p><strong>원본: 잔디의 신 (26.2 버전 코드)</strong> — 명령 블록</p>
+<pre><code>execute as @a at @s if block ~1 ~-1.01 ~ minecraft:short_grass run setblock ~1 ~-1.01 ~ air destroy
+execute as @a at @s if block ~-1 ~-1.01 ~ minecraft:short_grass run setblock ~-1 ~-1.01 ~ air destroy
+execute as @a at @s if block ~ ~-1.01 ~1 minecraft:short_grass run setblock ~ ~-1.01 ~1 air destroy
+execute as @a at @s if block ~ ~-1.01 ~-1 minecraft:short_grass run setblock ~ ~-1.01 ~-1 air destroy
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>네 줄은 좌표만 다릅니다. 플레이어 기준 동(<code>~1</code>), 서(<code>~-1</code>), 남(z <code>~1</code>), 북(z <code>~-1</code>) 한 칸 옆을 각각 검사합니다.</li>
+<li><code>if block &lt;좌표&gt; minecraft:short_grass</code> 로 검사한 <strong>바로 그 좌표</strong>를 <code>setblock &lt;좌표&gt; air destroy</code> 로 없앱니다. &quot;그 칸이 짧은 풀이면 그 칸을 부순다&quot;입니다.</li>
+<li>조건 없이 <code>setblock ... air destroy</code> 만 하면 풀이 아닌 블록(벽, 바닥)까지 부수게 됩니다. <code>if block</code> 이 &quot;풀만 벤다&quot;를 보장합니다.</li>
+<li>명령어 한 줄은 한 칸만 다룰 수 있으므로, 범위를 넓히려면 칸 수만큼 줄(명령 블록)을 늘려야 합니다. 원본에 같은 모양의 줄이 수백 개인 까닭입니다. 7×7 범위는 49칸입니다.</li>
+<li>높이가 <code>~-1.01</code> 인 까닭은 <strong>덤프만으로는 알 수 없음</strong>. 발에서 한 칸 남짓 아래를 가리키므로, 플레이어가 풀보다 한 칸 높은 곳에 있을 때를 위한 것으로 보이지만 추정입니다. 같은 범위를 <code>~ ~ ~</code> 높이로 검사하는 줄(B4에서 봅니다)이 따로 있습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>short_grass</code> 는 1.20.3부터의 이름입니다(확인). 26.4에서 그대로 동작합니다.</li>
+<li>원본에는 <code>if entity</code> 와 <code>unless</code> 를 쓴 줄이 <strong>한 개도 없습니다</strong>(덤프 전체 검색 결과 0개). 이 두 가지는 아래 예시로 배웁니다.</li>
+</ul>
+<h3>2-3. if entity와 unless</h3>
+<p><strong>예시 (26.4 기준)</strong> — 원본에 없는 부분이라 직접 만든 예시입니다.</p>
+<pre><code>execute as @a at @s if entity @e[type=minecraft:pig,distance=..3] run effect give @s minecraft:speed 1 5
+execute unless entity @e[type=minecraft:pig] run say 돼지가 한 마리도 없습니다
+execute as @a at @s unless block ~ ~-1 ~ minecraft:grass_block run say 잔디 블록 위가 아닙니다
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 플레이어마다, 3칸 안에 돼지가 있으면 그 플레이어에게 신속을 줍니다. <code>distance=..3</code> 은 실행 위치 기준이므로 <code>at @s</code> 가 꼭 필요합니다.</li>
+<li>둘째 줄: 세계에 (불러와진) 돼지가 하나도 없을 때만 말합니다. <code>as</code>/<code>at</code> 없이 조건만 써도 됩니다.</li>
+<li>셋째 줄: 밟고 있는 블록이 잔디 블록이 <strong>아닐 때만</strong> 말합니다.</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>연습 세계에서 합니다. 먼저 <code>/tp @s 12 -60 0</code> 으로 이동합니다.</p>
+<ol>
+<li><strong>채팅창에서 as와 at의 차이 보기.</strong> 돼지 알을 받아 돼지 두 마리를 소환한 뒤 입력합니다.<pre><code>/give @s minecraft:pig_spawn_egg
+/execute as @e[type=minecraft:pig] run say 꿀꿀
+/execute at @e[type=minecraft:pig] run setblock ~ ~3 ~ minecraft:glowstone
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 둘째 줄에서 채팅에 <code>[돼지] 꿀꿀</code> 이 두 번 나옵니다(실행자가 돼지). 셋째 줄에서 각 돼지 머리 위 3칸에 발광석이 하나씩 생깁니다(위치가 돼지).</li>
+</ul>
+</li>
+<li><strong>조건 연습.</strong><pre><code>/execute if block ~ ~-1 ~ minecraft:grass_block run say 잔디 블록 위에 있습니다
+/execute unless entity @e[type=minecraft:cow] run say 소가 없습니다
+/kill @e[type=minecraft:pig]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 땅에 서서 입력하면 두 문구가 모두 나옵니다. 발광석 위에 올라가 첫 줄을 다시 입력하면 아무것도 나오지 않습니다.</li>
+</ul>
+</li>
+<li><strong>풀 심기.</strong> 짧은 풀을 받아 주변 잔디 블록 위에 20개쯤 붙여서 심습니다.<pre><code>/give @s minecraft:short_grass 64
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 풀밭이 생깁니다. 풀은 잔디 블록이나 흙 위에만 심어집니다.</li>
+</ul>
+</li>
+<li><strong>밟으면 베이는 풀: 반복 블록.</strong><pre><code>/setblock 12 -60 2 minecraft:repeating_command_block[facing=up]
+</code></pre>
+이 블록을 열어 아래 명령어를 넣고 **&quot;항상 활성화&quot;**로 바꿉니다.<pre><code>execute as @a at @s if block ~ ~ ~ minecraft:short_grass run setblock ~ ~ ~ minecraft:air destroy
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 풀 속으로 걸어 들어가면 그 칸의 풀이 소리와 함께 부서집니다. 풀이 아닌 곳에서는 아무 일도 없습니다.</li>
+<li><code>as @a at @s</code> 를 빼고 <code>execute if block ~ ~ ~ ...</code> 만 넣으면 어떻게 될지 생각해 봅니다. <code>~ ~ ~</code> 가 명령 블록 자신의 자리가 되어 영원히 거짓입니다.</li>
+</ul>
+</li>
+<li><strong>십자 모양으로 넓히기: 체인.</strong> 반복 블록 위에 연쇄 블록 네 개를 쌓습니다.<pre><code>/setblock 12 -59 2 minecraft:chain_command_block[facing=up]
+/setblock 12 -58 2 minecraft:chain_command_block[facing=up]
+/setblock 12 -57 2 minecraft:chain_command_block[facing=up]
+/setblock 12 -56 2 minecraft:chain_command_block[facing=up]
+</code></pre>
+네 블록 모두 **&quot;항상 활성화&quot;**로 바꾸고, 아래에서 위로 한 줄씩 넣습니다.<pre><code>execute as @a at @s if block ~1 ~ ~ minecraft:short_grass run setblock ~1 ~ ~ minecraft:air destroy
+execute as @a at @s if block ~-1 ~ ~ minecraft:short_grass run setblock ~-1 ~ ~ minecraft:air destroy
+execute as @a at @s if block ~ ~ ~1 minecraft:short_grass run setblock ~ ~ ~1 minecraft:air destroy
+execute as @a at @s if block ~ ~ ~-1 minecraft:short_grass run setblock ~ ~ ~-1 minecraft:air destroy
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 풀밭을 걸으면 내 칸과 동서남북 한 칸씩, 십자 모양으로 풀이 베입니다.</li>
+<li>한쪽만 안 베이면 그 방향의 블록에서 <code>if block</code> 의 좌표와 <code>setblock</code> 의 좌표가 같은지 확인합니다.</li>
+</ul>
+</li>
+<li><strong>if entity를 명령 블록에 넣기.</strong><pre><code>/setblock 15 -60 2 minecraft:repeating_command_block[facing=up]
+</code></pre>
+&quot;항상 활성화&quot;로 바꾸고 아래 명령어를 넣습니다.<pre><code>execute as @a at @s if entity @e[type=minecraft:pig,distance=..3] run effect give @s minecraft:speed 1 5
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 돼지를 소환해 3칸 안으로 다가가면 신속 표시가 뜨고 빨라집니다. 멀어지면 1초 뒤 사라집니다.</li>
+</ul>
+</li>
+<li><strong>정리.</strong> 풀을 베는 장치는 B4에서 방해가 되므로 꺼 둡니다. 반복 블록만 없애면 그 위의 체인도 실행되지 않습니다.<pre><code>/setblock 12 -60 2 minecraft:air
+/setblock 15 -60 2 minecraft:air
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 풀 속을 걸어도 풀이 베이지 않습니다.</li>
+</ul>
+</li>
+</ol>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li>5단계의 체인에 블록 네 개를 더 쌓아 대각선 네 칸(<code>~1 ~ ~1</code>, <code>~1 ~ ~-1</code>, <code>~-1 ~ ~1</code>, <code>~-1 ~ ~-1</code>)도 베게 해 보십시오. 이것이 원본의 &quot;범위 증가 3×3&quot;입니다. 5×5로 넓히려면 블록이 몇 개 더 필요한지 계산해 보십시오(정답: 테두리 16칸).</li>
+<li>4단계의 조건을 <code>unless block ~ ~-1 ~ minecraft:grass_block</code> 으로, 실행할 명령어를 <code>effect give @s minecraft:slowness 1 1</code> 로 바꿔 &quot;잔디 블록이 아닌 바닥을 밟으면 느려지는 장치&quot;를 만들어 보십시오. 뛰어오를 때는 어떻게 되는지 관찰해 보십시오.</li>
+<li>원본 2-1의 첫 줄을 흉내 내어, 금 블록(<code>minecraft:gold_block</code>)을 밟으면 <code>12 -60 0</code> 으로 돌아오는 장치를 만들어 보십시오. 높이는 <code>~ ~-.1 ~</code> 을 씁니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li>명령 블록에 <code>execute as @a run setblock ~ ~ ~ minecraft:stone</code> 을 넣으면 돌은 어디에 놓입니까?
+<ul>
+<li>정답: 명령 블록 자신의 자리(그래서 명령 블록이 돌로 바뀝니다). <code>as</code> 는 실행자만 바꾸고 위치는 바꾸지 않습니다. 플레이어 자리에 놓으려면 <code>at @s</code> 가 필요합니다.</li>
+</ul>
+</li>
+<li><code>execute at @a run kill @s</code> 를 명령 블록에 넣으면 플레이어가 죽습니까?
+<ul>
+<li>정답: 죽지 않습니다. <code>at</code> 은 위치만 바꾸므로 <code>@s</code> 는 여전히 비어 있습니다.</li>
+</ul>
+</li>
+<li><code>execute as @a at @s if block ~ ~-1 ~ minecraft:stone unless entity @e[type=minecraft:zombie,distance=..5] run say 안전</code> 은 언제 실행됩니까?
+<ul>
+<li>정답: 그 플레이어가 돌을 밟고 있고, <strong>그리고</strong> 5칸 안에 좀비가 없을 때. 조건은 모두 통과해야 합니다.</li>
+</ul>
+</li>
+<li>원본이 <code>setblock</code> 앞에 <code>if block ... minecraft:short_grass</code> 를 붙이는 까닭은 무엇입니까?
+<ul>
+<li>정답: 풀이 아닌 블록까지 부수지 않기 위해서입니다. (B4에서 볼 &quot;돈 올리기&quot; 줄에서는 풀이 있을 때만 돈이 오르게 하는 역할도 합니다.)</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li><code>execute as/at/if/unless/run</code> 문법은 1.13부터입니다(확인). 1.12 이하 자료의 <code>execute @a ~ ~ ~ ...</code>, <code>testfor</code>, <code>testforblock</code> 은 26.4에서 쓸 수 없습니다(옛 명령어의 세부는 미확인).</li>
+<li>26.3에서 <code>execute if slots</code> 추가, <code>if items</code> 의 인자 변경이 있었습니다(확인: minecraft.wiki Commands/execute 문서의 역사 항목 26.3 Snapshot 1). 이번 회에서 배운 부분과는 관계없습니다.</li>
+<li><code>if block</code> 에 블록 상태를 적으면 그 상태만 통과하고, 안 적으면 모든 상태가 통과합니다(원본 <code>purpur_slab[waterlogged=true]</code> 가 이 용법. 동작 세부는 미확인 — 직접 실행해 확인 필요).</li>
+<li><code>say</code> 를 개체가 실행하면 <code>[돼지] 꿀꿀</code> 처럼 그 개체 이름이 붙습니다(표시 형식은 미확인).</li>
+<li><code>effect</code> 의 마지막 <code>true</code> (입자 숨김)는 화면의 효과 아이콘도 숨깁니다(확인). 그래서 3절에서는 눈으로 확인할 수 있게 <code>true</code> 를 붙이지 않았습니다.</li>
+</ul>
+<nav class="bottom"><a href="B2.html">← B2</a><a href="index.html">목차</a><a href="B4.html">B4 →</a></nav></main></body></html>

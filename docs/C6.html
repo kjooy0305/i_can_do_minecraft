@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C6 자작: 세이브 지점과 메뉴가 있는 탈출맵</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="C5.html">← C5</a><a href="index.html">목차</a><a href="C7.html">C7 →</a></nav><h1>C6 자작: 세이브 지점과 메뉴가 있는 탈출맵</h1>
+<ul>
+<li>구간: C. 데이터팩 입문</li>
+<li>교재: 베드락 탈출맵 3 (원본 26.1.2, 데이터팩 형식 101) — 구조를 본뜨는 용도</li>
+<li>이번에 새로 배우는 것: 없음 (C1~C5에서 배운 것만으로 맵 하나를 완성합니다)</li>
+<li>미리 알아야 하는 것: C1(팩 폴더, <code>pack.mcmeta</code>), C2(함수, tick·load 태그, <code>tag</code>, <code>schedule</code>), C3(<code>data</code>, 저장소, <code>execute store</code>, <code>if data</code>), C4(매크로, <code>with storage</code>), C5(dialog, <code>trigger</code>), B3~B5(<code>execute</code>, 스코어보드, <code>fill</code>, <code>title</code>, <code>tellraw</code>), A3(<code>gamemode</code>, <code>effect</code>)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 만들 맵</h3>
+<p>공중에 놓인 발판을 건너 다이아몬드 블록까지 가는 짧은 탈출 코스입니다. 데이터팩이 맡는 일은 교재 맵과 같은 종류의 <strong>편의 기능</strong>입니다.</p>
+<table>
+<thead>
+<tr>
+<th>기능</th>
+<th>동작</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>메뉴</td>
+<td>G 키 → 저장 / 불러오기 / 처음부터 / 도움말</td>
+</tr>
+<tr>
+<td>세이브 지점</td>
+<td>에메랄드 블록 위에 서 있을 때만 저장 가능. 슬롯 2개</td>
+</tr>
+<tr>
+<td>슬롯 설명</td>
+<td>저장 화면에서 슬롯에 마우스를 올리면 &quot;비어 있음&quot; 또는 &quot;저장됨 - N초 때&quot;</td>
+</tr>
+<tr>
+<td>추락 처리</td>
+<td>빨간 바닥에 닿으면 가장 최근에 저장한 곳으로(없으면 시작 지점으로)</td>
+</tr>
+<tr>
+<td>시간</td>
+<td>1초마다 점수 +1, 화면 오른쪽에 표시</td>
+</tr>
+<tr>
+<td>클리어</td>
+<td>다이아몬드 블록을 밟으면 제목 표시, 시간 멈춤</td>
+</tr>
+</tbody>
+</table>
+<h3>1-2. 설계서</h3>
+<p><strong>스코어보드 목표</strong></p>
+<table>
+<thead>
+<tr>
+<th>목표</th>
+<th>기준</th>
+<th>쓰임</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>esc_menu</code></td>
+<td><code>trigger</code></td>
+<td>메뉴 버튼이 누른 번호</td>
+</tr>
+<tr>
+<td><code>esc_time</code></td>
+<td><code>dummy</code></td>
+<td>플레이 시간(초)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>메뉴 번호표</strong> (<code>esc_menu</code> 점수)</p>
+<table>
+<thead>
+<tr>
+<th>번호</th>
+<th>뜻</th>
+<th>번호</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>저장 화면 열기</td>
+<td>11, 12</td>
+<td>슬롯 1, 2에 저장</td>
+</tr>
+<tr>
+<td>2</td>
+<td>불러오기 화면 열기</td>
+<td>21, 22</td>
+<td>슬롯 1, 2 불러오기</td>
+</tr>
+<tr>
+<td>3</td>
+<td>처음부터</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>꼬리표(tag)</strong></p>
+<table>
+<thead>
+<tr>
+<th>꼬리표</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>esc_joined</code></td>
+<td>이미 첫 접속 처리를 한 플레이어</td>
+</tr>
+<tr>
+<td><code>esc_playing</code></td>
+<td>지금 도전 중(시간이 흐르고, 추락·클리어 판정을 받음)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>저장소 <code>esc:data</code></strong></p>
+<table>
+<thead>
+<tr>
+<th>경로</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>slot1</code>, <code>slot2</code></td>
+<td><code>{x, y, z, n, time}</code> — 저장한 좌표, 슬롯 번호, 저장한 때의 시간</td>
+</tr>
+<tr>
+<td><code>last</code></td>
+<td>가장 최근에 저장한 슬롯의 복사본</td>
+</tr>
+<tr>
+<td><code>labels</code></td>
+<td><code>{slot1:&quot;글&quot;, slot2:&quot;글&quot;}</code> — 슬롯 설명 글</td>
+</tr>
+</tbody>
+</table>
+<p><strong>함수 목록</strong> (네임스페이스 <code>esc</code>)</p>
+<table>
+<thead>
+<tr>
+<th>함수</th>
+<th>부르는 곳</th>
+<th>하는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>init</code></td>
+<td>load 태그</td>
+<td>목표 만들기, 설명 글 초기값, 1초 시계 시작</td>
+</tr>
+<tr>
+<td><code>tick</code></td>
+<td>tick 태그</td>
+<td>첫 접속 처리, 메뉴 번호 처리, 추락·클리어 판정</td>
+</tr>
+<tr>
+<td><code>second</code></td>
+<td><code>schedule</code> (자기 자신을 다시 예약)</td>
+<td>도전 중인 플레이어의 시간 +1</td>
+</tr>
+<tr>
+<td><code>join</code></td>
+<td><code>tick</code></td>
+<td>안내 후 <code>reset</code></td>
+</tr>
+<tr>
+<td><code>reset</code></td>
+<td><code>join</code>, 메뉴 3</td>
+<td>시작 지점으로, 저장 내용 지우기</td>
+</tr>
+<tr>
+<td><code>save_slot</code> {slot}</td>
+<td>메뉴 11, 12</td>
+<td>위치와 시간을 슬롯에 적기</td>
+</tr>
+<tr>
+<td><code>set_label</code> {n, time}</td>
+<td><code>save_slot</code></td>
+<td>설명 글 만들기</td>
+</tr>
+<tr>
+<td><code>load_slot</code> {slot}</td>
+<td>메뉴 21, 22</td>
+<td>슬롯이 있으면 <code>goto</code>, 없으면 안내</td>
+</tr>
+<tr>
+<td><code>goto</code> {x, y, z}</td>
+<td><code>load_slot</code>, <code>fall</code></td>
+<td>그 좌표로 이동</td>
+</tr>
+<tr>
+<td><code>fall</code></td>
+<td><code>tick</code></td>
+<td>최근 저장 지점 또는 시작 지점으로</td>
+</tr>
+<tr>
+<td><code>clear</code></td>
+<td><code>tick</code></td>
+<td>클리어 연출</td>
+</tr>
+<tr>
+<td><code>save_menu</code>, <code>load_menu</code> {slot1, slot2}</td>
+<td>메뉴 1, 2</td>
+<td>슬롯 고르는 화면 띄우기</td>
+</tr>
+</tbody>
+</table>
+<p>교재 맵과 다른 점: 교재는 방의 블록·아이템·소지품까지 통째로 보관하지만(marker 개체와 <code>clone</code>, <code>item</code> 명령어 사용 — C7, D3에서 배움), 우리는 <strong>위치만</strong> 저장합니다. 그래서 배운 것만으로 만들 수 있습니다.</p>
+<h2>2. 원본 코드 풀이</h2>
+<p>새 내용은 없고, 우리 맵이 본뜨는 원본의 뼈대 세 줄만 다시 봅니다.</p>
+<p><strong>원본: 베드락 탈출맵 3 (26.1.2 버전 코드)</strong> — <code>data/bedrock/function/tick.mcfunction</code></p>
+<pre><code class="language-mcfunction">execute as @a if score @s join matches 0 run function bedrock:join
+</code></pre>
+<p><strong>원본: 베드락 탈출맵 3 (26.1.2 버전 코드)</strong> — <code>data/bedrock/function/join.mcfunction</code></p>
+<pre><code class="language-mcfunction">function bedrock:reset
+</code></pre>
+<p><strong>원본: 베드락 탈출맵 3 (26.1.2 버전 코드)</strong> — <code>data/bedrock/function/reset.mcfunction</code></p>
+<pre><code class="language-mcfunction">tp @a 295 98 232 270 0
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>tick</code> → (처음 온 플레이어면) <code>join</code> → <code>reset</code> → 시작 지점으로 <code>tp</code>. 함수가 함수를 부르는 세 단계 사슬입니다. &quot;초기화&quot; 버튼도 같은 <code>reset</code> 을 부르므로, 시작 처리와 초기화 처리가 한 함수로 통일됩니다.</li>
+<li>우리 맵도 <code>tick</code> → <code>join</code> → <code>reset</code> 구조를 그대로 씁니다. 첫 접속 판정만 원본의 점수 방식 대신 C2의 꼬리표 방식(<code>tag=!esc_joined</code>)으로 합니다.</li>
+<li>원본 <code>reset</code> 은 <code>@a</code>(모두)를 옮기지만 우리는 부른 플레이어 <code>@s</code> 만 옮깁니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li>세 줄 모두 26.4에서 같은 문법입니다(확인). 함수 폴더가 <code>function</code>(단수)인 점만 1.21 이전과 다릅니다(확인).</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>완성 후 팩의 모양입니다.</p>
+<pre><code>escape_map/
+├─ pack.mcmeta
+└─ data/
+   ├─ esc/
+   │  ├─ dialog/    main.json  help.json
+   │  └─ function/  init  tick  second  join  reset  fall  clear  goto
+   │                save_slot  set_label  load_slot  save_menu  load_menu   (모두 .mcfunction)
+   └─ minecraft/tags/
+      ├─ dialog/    quick_actions.json
+      └─ function/  load.json  tick.json
+</code></pre>
+<p><strong>1단계. 월드와 팩 뼈대</strong></p>
+<p>새 월드 <code>C자작</code>(크리에이티브, 명령어 허용, 완전한 평지)을 만들고 나온 뒤, 월드 폴더의 <code>datapacks/escape_map/</code> 에 <code>pack.mcmeta</code> 를 만듭니다.</p>
+<pre><code class="language-json">{
+  &quot;pack&quot;: {
+    &quot;description&quot;: &quot;C6 자작 탈출맵&quot;,
+    &quot;min_format&quot;: 129,
+    &quot;max_format&quot;: 129
+  }
+}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 월드에 들어가 <code>/datapack list</code> 를 치면 <code>[file/escape_map (world)]</code> 가 켜진 목록에 있습니다.</li>
+</ul>
+<p><strong>2단계. 코스 짓기</strong> (채팅에 차례로 입력)</p>
+<p>먼저 코스 바로 아래 땅으로 가서(그래야 코스 자리가 불러와져 <code>fill</code> 이 됩니다) 하늘에 코스를 짓고, 마지막 줄로 시작 발판에 올라갑니다. 좌표가 모두 절대 좌표이므로 어디에 서서 입력해도 같은 곳에 지어집니다.</p>
+<pre><code>/tp @s 13 -60 0
+/fill -4 98 -4 30 98 4 red_concrete
+/fill -4 99 -4 30 104 -4 barrier
+/fill -4 99 4 30 104 4 barrier
+/fill -4 99 -4 -4 104 4 barrier
+/fill 30 99 -4 30 104 4 barrier
+/fill -2 99 -1 0 99 1 stone
+/setblock 2 99 0 stone
+/setblock 4 99 0 stone
+/setblock 6 99 0 stone
+/fill 8 99 -1 10 99 1 emerald_block
+/setblock 13 99 0 stone
+/setblock 16 99 0 stone
+/fill 18 99 -1 20 99 1 emerald_block
+/setblock 22 99 1 stone
+/setblock 24 99 -1 stone
+/fill 26 99 -1 28 99 1 diamond_block
+/tp @s -1 100 0 -90 0
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 돌 시작 발판 위에 서서 코스 쪽을 보고 있습니다. 발아래 한 칸 밑에 빨간 바닥이 있고, 그 위에 돌 시작 발판 → 징검돌 3개 → 에메랄드 발판 → 징검돌 2개 → 에메랄드 발판 → 징검돌 2개 → 다이아몬드 발판이 한 줄로 놓여 있습니다. 둘레는 보이지 않는 방벽입니다.</li>
+</ul>
+<p><strong>3단계. 초기 설정과 1초 시계</strong></p>
+<p><code>data/esc/function/init.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 팩이 읽힐 때 한 번
+scoreboard objectives add esc_menu trigger
+scoreboard objectives add esc_time dummy
+scoreboard objectives setdisplay sidebar esc_time
+execute unless data storage esc:data labels run data modify storage esc:data labels set value {slot1:&quot;비어 있음&quot;,slot2:&quot;비어 있음&quot;}
+schedule function esc:second 1s
+tellraw @a {&quot;text&quot;:&quot;[탈출맵] 팩을 읽었습니다&quot;,&quot;color&quot;:&quot;green&quot;}
+</code></pre>
+<p><code>data/esc/function/second.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 1초마다: 도전 중인 플레이어의 시간 +1, 그리고 자기 자신을 다시 예약
+scoreboard players add @a[tag=esc_playing] esc_time 1
+schedule function esc:second 1s
+</code></pre>
+<p><code>data/minecraft/tags/function/load.json</code></p>
+<pre><code class="language-json">{
+  &quot;values&quot;: [
+    &quot;esc:init&quot;
+  ]
+}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>/reload</code> 하면 초록 안내가 뜹니다. <code>/tag @s add esc_playing</code> 을 치면 오른쪽 사이드바에 내 이름이 생기고 1초에 1씩 올라갑니다. 확인 후 <code>/tag @s remove esc_playing</code>.</li>
+<li><code>/reload</code> 를 여러 번 해도 시계가 빨라지지 않습니다(<code>schedule</code> 의 기본값이 바꿔치기이기 때문입니다).</li>
+</ul>
+<p><strong>4단계. 시작 처리: tick → join → reset</strong></p>
+<p><code>data/esc/function/reset.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 부른 플레이어(@s)를 처음 상태로
+tp @s -1 100 0 -90 0
+gamemode adventure @s
+scoreboard players set @s esc_time 0
+tag @s add esc_playing
+data remove storage esc:data slot1
+data remove storage esc:data slot2
+data remove storage esc:data last
+data modify storage esc:data labels set value {slot1:&quot;비어 있음&quot;,slot2:&quot;비어 있음&quot;}
+title @s title {&quot;text&quot;:&quot;탈출 시작&quot;,&quot;color&quot;:&quot;green&quot;}
+</code></pre>
+<p><code>data/esc/function/join.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 처음 온 플레이어(@s)
+tag @s add esc_joined
+tellraw @s {&quot;text&quot;:&quot;G 키를 누르면 메뉴가 열립니다.&quot;,&quot;color&quot;:&quot;green&quot;}
+function esc:reset
+</code></pre>
+<p><code>data/esc/function/tick.mcfunction</code> (첫 부분. 5, 7단계에서 아래에 덧붙입니다)</p>
+<pre><code class="language-mcfunction"># ① 처음 온 플레이어
+execute as @a[tag=!esc_joined] run function esc:join
+</code></pre>
+<p><code>data/minecraft/tags/function/tick.json</code></p>
+<pre><code class="language-json">{
+  &quot;values&quot;: [
+    &quot;esc:tick&quot;
+  ]
+}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>/reload</code> 하는 순간 돌 발판 위로 옮겨지고(다이아몬드 쪽을 바라봄), 모험 모드가 되며 &quot;탈출 시작&quot; 제목이 뜹니다. 시간이 0부터 올라갑니다.</li>
+<li>맵을 고치고 싶을 때: <code>/gamemode creative</code> 와 <code>/tag @s remove esc_playing</code> 을 치면 판정이 멈춥니다. 다시 시작은 <code>/function esc:reset</code>.</li>
+</ul>
+<p><strong>5단계. 추락과 클리어</strong></p>
+<p><code>data/esc/function/goto.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 인자 x y z 의 좌표로 부른 플레이어를 보낸다
+$tp @s $(x) $(y) $(z)
+</code></pre>
+<p><code>data/esc/function/fall.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 빨간 바닥에 닿은 플레이어(@s)
+tellraw @s {&quot;text&quot;:&quot;떨어졌습니다.&quot;,&quot;color&quot;:&quot;red&quot;}
+execute unless data storage esc:data last run tp @s -1 100 0 -90 0
+execute if data storage esc:data last run function esc:goto with storage esc:data last
+</code></pre>
+<p><code>data/esc/function/clear.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 다이아몬드 블록을 밟은 플레이어(@s)
+tag @s remove esc_playing
+title @s subtitle {&quot;text&quot;:&quot;걸린 시간(초)은 오른쪽 점수판에 있습니다&quot;,&quot;color&quot;:&quot;yellow&quot;}
+title @s title {&quot;text&quot;:&quot;탈출 성공!&quot;,&quot;color&quot;:&quot;gold&quot;}
+effect give @s glowing 5 0 true
+</code></pre>
+<p><code>tick.mcfunction</code> 아래에 덧붙입니다.</p>
+<pre><code class="language-mcfunction"># ③ 맵 규칙 (도전 중인 플레이어만)
+execute as @a[tag=esc_playing] at @s if block ~ ~-1 ~ red_concrete run function esc:fall
+execute as @a[tag=esc_playing] at @s if block ~ ~-1 ~ diamond_block run function esc:clear
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>/reload</code> 후 발판에서 일부러 떨어지면 빨간 글과 함께 시작 지점으로 돌아옵니다. 끝까지 가서 다이아몬드를 밟으면 &quot;탈출 성공!&quot;이 <strong>한 번만</strong> 뜨고 시간이 멈춥니다(<code>clear</code> 가 <code>esc_playing</code> 을 떼기 때문에 다음 틱부터 판정에서 빠집니다).</li>
+</ul>
+<p><strong>6단계. 저장과 불러오기 함수</strong></p>
+<p><code>data/esc/function/save_slot.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 인자 slot: 부른 플레이어의 위치와 시간을 그 슬롯에 적는다
+$data modify storage esc:data slot$(slot).x set from entity @s Pos[0]
+$data modify storage esc:data slot$(slot).y set from entity @s Pos[1]
+$data modify storage esc:data slot$(slot).z set from entity @s Pos[2]
+$data modify storage esc:data slot$(slot).n set value $(slot)
+$execute store result storage esc:data slot$(slot).time int 1 run scoreboard players get @s esc_time
+$data modify storage esc:data last set from storage esc:data slot$(slot)
+$function esc:set_label with storage esc:data slot$(slot)
+$tellraw @s {&quot;text&quot;:&quot;슬롯 $(slot)에 저장했습니다.&quot;,&quot;color&quot;:&quot;green&quot;}
+</code></pre>
+<p><code>data/esc/function/set_label.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 인자 n, time: 슬롯 n 의 설명 글을 만든다
+$data modify storage esc:data labels.slot$(n) set value &quot;저장됨 - $(time)초 때&quot;
+</code></pre>
+<p><code>data/esc/function/load_slot.mcfunction</code></p>
+<pre><code class="language-mcfunction"># 인자 slot: 그 슬롯이 있으면 이동, 없으면 안내
+$execute unless data storage esc:data slot$(slot) run tellraw @s {&quot;text&quot;:&quot;슬롯 $(slot)은 비어 있습니다.&quot;,&quot;color&quot;:&quot;yellow&quot;}
+$execute if data storage esc:data slot$(slot) run function esc:goto with storage esc:data slot$(slot)
+</code></pre>
+<p><code>/reload</code> 후 첫 에메랄드 발판까지 가서 채팅에 입력합니다.</p>
+<pre><code>/function esc:save_slot {slot:1}
+/data get storage esc:data
+/function esc:load_slot {slot:2}
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 초록 &quot;슬롯 1에 저장했습니다.&quot;가 뜨고, <code>data get</code> 에 <code>slot1:{x:..,y:100.0d,z:..,n:1,time:..}</code>, 같은 내용의 <code>last</code>, <code>labels:{slot1:&quot;저장됨 - N초 때&quot;,slot2:&quot;비어 있음&quot;}</code> 이 보입니다. 슬롯 2 불러오기는 노란 &quot;비어 있습니다.&quot;가 나옵니다.</li>
+<li>이제 일부러 떨어지면 시작 지점이 아니라 <strong>에메랄드 발판</strong>으로 돌아옵니다(<code>fall</code> 이 <code>last</code> 를 쓰기 때문입니다).</li>
+</ul>
+<p><strong>7단계. 슬롯 화면 함수와 메뉴 번호 처리</strong></p>
+<p>먼저 슬롯을 고르는 화면을 띄우는 함수 두 개를 만듭니다. 원본처럼 매크로로 설명 글을 끼워 넣어야 하므로 dialog 파일이 아니라 함수 안에 직접 적습니다.</p>
+<p><code>data/esc/function/save_menu.mcfunction</code> (한 줄입니다. 줄을 나누지 않습니다)</p>
+<pre><code class="language-mcfunction">$dialog show @s {type:&quot;minecraft:multi_action&quot;,title:&quot;저장할 슬롯&quot;,body:{type:&quot;minecraft:plain_message&quot;,contents:&quot;에메랄드 블록 위에서만 저장됩니다.&quot;},columns:2,exit_action:{label:&quot;돌아가기&quot;,action:{type:&quot;minecraft:show_dialog&quot;,dialog:&quot;esc:main&quot;}},actions:[{label:&quot;슬롯 1&quot;,tooltip:&quot;$(slot1)&quot;,width:100,action:{type:&quot;minecraft:run_command&quot;,command:&quot;trigger esc_menu set 11&quot;}},{label:&quot;슬롯 2&quot;,tooltip:&quot;$(slot2)&quot;,width:100,action:{type:&quot;minecraft:run_command&quot;,command:&quot;trigger esc_menu set 12&quot;}}]}
+</code></pre>
+<p><code>data/esc/function/load_menu.mcfunction</code> (한 줄)</p>
+<pre><code class="language-mcfunction">$dialog show @s {type:&quot;minecraft:multi_action&quot;,title:&quot;불러올 슬롯&quot;,columns:2,exit_action:{label:&quot;돌아가기&quot;,action:{type:&quot;minecraft:show_dialog&quot;,dialog:&quot;esc:main&quot;}},actions:[{label:&quot;슬롯 1&quot;,tooltip:&quot;$(slot1)&quot;,width:100,action:{type:&quot;minecraft:run_command&quot;,command:&quot;trigger esc_menu set 21&quot;}},{label:&quot;슬롯 2&quot;,tooltip:&quot;$(slot2)&quot;,width:100,action:{type:&quot;minecraft:run_command&quot;,command:&quot;trigger esc_menu set 22&quot;}}]}
+</code></pre>
+<p>다음으로 <code>tick.mcfunction</code> 의 ①과 ③ 사이에 넣습니다.</p>
+<pre><code class="language-mcfunction"># ② 메뉴 번호 처리
+execute as @a if score @s esc_menu matches 1 run function esc:save_menu with storage esc:data labels
+execute as @a if score @s esc_menu matches 2 run function esc:load_menu with storage esc:data labels
+execute as @a if score @s esc_menu matches 3 run function esc:reset
+execute as @a if score @s esc_menu matches 11 at @s if block ~ ~-1 ~ emerald_block run function esc:save_slot {slot:1}
+execute as @a if score @s esc_menu matches 11 at @s unless block ~ ~-1 ~ emerald_block run tellraw @s {&quot;text&quot;:&quot;에메랄드 블록 위에서만 저장할 수 있습니다.&quot;,&quot;color&quot;:&quot;yellow&quot;}
+execute as @a if score @s esc_menu matches 12 at @s if block ~ ~-1 ~ emerald_block run function esc:save_slot {slot:2}
+execute as @a if score @s esc_menu matches 12 at @s unless block ~ ~-1 ~ emerald_block run tellraw @s {&quot;text&quot;:&quot;에메랄드 블록 위에서만 저장할 수 있습니다.&quot;,&quot;color&quot;:&quot;yellow&quot;}
+execute as @a if score @s esc_menu matches 21 run function esc:load_slot {slot:1}
+execute as @a if score @s esc_menu matches 22 run function esc:load_slot {slot:2}
+scoreboard players set @a esc_menu 0
+scoreboard players enable @a esc_menu
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: <code>/reload</code> 후 돌 발판에서 <code>/trigger esc_menu set 11</code> → 노란 거절 글. 에메랄드 발판에서 같은 명령어 → 저장됨. <code>/trigger esc_menu set 21</code> → 저장한 곳으로 이동. <code>/trigger esc_menu set 3</code> → 시작 지점으로 돌아가고 시간이 0이 됩니다. (1과 2는 화면 안의 &quot;돌아가기&quot;가 다음 단계의 <code>esc:main</code> 을 가리키므로 8단계를 마친 뒤 확인합니다.)</li>
+</ul>
+<p><strong>8단계. 메인 메뉴 파일과 G 키 연결</strong></p>
+<p><code>data/esc/dialog/main.json</code></p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:multi_action&quot;,
+  &quot;title&quot;: &quot;탈출맵 메뉴&quot;,
+  &quot;columns&quot;: 1,
+  &quot;exit_action&quot;: {
+    &quot;label&quot;: &quot;닫기&quot;
+  },
+  &quot;actions&quot;: [
+    {
+      &quot;label&quot;: &quot;저장&quot;,
+      &quot;action&quot;: { &quot;type&quot;: &quot;minecraft:run_command&quot;, &quot;command&quot;: &quot;trigger esc_menu set 1&quot; }
+    },
+    {
+      &quot;label&quot;: &quot;불러오기&quot;,
+      &quot;action&quot;: { &quot;type&quot;: &quot;minecraft:run_command&quot;, &quot;command&quot;: &quot;trigger esc_menu set 2&quot; }
+    },
+    {
+      &quot;label&quot;: &quot;처음부터&quot;,
+      &quot;tooltip&quot;: &quot;저장한 내용도 모두 지워집니다&quot;,
+      &quot;action&quot;: { &quot;type&quot;: &quot;minecraft:run_command&quot;, &quot;command&quot;: &quot;trigger esc_menu set 3&quot; }
+    },
+    {
+      &quot;label&quot;: &quot;도움말&quot;,
+      &quot;action&quot;: { &quot;type&quot;: &quot;minecraft:show_dialog&quot;, &quot;dialog&quot;: &quot;esc:help&quot; }
+    }
+  ]
+}
+</code></pre>
+<p><code>data/esc/dialog/help.json</code></p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:notice&quot;,
+  &quot;title&quot;: &quot;도움말&quot;,
+  &quot;body&quot;: {
+    &quot;type&quot;: &quot;minecraft:plain_message&quot;,
+    &quot;contents&quot;: &quot;발판을 건너 다이아몬드 블록까지 가세요.\n빨간 바닥에 닿으면 가장 최근 저장 지점으로 돌아갑니다.\n저장은 에메랄드 블록 위에서만 할 수 있습니다.&quot;
+  },
+  &quot;action&quot;: {
+    &quot;label&quot;: &quot;돌아가기&quot;,
+    &quot;action&quot;: { &quot;type&quot;: &quot;minecraft:show_dialog&quot;, &quot;dialog&quot;: &quot;esc:main&quot; }
+  }
+}
+</code></pre>
+<p><code>data/minecraft/tags/dialog/quick_actions.json</code></p>
+<pre><code class="language-json">{
+  &quot;values&quot;: [
+    &quot;esc:main&quot;
+  ]
+}
+</code></pre>
+<p><code>help.json</code> 의 <code>\n</code> 은 C5에서 배운 줄 바꿈 표시입니다. dialog 파일을 추가했으므로 <strong>저장하고 나가기 → 월드 다시 들어가기</strong>를 합니다.</p>
+<ul>
+<li>이렇게 보이면 성공: G 키로 &quot;탈출맵 메뉴&quot;가 열립니다. 저장 → 슬롯 버튼에 마우스를 올리면 &quot;비어 있음&quot;이 보입니다. 에메랄드 위에서 슬롯 1에 저장한 뒤 다시 저장 화면을 열면 &quot;저장됨 - N초 때&quot;로 바뀌어 있습니다. 불러오기 → 슬롯 1을 누르면 저장한 곳으로 이동합니다.</li>
+<li>월드를 여는 중 데이터 팩 오류 경고가 뜨면: 제목 화면으로 돌아가 <code>main.json</code>, <code>help.json</code> 의 쉼표·괄호·따옴표를 확인합니다.</li>
+</ul>
+<p><strong>9단계. 완성 점검표</strong></p>
+<p><code>/function esc:reset</code> 으로 처음 상태를 만든 뒤 차례로 확인합니다.</p>
+<ul>
+<li>[ ] <code>/datapack list</code> 에 <code>file/escape_map</code> 이 켜져 있다.</li>
+<li>[ ] 월드에 들어오면 시작 발판에 서 있고 &quot;탈출 시작&quot;이 보인다(첫 접속 때 한 번만. 다시 확인하려면 <code>/tag @s remove esc_joined</code> 를 입력한 뒤 월드에 다시 들어온다).</li>
+<li>[ ] 사이드바 시간이 1초에 1씩 오른다.</li>
+<li>[ ] 저장 전에 떨어지면 시작 지점으로 돌아온다.</li>
+<li>[ ] 돌 발판에서 저장을 누르면 거절 글이 나온다.</li>
+<li>[ ] 에메랄드 발판에서 슬롯 1에 저장된다. 저장 화면의 슬롯 1 설명이 &quot;저장됨 - N초 때&quot;다.</li>
+<li>[ ] 저장 후 떨어지면 저장한 발판으로 돌아온다.</li>
+<li>[ ] 둘째 에메랄드에서 슬롯 2에 저장한 뒤, 불러오기로 슬롯 1과 2를 오갈 수 있다.</li>
+<li>[ ] 비어 있는 슬롯을 불러오면 &quot;비어 있습니다&quot;가 나온다.</li>
+<li>[ ] 다이아몬드를 밟으면 &quot;탈출 성공!&quot;이 한 번 뜨고 시간이 멈춘다.</li>
+<li>[ ] 메뉴의 &quot;처음부터&quot;를 누르면 시작 지점, 시간 0, 두 슬롯 모두 &quot;비어 있음&quot;으로 돌아간다.</li>
+<li>[ ] 월드를 나갔다 들어와도 저장한 슬롯이 남아 있다.</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li><strong>슬롯 3 추가</strong>: 번호 13, 23을 정하고 <code>tick</code> 에 줄 3개, 두 화면 함수에 버튼 1개씩, <code>init</code>·<code>reset</code> 의 <code>labels</code> 초기값에 <code>slot3</code> 을 추가합니다. <code>save_slot</code>, <code>load_slot</code>, <code>set_label</code>, <code>goto</code> 는 고칠 필요가 없다는 것을 확인합니다.</li>
+<li><strong>불러오면 시간도 되돌리기</strong>: <code>goto</code> 는 그대로 두고, <code>load_slot</code> 에서 부르는 함수를 새 함수 <code>esc:restore</code>(인자 <code>x y z time</code>)로 바꿉니다. 내용은 <code>$tp @s $(x) $(y) $(z)</code> 와 <code>$scoreboard players set @s esc_time $(time)</code> 두 줄입니다. <code>fall</code> 은 계속 <code>goto</code> 를 쓰게 두면 &quot;추락은 시간 유지, 불러오기는 시간 되돌림&quot;이 됩니다.</li>
+<li><strong>코스 늘리기</strong>: 다이아몬드 발판을 뒤로 옮기고 징검돌과 에메랄드 발판을 더 놓습니다. 함수는 블록 종류만 보므로 팩은 고치지 않아도 됩니다. 이것이 좌표 대신 &quot;발밑 블록&quot;으로 판정했을 때의 장점입니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<p><strong>문제 1.</strong> <code>/reload</code> 를 여러 번 해도 <code>second</code> 함수의 시계가 겹쳐서 빨라지지 않는 이유는?</p>
+<blockquote>
+<p>정답: <code>schedule function</code> 은 같은 함수를 다시 예약하면 기본값(<code>replace</code>)으로 앞의 예약을 바꿔치기하므로, 예약이 항상 하나만 남기 때문입니다.</p>
+</blockquote>
+<p><strong>문제 2.</strong> <code>clear</code> 함수에서 <code>tag @s remove esc_playing</code> 을 빼면 어떤 일이 생깁니까?</p>
+<blockquote>
+<p>정답: 다이아몬드 위에 서 있는 동안 매 틱 <code>clear</code> 가 다시 실행되어 제목이 계속 뜨고, 시간도 멈추지 않습니다.</p>
+</blockquote>
+<p><strong>문제 3.</strong> 슬롯 1에 37초 때 저장했습니다. <code>set_label</code> 이 실행되는 순간 받은 인자와, 바뀐 뒤의 명령어를 쓰십시오.</p>
+<blockquote>
+<p>정답: 저장소의 <code>slot1</code> 묶음(<code>x, y, z, n:1, time:37</code>)을 받습니다. 줄은 <code>data modify storage esc:data labels.slot1 set value &quot;저장됨 - 37초 때&quot;</code> 가 됩니다.</p>
+</blockquote>
+<p><strong>문제 4.</strong> 이 맵은 교재 맵과 달리 다른 월드로 팩만 옮겨도 함수가 동작합니다(코스 블록은 다시 지어야 함). 어떤 차이 때문입니까?</p>
+<blockquote>
+<p>정답: 스코어보드 목표를 팩의 <code>init</code> 함수(load 태그)가 스스로 만들기 때문입니다. 교재 맵은 목표가 월드에만 들어 있었습니다.</p>
+</blockquote>
+<h2>6. 버전 메모 모음</h2>
+<table>
+<thead>
+<tr>
+<th>항목</th>
+<th>내용</th>
+<th>확인</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pack.mcmeta</code></td>
+<td>26.4 = <code>min_format</code>/<code>max_format</code> 129. 1.21.9 전에는 <code>pack_format</code></td>
+<td>확인</td>
+</tr>
+<tr>
+<td>폴더 이름</td>
+<td><code>function</code>, <code>tags/function</code>, <code>dialog</code>, <code>tags/dialog</code> (단수). 1.21 전에는 <code>functions</code></td>
+<td>확인</td>
+</tr>
+<tr>
+<td>매크로</td>
+<td>1.20.2 이상에서만 동작</td>
+<td>확인</td>
+</tr>
+<tr>
+<td>dialog, G 키 메뉴</td>
+<td>1.21.6 이상에서만 동작. 파일을 고치면 월드를 다시 열어야 함</td>
+<td>추가 시점 확인. 다시 열어야 한다는 점은 위키 &quot;Data pack&quot; 문서 기준, 26.4 실행 미확인</td>
+</tr>
+<tr>
+<td>이 회차의 팩 전체</td>
+<td>문법은 C1~C5에서 확인한 것만 사용. 작성자가 게임에서 실행해 보지는 못함</td>
+<td>미확인 — 직접 실행해 확인 필요</td>
+</tr>
+<tr>
+<td><code>tooltip</code>·<code>title</code> 에 꾸밈 없는 문자열만 적는 것</td>
+<td>글 형식은 문자열 하나로도 적을 수 있음</td>
+<td>26.4 실행 미확인</td>
+</tr>
+<tr>
+<td>실수 좌표가 매크로로 끼워질 때의 모양</td>
+<td><code>100.0d</code> → <code>100</code>, <code>9.3d</code> → <code>9.3</code> (위키 설명 기준)</td>
+<td>실행 미확인</td>
+</tr>
+</tbody>
+</table>
+<nav class="bottom"><a href="C5.html">← C5</a><a href="index.html">목차</a><a href="C7.html">C7 →</a></nav></main></body></html>

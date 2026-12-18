@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D8 상점과 NPC: 트리거 버튼, 보스바, 능력치, 입자</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="D7.html">← D7</a><a href="index.html">목차</a><a href="D9.html">D9 →</a></nav><h1>D8 상점과 NPC: 트리거 버튼, 보스바, 능력치, 입자</h1>
+<ul>
+<li>구간: D. 데이터팩 심화 + 리소스팩</li>
+<li>교재: 디멘션 컴프레서 (원본 26.2)</li>
+<li>이번에 새로 배우는 것: 상점 흐름(클릭 상자 → 채팅 메뉴 → 트리거 → 구매 함수), 채팅 버튼에서 <code>/trigger</code> 실행하기, NPC용 개체 NBT(<code>NoAI</code>, <code>Invulnerable</code>, <code>Silent</code>, <code>PersistenceRequired</code>, <code>Rotation</code>), <code>bossbar add|set|remove</code>, <code>execute store result bossbar</code>, <code>attribute ... modifier add|remove</code> 와 <code>base set</code>, <code>particle</code>, (보충) 아이템 컴포넌트 <code>attribute_modifiers</code>, <code>equippable</code>, (변형 1에서 소개) 입자 설정값 <code>block_marker{block_state}</code>·<code>dust_pillar{block_state}</code>·<code>dust_color_transition{from_color,to_color,scale}</code>·<code>trail{target,color,duration}</code>·<code>flash{color}</code></li>
+<li>미리 알아야 하는 것: D3(아이템 컴포넌트 표기, <code>item_name</code>, <code>tooltip_display</code>, 전리품 표 <code>set_components</code>), D4(계산, <code>return</code>), D5(<code>summon</code>, <code>interaction</code>, <code>execute on target</code>), D6·D7(리소스팩 <code>dclass_rp</code>, <code>dc:shop.buy</code> 소리, 글자 조각 <code>click_event</code>·<code>hover_event</code>·<code>score</code>), C5(<code>trigger</code> 기준, <code>/trigger</code>, <code>scoreboard players enable</code>, &quot;버튼 → 점수 → tick 처리&quot; 틀), C3(<code>NoAI</code>), B4(스코어보드), B7(<code>scoreboard players reset</code>), B3(<code>execute at</code>)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 상점의 뼈대</h3>
+<p>이 맵의 상점·NPC·강화는 모두 같은 흐름입니다.</p>
+<pre><code>① 클릭 상자(interaction)를 우클릭
+② 채팅에 메뉴가 뜸 (tellraw, 버튼마다 click_event)
+③ 버튼을 누르면 /trigger 로 &quot;몇 번 버튼인지&quot;가 점수에 적힘
+④ tick 함수가 그 점수를 보고 구매 함수를 실행
+⑤ 구매 함수: 비용 검사 → 차감 → 효과 적용 → 소리·입자
+</code></pre>
+<p>①은 D5, ②는 D7, ⑤의 계산은 D4에서 배웠습니다. 이번 회는 ③④와 ⑤의 &quot;효과&quot;를 배웁니다.</p>
+<h3>1-2. <code>trigger</code> 복습: 권한 없는 플레이어가 누를 수 있는 버튼</h3>
+<p>D7의 버튼은 <code>/function</code> 을 실행했습니다. 이것은 관리자만 쓸 수 있는 명령어라, 보통 플레이어가 누르면 &quot;권한이 없습니다&quot;가 됩니다. 플레이어가 권한 없이 쓸 수 있는 명령어가 C5에서 대화 상자 버튼에 썼던 <code>/trigger</code> 입니다. 이번에는 같은 틀을 채팅 글자의 <code>click_event</code> 에 답니다.</p>
+<pre><code>scoreboard objectives add &lt;목표&gt; trigger      trigger 기준의 목표 만들기
+scoreboard players enable &lt;대상&gt; &lt;목표&gt;        그 사람이 한 번 쓸 수 있게 허용
+/trigger &lt;목표&gt; set &lt;숫자&gt;                    (플레이어가) 자기 점수를 그 숫자로
+/trigger &lt;목표&gt; add &lt;숫자&gt;                    (플레이어가) 자기 점수에 더하기
+</code></pre>
+<ul>
+<li><code>/trigger</code> 는 <strong>자기 자신의</strong>, <strong>trigger 기준 목표의</strong>, <strong>허용된</strong> 점수만 바꿀 수 있습니다. 그래서 안전합니다.</li>
+<li>한 번 쓰면 허용이 꺼집니다. 그래서 tick에서 매번 <code>enable</code> 을 다시 해 줍니다.</li>
+<li>데이터팩은 매 틱 &quot;누구의 점수가 몇인지&quot; 보고 처리한 뒤 0으로 되돌립니다.</li>
+</ul>
+<h3>1-3. NPC 세우기</h3>
+<p>NPC는 &quot;움직이지 않는 몹 + 그 위를 덮는 클릭 상자&quot;로 만듭니다. 몹에 넣는 NBT:</p>
+<table>
+<thead>
+<tr>
+<th>NBT</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NoAI:true</code></td>
+<td>생각하지 않음(걷지도 돌아보지도 않음)</td>
+</tr>
+<tr>
+<td><code>Invulnerable:true</code></td>
+<td>피해를 받지 않음</td>
+</tr>
+<tr>
+<td><code>Silent:true</code></td>
+<td>소리를 내지 않음</td>
+</tr>
+<tr>
+<td><code>PersistenceRequired:true</code></td>
+<td>멀어져도 사라지지 않음</td>
+</tr>
+<tr>
+<td><code>Rotation:[90f,0f]</code></td>
+<td>바라보는 방향(좌우 각도, 위아래 각도)</td>
+</tr>
+</tbody>
+</table>
+<h3>1-4. 보스바</h3>
+<p>화면 맨 위의 막대입니다. 원래 보스 체력용이지만 아무 숫자나 글자를 보여 줄 수 있습니다.</p>
+<pre><code>bossbar add &lt;이름&gt; &lt;글자&gt;
+bossbar set &lt;이름&gt; players &lt;대상&gt;          누구에게 보일지 (기본: 아무에게도 안 보임)
+bossbar set &lt;이름&gt; max &lt;숫자&gt;              최댓값 (기본 100)
+bossbar set &lt;이름&gt; value &lt;숫자&gt;            현재값
+bossbar set &lt;이름&gt; name &lt;글자&gt;             막대 위 글자
+bossbar set &lt;이름&gt; color &lt;색&gt;              blue, green, pink, purple, red, white, yellow
+bossbar set &lt;이름&gt; style &lt;모양&gt;            progress, notched_6, notched_10, notched_12, notched_20
+bossbar set &lt;이름&gt; visible &lt;true|false&gt;
+bossbar remove &lt;이름&gt;
+</code></pre>
+<p>점수를 막대 길이에 넣을 때는 <code>execute store result bossbar &lt;이름&gt; value run scoreboard players get ...</code> 을 씁니다(C3의 <code>execute store</code> 의 저장 위치가 보스바인 것).</p>
+<h3>1-5. 능력치(<code>attribute</code>)</h3>
+<p>플레이어와 몹은 이동 속도, 최대 체력, 블록 캐는 속도 같은 <strong>능력치</strong>를 가집니다.</p>
+<pre><code>attribute &lt;대상&gt; &lt;능력치&gt; base set &lt;값&gt;                          기본값 자체를 바꿈
+attribute &lt;대상&gt; &lt;능력치&gt; modifier add &lt;이름&gt; &lt;값&gt; &lt;방식&gt;         수정자 덧붙이기
+attribute &lt;대상&gt; &lt;능력치&gt; modifier remove &lt;이름&gt;                 수정자 떼기
+attribute &lt;대상&gt; &lt;능력치&gt; get                                    지금 값 보기
+</code></pre>
+<p>수정자의 방식:</p>
+<table>
+<thead>
+<tr>
+<th>방식</th>
+<th>계산</th>
+<th>예: 기본 0.1에 값 0.5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>add_value</code></td>
+<td>기본값에 더함</td>
+<td>0.6</td>
+</tr>
+<tr>
+<td><code>add_multiplied_base</code></td>
+<td>기본값 × 값만큼 더함</td>
+<td>0.15</td>
+</tr>
+<tr>
+<td><code>add_multiplied_total</code></td>
+<td>마지막에 전체 × (1 + 값)</td>
+<td>0.15 (다른 수정자가 있으면 그것까지 곱함)</td>
+</tr>
+</tbody>
+</table>
+<p>수정자는 이름으로 구분되어 여러 개를 겹칠 수 있고, 이름으로 하나만 뗄 수 있습니다. 이름은 <code>dc:boots</code> 처럼 네임스페이스를 붙입니다. 같은 이름을 또 붙이려 하면 실패할 뿐 겹쳐지지 않습니다.</p>
+<p>자주 쓰는 능력치: <code>minecraft:movement_speed</code>, <code>minecraft:max_health</code>, <code>minecraft:scale</code>(몸 크기), <code>minecraft:block_break_speed</code>, <code>minecraft:entity_interaction_range</code>(개체를 클릭할 수 있는 거리).</p>
+<p><strong>보충: 능력치를 아이템에 붙이기(<code>attribute_modifiers</code>, <code>equippable</code>).</strong> <code>attribute</code> 명령어는 개체에 직접 수정자를 붙입니다. D3에서 배운 아이템 컴포넌트로 <strong>아이템에</strong> 수정자를 붙여 두면, 그 아이템을 정해진 칸에 차고 있는 동안만 적용됩니다. 벗으면 저절로 사라지므로 tick에서 붙였다 뗐다 할 필요가 없습니다.</p>
+<pre><code>attribute_modifiers=[{type:&quot;&lt;능력치&gt;&quot;,id:&quot;&lt;이름&gt;&quot;,amount:&lt;값&gt;,operation:&quot;&lt;방식&gt;&quot;,slot:&quot;&lt;칸&gt;&quot;}]
+equippable={slot:&quot;&lt;칸&gt;&quot;}
+</code></pre>
+<ul>
+<li><code>attribute_modifiers</code> 는 목록입니다. <code>type</code>·<code>id</code>·<code>amount</code>·<code>operation</code> 은 명령어의 능력치·이름·값·방식과 같습니다. <code>slot</code> 은 &quot;어디에 있을 때 적용할지&quot;로 <code>mainhand</code>, <code>offhand</code>, <code>head</code>, <code>chest</code>, <code>legs</code>, <code>feet</code>, <code>hand</code>(양손), <code>armor</code>(방어구 네 칸), <code>any</code>(기본값) 중 하나입니다.</li>
+<li><code>equippable</code> 은 원래 입을 수 없는 아이템을 <strong>그 칸에 입을 수 있게</strong> 합니다. <code>slot</code> 이 입는 칸입니다. <code>equip_sound</code>(입을 때 소리)와 <code>asset_id</code>(입었을 때 몸에 그려질 방어구 모양. 예: <code>&quot;minecraft:leather&quot;</code>)를 더 쓸 수 있습니다. <code>asset_id</code> 를 안 쓰면 몸에는 아무것도 그려지지 않습니다(머리 칸은 아이템 모양 그대로).</li>
+</ul>
+<p>예(268자로 채팅 한 줄 제한 256자를 넘습니다. <code>dclass/data/dc/function/wind_boots.mcfunction</code> 에 아래 한 줄을 넣고 <code>/reload</code> 뒤 <code>/function dc:wind_boots</code> 를 입력합니다. 명령 블록에 넣을 때는 실행자가 없으므로 <code>@s</code> 를 <code>@p</code> 로 바꿉니다. 3절의 실습과는 별개입니다):</p>
+<pre><code>give @s paper[item_name={text:&quot;바람 신발&quot;,color:&quot;aqua&quot;},item_model=&quot;minecraft:leather_boots&quot;,equippable={slot:&quot;feet&quot;,asset_id:&quot;minecraft:leather&quot;},attribute_modifiers=[{type:&quot;minecraft:movement_speed&quot;,id:&quot;dc:wind&quot;,amount:0.5,operation:&quot;add_multiplied_total&quot;,slot:&quot;feet&quot;}]]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 가죽 장화 모양의 &quot;바람 신발&quot;(실제로는 종이)을 받습니다. 손에 들고 오른쪽 클릭하면 발 칸에 들어가고, 신고 있는 동안만 걷는 속도가 1.5배가 됩니다. 벗으면 원래 속도로 돌아옵니다. 설명 상자에는 &quot;발에 착용 시: +50% 속도&quot; 같은 줄이 생깁니다.</li>
+<li>5단계에서 점수와 tick으로 만든 &quot;신발 강화&quot;와 비교해 보십시오. 아이템 방식은 간단하지만 아이템을 잃으면 효과도 잃고, 점수 방식은 죽어도 남습니다.</li>
+</ul>
+<h3>1-6. 입자(<code>particle</code>)</h3>
+<pre><code>particle &lt;입자&gt; &lt;좌표&gt; &lt;퍼짐 x y z&gt; &lt;속도&gt; &lt;개수&gt; [force|normal] [보는 사람]
+</code></pre>
+<ul>
+<li>퍼짐: 좌표 주변으로 얼마나 흩어질지.</li>
+<li>개수: 한 번에 몇 개.</li>
+<li><code>force</code>: 멀리서도, 입자 설정을 낮춘 사람에게도 보이게.</li>
+<li>설정값이 있는 입자는 이름 뒤에 <code>{...}</code> 를 붙입니다. <code>dust{color:[1.0,0.8,0.0],scale:1}</code>(색 먼지, 색은 빨강·초록·파랑 0~1), <code>block{block_state:&quot;minecraft:oak_log&quot;}</code>(블록 부스러기).</li>
+</ul>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. NPC와 클릭의 갈림길</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — 명령 블록 (덤프의 99번째 줄)</p>
+<pre><code>execute unless entity @e[tag=piglin_shop,type=piglin] run summon piglin ~ ~1.5 ~ {Tags:[piglin_shop], Invulnerable:true, Silent:true, NoAI:true, NoGravity:true, Rotation:[180f, 0f], equipment:{head:{id:&quot;netherite_helmet&quot;},chest:{id:&quot;golden_chestplate&quot;},mainhand:{id:&quot;golden_pickaxe&quot;}}}
+</code></pre>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/npc/npc_interaction_manager.mcfunction</code>, <code>npc/overworld_tool_upgrade/interact.mcfunction</code></p>
+<pre><code>execute if entity @s[tag=overworld_tool_upgrade] on target run function npc/overworld_tool_upgrade/interact
+execute unless entity @s[tag=shift] run function npc/overworld_tool_upgrade/show_cost
+execute if entity @s[tag=shift] run function npc/overworld_tool_upgrade/upgrade
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 피글린 상인이 없으면 한 마리 소환합니다. 움직이지 않고(<code>NoAI</code>), 다치지 않고, 조용하고, 떨어지지 않으며(<code>NoGravity</code>), 북쪽(좌우 각도 180도)을 봅니다. <code>equipment</code> 로 투구·갑옷·곡괭이를 입혔습니다.</li>
+<li>둘째 줄: D5에서 본 <code>interaction/right</code> 가 <code>npc</code> 태그 상자를 이 함수로 넘깁니다. 상자 태그가 <code>overworld_tool_upgrade</code> 이면 클릭한 플레이어를 실행자로 바꿔 <code>interact</code> 를 부릅니다.</li>
+<li>셋째·넷째 줄: 그냥 우클릭이면 비용 보기, 웅크린 채 우클릭이면 강화입니다. <code>shift</code> 태그는 tick 함수가 &quot;웅크리고 있는 사람&quot;에게 붙였다 떼는 태그인데, 그 판정에 쓰는 프레디킷은 F3에서 배웁니다. 지금은 &quot;웅크림 여부로 두 동작을 나눈다&quot;만 알면 됩니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>equipment:{head:{...}}</code> 형식은 1.21.5부터입니다. 그 전에는 <code>ArmorItems</code>, <code>HandItems</code> 목록이었습니다. (미확인 — 기억에 의존)</li>
+<li>26.4에서 소환 NBT 이름들은 같습니다. (미확인 — 직접 실행해 확인 필요)</li>
+</ul>
+<h3>2-2. 트리거 버튼</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/var_init.mcfunction</code>, <code>product/upgrade_trigger.mcfunction</code></p>
+<pre><code>scoreboard objectives add upgrade_trigger trigger
+scoreboard players enable @a[tag=player] upgrade_trigger
+execute as @a[tag=player] if score @s upgrade_trigger matches 1101 run function product/overworld/wood/trigger/upgrade_regen
+execute as @a[tag=player] if score @s upgrade_trigger matches 1.. run scoreboard players reset @s upgrade_trigger
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>1~2줄(<code>var_init</code>, 매 틱): 목표를 만들고 모든 플레이어에게 허용합니다. 이미 있는 목표를 또 만들려는 명령어는 실패할 뿐 해가 없습니다.</li>
+<li>메뉴 쪽(나무 정보 함수)의 버튼에는 <code>click_event:{action:&quot;run_command&quot;,command:&quot;/trigger upgrade_trigger set 1101&quot;}</code> 이 달려 있습니다. 버튼마다 번호가 다릅니다.</li>
+<li>3줄: 점수가 1101인 사람이 있으면 그 사람을 실행자로 &quot;나무 재생산 강화&quot; 함수를 실행합니다. 파일 위 주석에 번호 규칙이 적혀 있습니다: 첫 자리는 자릿수 맞춤, 둘째 자리는 오버월드(1)·네더(2), 뒤 두 자리가 항목 번호.</li>
+<li>4줄: 처리가 끝나면 점수를 지웁니다. <code>scoreboard players reset</code> 은 점수를 &quot;없음&quot; 상태로 되돌리는 명령어입니다. <code>reset</code> 은 점수 자체를 없애고(B7), 0으로 <code>set</code> 하면 0점이 남습니다. 이 줄처럼 <code>matches 1..</code> 만 검사하는 틀에서는 어느 쪽을 써도 다음 틱에 다시 걸리지 않는다는 점만 같습니다(3절 5단계는 <code>set … 0</code> 을 씁니다).</li>
+<li>이 맵에는 이런 트리거 목표가 8개 있습니다(해금, 강화, 상점, 입구, 압축, 저장고, 컷신, 시련).</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>trigger</code> 기준과 <code>/trigger</code> 는 1.8부터 있고 26.4에서 같습니다. (확인)</li>
+</ul>
+<h3>2-3. 보스바, 능력치, 입자</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/function/product/bossbar/overworld.mcfunction</code> (세 줄만 골랐습니다. 사이 줄은 생략)</p>
+<pre><code>bossbar add overworld &quot;&quot;
+bossbar set overworld players @a[tag=player]
+bossbar set overworld name { storage: &quot;data&quot;, nbt: &quot;tmp.bar_text.overworld.texts[]&quot;, interpret: true, separator: { text: &quot; | &quot;, color: white, bold: false } }
+</code></pre>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — 명령 블록 (덤프의 250번째 줄), <code>product/overworld/wood/trigger/upgrade_regen.mcfunction</code></p>
+<pre><code>execute as @a[tag=player] run attribute @s minecraft:entity_interaction_range modifier add default_eir 10 add_value
+execute if score #wood_regen_upgrade_cost_check tmp matches 1 run particle end_rod 0.5 1.5 4.5 0.3 0.3 0.3 0.4 30 force @a[tag=player]
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>보스바: 이름이 <code>overworld</code> 인 막대를 만들고(글자는 비워 둠), 플레이어에게 보이게 하고, 글자를 저장소에서 꺼내 붙입니다. 저장소의 <code>texts</code> 목록에는 &quot;Wd (나무 점수)&quot;, &quot;St (돌 점수)&quot; 같은 글자 조각이 해금된 자원만큼 들어 있고, <code>texts[]</code> 로 전부 꺼내 <code>separator</code> 인 &quot; | &quot; 로 이어 붙입니다. 막대 길이는 쓰지 않고(최댓값 1, 현재값 1) <strong>자원 표시줄</strong>로만 씁니다.</li>
+<li>능력치: 개체를 클릭할 수 있는 거리를 10칸 늘립니다. 멀리 있는 <code>interaction</code> 상자도 누를 수 있게 한 것입니다.</li>
+<li>입자: 강화에 성공하면 나무 자리에서 흰 빛 입자(<code>end_rod</code>) 30개가 퍼집니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>bossbar</code> 는 1.13부터. 이름 인자를 <code>{...}</code> 로 바로 쓰는 것은 1.21.5부터입니다. (확인)</li>
+<li>수정자를 이름 하나로 붙이는 형식(<code>modifier add &lt;이름&gt; &lt;값&gt; &lt;방식&gt;</code>)은 1.21부터, 방식 이름 <code>add_value</code> 등은 1.20.5부터입니다. (확인) 원본의 <code>default_eir</code> 처럼 네임스페이스를 안 쓰면 <code>minecraft:default_eir</code> 로 처리됩니다.</li>
+<li>원본에는 <code>particle dust{color:16777215,scale:1} ...</code> 처럼 색을 숫자 하나로 쓴 줄과 <code>dust{color:[0.0,0.65,0.65],scale:1.2}</code> 처럼 목록으로 쓴 줄이 함께 있습니다. 두 표기 모두 현재 형식입니다. 위키 &quot;Particle format&quot; 문서가 <code>dust</code> 의 <code>color</code> 를 &quot;실수 3개 목록 또는 RGB를 합친 정수 하나&quot;로 적고 있습니다. (확인 — 게임 실행 확인은 아님) 실습은 목록 표기를 씁니다.</li>
+</ul>
+<h3>2-4. 보충: 신으면 빨라지는 아이템</h3>
+<p><strong>원본: 디멘션 컴프레서 (26.2 버전 코드)</strong> — <code>data/minecraft/loot_table/speed_shoes.json</code> (컴포넌트 부분에서 네 줄만 골랐습니다. 사이 줄은 생략)</p>
+<pre><code>                &quot;custom_data&quot;: { &quot;speed_shoes&quot;: {} },
+                &quot;item_model&quot;: &quot;leather_boots&quot;,
+                &quot;attribute_modifiers&quot;: [{ &quot;type&quot;: &quot;movement_speed&quot;, &quot;id&quot;: &quot;speed_shoes&quot;, &quot;amount&quot;: 0.75, &quot;operation&quot;: &quot;add_multiplied_total&quot;, &quot;slot&quot;: &quot;feet&quot; }],
+                &quot;equippable&quot;: { &quot;slot&quot;: &quot;feet&quot;, &quot;equip_sound&quot;: &quot;block.amethyst_cluster.break&quot;, &quot;asset_id&quot;: &quot;leather&quot; },
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>D3에서 본 것과 같은 전리품 표의 <code>set_components</code> 안입니다. 재료는 종이(<code>paper</code>)이고, <code>item_model</code> 로 가죽 장화 모양만 빌렸습니다(D6).</li>
+<li><code>attribute_modifiers</code>: 발 칸에 있을 때 이동 속도에 <code>add_multiplied_total</code> 0.75, 곧 1.75배입니다.</li>
+<li><code>equippable</code>: 종이를 발에 신을 수 있게 하고, 신을 때 자수정 깨지는 소리를 내며, 몸에는 가죽 방어구 모양(<code>leather</code>)으로 그립니다.</li>
+<li>생략한 줄에는 <code>&quot;enchantments&quot;: { &quot;binding_curse&quot;: 1 }</code>(귀속 저주: 한번 신으면 못 벗음)와 <code>dyed_color</code>(가죽 색), <code>tooltip_display</code>(D3) 가 있습니다. 시련 구역 안에서만 주고, 나갈 때 <code>clear</code> 로 지우는 아이템입니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>equippable</code> 은 1.21.2부터로 알고 있습니다. (도입 버전 미확인) 현재 항목 <code>slot</code>, <code>equip_sound</code>, <code>asset_id</code>, <code>swappable</code>(기본 <code>true</code>: 오른쪽 클릭으로 착용) 등과 <code>attribute_modifiers</code> 의 항목·<code>slot</code> 값 목록은 위키 &quot;Data component format&quot; 문서로 확인했습니다. (확인)</li>
+<li>원본은 26.2라 전리품 표 키가 옛 이름(<code>functions</code>, <code>function</code>)입니다(D3). 컴포넌트 안쪽 표기는 26.4에서도 같습니다. <code>asset_id</code> 의 <code>&quot;leather&quot;</code> 는 <code>minecraft:leather</code> 로 읽힙니다.</li>
+<li>1-5의 예시 <code>give</code> 명령어는 26.4에서 실행해 보지 못했습니다. (미확인 — 설명 상자 문구는 다를 수 있습니다)</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>D7까지 만든 <code>dclass</code>(형식 129)와 <code>dclass_rp</code>(형식 104)에 &quot;수정으로 물건을 파는 상인&quot;을 붙입니다. 수정이 없으면 <code>/scoreboard players set #crystal dc.mat 10</code> 으로 넣어 둡니다.</p>
+<p><strong>1단계. load에 추가.</strong> <code>dclass/data/dc/function/load.mcfunction</code> 의 <code>say</code> 줄 위에 추가합니다.</p>
+<pre><code>scoreboard objectives add dc.buy trigger
+scoreboard players add #boots dc.up 0
+bossbar add dc:res &quot;자원&quot;
+bossbar set dc:res color green
+bossbar set dc:res max 100
+</code></pre>
+<p><strong>2단계. 상인 세우기.</strong> <code>dclass/data/dc/function/npc/setup.mcfunction</code>:</p>
+<pre><code>kill @e[tag=dc_npc]
+summon villager -3.5 -60 4.5 {Tags:[&quot;dc_npc&quot;],NoAI:true,Invulnerable:true,Silent:true,PersistenceRequired:true,Rotation:[-90f,0f]}
+summon interaction -3.5 -60 4.5 {Tags:[&quot;dc_npc&quot;,&quot;dc_shop&quot;],width:1.0f,height:2.1f,response:true}
+summon text_display -3.5 -57.6 4.5 {Tags:[&quot;dc_npc&quot;],billboard:&quot;center&quot;,text:{text:&quot;상인&quot;,color:&quot;gold&quot;,bold:true}}
+</code></pre>
+<p><code>/reload</code>, <code>/function dc:npc/setup</code> 을 입력합니다.</p>
+<ul>
+<li>이렇게 보이면 성공: 좌표 -3.5 -60 4.5 에 가만히 서 있는 주민과 머리 위 &quot;상인&quot; 글자가 보입니다. 때려도 죽지 않고 밀리지 않습니다. 클릭 상자가 주민보다 조금 커서 클릭은 상자가 받습니다.</li>
+</ul>
+<p><strong>3단계. 메뉴.</strong> <code>dclass/data/dc/function/shop/open.mcfunction</code>:</p>
+<pre><code>tellraw @s [&quot;&quot;,{text:&quot;[ 상인 ]&quot;,color:&quot;gold&quot;,bold:true},&quot;\n보유 수정: &quot;,{score:{name:&quot;#crystal&quot;,objective:&quot;dc.mat&quot;},color:&quot;light_purple&quot;},&quot;\n&quot;,{text:&quot;[ 가벼운 신발 - 수정 2 ]&quot;,color:&quot;aqua&quot;,hover_event:{action:&quot;show_text&quot;,value:&quot;이동 속도 +20%&quot;},click_event:{action:&quot;run_command&quot;,command:&quot;/trigger dc.buy set 1&quot;}},&quot;\n&quot;,{text:&quot;[ 나무 묶음 - 수정 1 ]&quot;,color:&quot;green&quot;,hover_event:{action:&quot;show_text&quot;,value:&quot;나무 +50&quot;},click_event:{action:&quot;run_command&quot;,command:&quot;/trigger dc.buy set 2&quot;}}]
+execute at @s run playsound minecraft:ui.button.click master @s ~ ~ ~ 1 1
+</code></pre>
+<p><strong>4단계. 구매 함수 둘.</strong> <code>dclass/data/dc/function/shop/buy_boots.mcfunction</code>:</p>
+<pre><code>execute if score #boots dc.up matches 1 run tellraw @s {text:&quot;이미 샀습니다.&quot;,color:&quot;gray&quot;}
+execute if score #boots dc.up matches 1 run return 0
+execute unless score #crystal dc.mat matches 2.. run tellraw @s {text:&quot;수정이 부족합니다.&quot;,color:&quot;red&quot;}
+execute unless score #crystal dc.mat matches 2.. run return 0
+scoreboard players remove #crystal dc.mat 2
+scoreboard players set #boots dc.up 1
+execute at @s run particle minecraft:happy_villager ~ ~1 ~ 0.4 0.5 0.4 0 20
+execute at @s run playsound dc:shop.buy master @s ~ ~ ~ 1 1
+tellraw @s {text:&quot;가벼운 신발을 샀습니다.&quot;,color:&quot;aqua&quot;}
+return 1
+</code></pre>
+<p><code>dclass/data/dc/function/shop/buy_wood.mcfunction</code>:</p>
+<pre><code>execute unless score #crystal dc.mat matches 1.. run tellraw @s {text:&quot;수정이 부족합니다.&quot;,color:&quot;red&quot;}
+execute unless score #crystal dc.mat matches 1.. run return 0
+scoreboard players remove #crystal dc.mat 1
+scoreboard players add #wood dc.mat 50
+execute at @s run particle minecraft:dust{color:[0.4,0.8,0.2],scale:1.5} ~ ~1 ~ 0.4 0.5 0.4 0 20
+execute at @s run playsound dc:shop.buy master @s ~ ~ ~ 1 1
+return 1
+</code></pre>
+<p><strong>5단계. 매 틱 처리.</strong> <code>dclass/data/dc/function/shop/ticking.mcfunction</code>:</p>
+<pre><code>scoreboard players enable @a dc.buy
+execute as @e[type=interaction,tag=dc_shop] if data entity @s interaction on target run function dc:shop/open
+execute as @e[type=interaction,tag=dc_shop] if data entity @s interaction run data remove entity @s interaction
+execute as @a if score @s dc.buy matches 1 run function dc:shop/buy_boots
+execute as @a if score @s dc.buy matches 2 run function dc:shop/buy_wood
+execute as @a if score @s dc.buy matches 1.. run scoreboard players set @s dc.buy 0
+execute if score #boots dc.up matches 1 as @a run attribute @s minecraft:movement_speed modifier add dc:boots 0.2 add_multiplied_total
+execute unless score #boots dc.up matches 1 as @a run attribute @s minecraft:movement_speed modifier remove dc:boots
+</code></pre>
+<p>마지막 두 줄은 원본의 보상 함수(D2에서 본 <code>reward/overworld_6</code>)와 같은 방식입니다. &quot;샀다&quot;는 사실은 점수(<code>#boots</code>)에 두고, 능력치는 매 틱 점수에 맞춰 붙이거나 뗍니다. 이미 붙어 있으면 <code>add</code> 는 실패할 뿐입니다. 이렇게 하면 죽었다 살아나거나 나중에 들어온 사람에게도 효과가 적용됩니다.</p>
+<p><strong>6단계. 보스바.</strong> <code>dclass/data/dc/function/hud/bossbar.mcfunction</code>:</p>
+<pre><code>bossbar set dc:res players @a
+execute store result bossbar dc:res value run scoreboard players get #wood dc.mat
+bossbar set dc:res name [&quot;&quot;,{text:&quot;나무 &quot;},{score:{name:&quot;#wood&quot;,objective:&quot;dc.mat&quot;},color:&quot;green&quot;},{text:&quot; / 100&quot;}]
+</code></pre>
+<p><strong>7단계. tick에 연결.</strong> <code>tick.mcfunction</code> 에 두 줄을 추가하고 <code>/reload</code> 합니다.</p>
+<pre><code>function dc:shop/ticking
+function dc:hud/bossbar
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공:
+<ul>
+<li>화면 위에 초록 막대와 &quot;나무 N / 100&quot;이 보이고, 나무가 늘면 막대가 찹니다(100 이상이면 가득).</li>
+<li>상인을 우클릭하면 딸깍 소리와 함께 메뉴가 뜹니다. 버튼에 마우스를 올리면 설명이 나옵니다.</li>
+<li>&quot;[ 가벼운 신발 ]&quot;을 누르면 수정이 2 줄고, 초록 입자와 소리가 나고, 걸음이 빨라집니다. 한 번 더 누르면 &quot;이미 샀습니다.&quot;</li>
+<li>&quot;[ 나무 묶음 ]&quot;을 누르면 수정 1이 줄고 나무가 50 늘어 보스바가 찹니다.</li>
+<li><code>/scoreboard players set #boots dc.up 0</code> 을 입력하면 다음 틱에 속도가 원래대로 돌아옵니다.</li>
+</ul>
+</li>
+<li><code>/attribute @s minecraft:movement_speed get</code> 으로 지금 값을 볼 수 있습니다. 플레이어의 기본 이동 속도는 0.1이고, 신발을 사면 0.12가 됩니다. (기본값 0.1은 미확인 — 직접 확인해 봅니다)</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li>세 번째 상품 &quot;거인의 물약 - 수정 3&quot;을 추가합니다. 버튼 번호 3, 구매 함수에서 <code>attribute @s minecraft:scale modifier add dc:giant 0.5 add_multiplied_total</code>. 몸이 1.5배가 됩니다.
+이어서 구매 효과로 쓸 입자를 골라 봅니다. 아래는 이름 뒤 <code>{...}</code> 설정값이 필요한 입자들입니다(한 줄씩 채팅에 입력). 좌표 뒤(퍼짐·속도·개수)를 전부 생략하면 그 자리에 1개만 나옵니다.
+<ul>
+<li><code>particle block_marker{block_state:&quot;minecraft:barrier&quot;} ~ ~2 ~</code>: 블록 모양 표식 하나를 띄웁니다. 베드락 탈출맵 3(26.1.2)의 <code>data/bedrock/function/barrier_show.mcfunction</code> 에 <code>particle block_marker{block_state:barrier} 298 100.5 232</code> 줄이 있습니다(보이지 않는 방벽 블록의 위치를 보여 주는 용도).</li>
+<li><code>particle dust_pillar{block_state:&quot;minecraft:oak_log&quot;} ~ ~ ~2 0.3 0 0.3 0 20</code>: 그 블록 색의 먼지 기둥이 솟습니다.</li>
+<li><code>particle dust_color_transition{from_color:[1.0,0.8,0.0],to_color:[1.0,0.0,0.0],scale:1.5} ~ ~1 ~2 0.3 0.3 0.3 0 20</code>: 노랑에서 빨강으로 변하는 먼지.</li>
+<li><code>particle trail{target:[0.5,-58.0,4.5],color:16755200,duration:40} ~ ~1 ~ 0.2 0.2 0.2 0 10</code>: 내 자리에서 나무 자리로 40틱 동안 날아가는 점. <code>color</code> 는 <code>빨강×65536 + 초록×256 + 파랑</code> 정수입니다.</li>
+<li><code>particle flash{color:[1.0,1.0,1.0,1.0]} ~ ~1 ~2</code>: 번쩍임 한 번. 색 4칸(빨강·초록·파랑·불투명도)이 꼭 있어야 합니다.
+마음에 드는 것을 새 구매 함수의 성공 줄 뒤에 넣습니다.</li>
+</ul>
+</li>
+<li>보스바를 원본처럼 &quot;막대 길이 없이 글자만&quot;으로 바꿉니다. <code>max</code> 를 1, <code>value</code> 를 1로 고정하고 <code>name</code> 에 나무와 수정을 <code>&quot; | &quot;</code> 로 이어 씁니다. D7의 글꼴 아이콘(<code>{text:&quot;w&quot;,font:&quot;dc:icons&quot;}</code>)도 넣어 봅니다.</li>
+<li>C5에서 배운 <code>dialog</code> 로 같은 상점을 만들어 봅니다. 버튼 동작을 <code>/trigger dc.buy set 1</code> 실행으로 두면 5단계의 처리 함수를 그대로 쓸 수 있습니다. 채팅 메뉴와 어느 쪽이 쓰기 편한지 비교합니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li>메뉴 버튼이 <code>/function</code> 대신 <code>/trigger</code> 를 실행하게 하는 이유는 무엇입니까?
+<ul>
+<li>정답: <code>/function</code> 은 관리자 권한이 필요하지만 <code>/trigger</code> 는 권한 없는 플레이어도 쓸 수 있고, 자기 자신의 허용된 점수만 바꿀 수 있어 안전하기 때문입니다.</li>
+</ul>
+</li>
+<li>tick에서 <code>scoreboard players enable @a dc.buy</code> 를 매번 실행하는 이유는 무엇입니까?
+<ul>
+<li>정답: <code>/trigger</code> 를 한 번 쓰면 그 플레이어의 허용이 꺼지므로 다시 켜 줘야 다음 버튼을 누를 수 있습니다.</li>
+</ul>
+</li>
+<li>기본 이동 속도 0.1에 <code>add_multiplied_total</code> 0.5 수정자를 두 개(이름이 서로 다름) 붙이면 얼마가 됩니까?
+<ul>
+<li>정답: 0.1 × 1.5 × 1.5 = 0.225.</li>
+</ul>
+</li>
+<li>5단계에서 구매 함수 안에서 <code>attribute</code> 를 한 번만 실행하지 않고 tick에서 점수를 보고 매번 붙이는 이유는 무엇입니까?
+<ul>
+<li>정답: 구매 사실을 점수에 남겨 두면 플레이어가 죽거나 다시 접속해 수정자가 사라져도 다음 틱에 다시 붙고, 점수만 바꿔 효과를 켜고 끌 수 있기 때문입니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li><code>trigger</code> 기준·<code>/trigger</code>: 1.8부터. (확인)</li>
+<li><code>bossbar</code>: 1.13부터. <code>execute store result bossbar &lt;이름&gt; value|max</code> 형식은 위키로 확인. (확인)</li>
+<li><code>attribute</code> 수정자의 <code>&lt;이름&gt;</code> 인자: 1.21부터(그 전은 UUID와 이름 두 개). 방식 이름 <code>add_value</code>/<code>add_multiplied_base</code>/<code>add_multiplied_total</code>: 1.20.5부터. (확인)</li>
+<li>능력치 이름에서 <code>generic.</code> 같은 앞머리가 빠진 것(<code>minecraft:movement_speed</code>)은 1.21.2부터로 알고 있습니다. (미확인) 원본과 26.3 교재 맵 모두 앞머리 없는 이름을 씁니다.</li>
+<li>플레이어가 죽으면 명령어로 붙인 수정자가 사라지는지는 실행으로 확인하지 못했습니다. (미확인) 5단계의 &quot;매 틱 다시 붙이기&quot;는 어느 쪽이든 안전하게 동작합니다.</li>
+<li><code>particle</code> 의 설정값 표기(<code>dust{color:[...],scale:...}</code>): 1.20.5부터. (확인) 색을 숫자 하나(RGB 정수)로 쓰는 표기도 위키 &quot;Particle format&quot; 으로 확인. (확인) 26.4에서 <code>item_snowball</code> 입자가 없어지고 <code>freezing</code> 이 추가되었습니다. (확인)</li>
+<li>보충(1-5, 2-4): <code>attribute_modifiers</code>·<code>equippable</code> 의 현재 항목은 위키로 확인. (확인) <code>equippable</code> 도입 버전과 예시 명령어의 26.4 실행 결과는 미확인.</li>
+<li>변형 1의 입자 설정값(<code>block_state</code>, <code>from_color</code>/<code>to_color</code>/<code>scale</code>, <code>target</code>/<code>color</code>/<code>duration</code>, <code>flash</code> 의 <code>color</code>)은 위키 &quot;Particle format&quot; 문서로 확인했습니다. (확인) <code>trail</code> 은 1.21.4부터, <code>flash</code> 의 <code>color</code> 필수는 1.21.9부터, <code>dust_pillar</code> 는 1.20.5부터입니다. 명령어 자체를 26.4에서 실행해 보지는 못했습니다. (미확인)</li>
+<li>소환 NBT <code>equipment</code>, <code>NoAI</code> 등의 26.4 동작. (미확인 — 직접 실행해 확인 필요)</li>
+<li>원본의 웅크림 판정 프레디킷(<code>predicate/shift.json</code>)은 26.2 형식(<code>&quot;condition&quot;: ...</code>)입니다. 26.3부터 그 키는 <code>&quot;type&quot;</code> 으로 바뀌었습니다. (확인) F3에서 배웁니다.</li>
+</ul>
+<nav class="bottom"><a href="D7.html">← D7</a><a href="index.html">목차</a><a href="D9.html">D9 →</a></nav></main></body></html>

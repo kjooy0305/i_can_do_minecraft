@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D12 아이템 모델 정의 심화: 조건, 겹치기, 숫자로 고르기, 색 입히기</title><style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--mute:#667;--line:#e3e0d8;--acc:#2f7d32;--code:#f1efe8;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e6ea;--mute:#9aa3ad;--line:#2c3138;--acc:#7bc67e;--code:#20252b;--card:#1b1f24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:860px;margin:0 auto;padding:20px 18px 80px}
+a{color:var(--acc)}
+h1{font-size:1.6rem;line-height:1.35;margin:.6em 0}
+h2{font-size:1.3rem;margin-top:2em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.6em}
+code{background:var(--code);padding:.1em .35em;border-radius:4px;font:0.9em/1.5 ui-monospace,"D2Coding",Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto;border:1px solid var(--line)}
+pre code{background:none;padding:0;word-break:normal;white-space:pre}
+table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:.2em 1em;border-left:4px solid var(--acc);background:var(--card)}
+nav.top,nav.bottom{display:flex;justify-content:space-between;gap:10px;font-size:.92rem;margin:10px 0}
+nav.bottom{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+nav a{text-decoration:none}
+.sec{margin:28px 0 8px;font-size:1.15rem}
+ul.toc{list-style:none;padding:0;margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ul.toc li{border-top:1px solid var(--line)}
+ul.toc li:first-child{border-top:0}
+ul.toc a{display:flex;gap:12px;padding:11px 14px;text-decoration:none;color:var(--fg)}
+ul.toc a:hover{background:var(--code)}
+ul.toc b{color:var(--acc);min-width:2.6em}
+.tag{font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px;margin-left:auto;white-space:nowrap;align-self:center}
+.note{color:var(--mute);font-size:.92rem}
+</style></head>
+<body><main><nav class="top"><a href="D11.html">← D11</a><a href="index.html">목차</a><a href="E1.html">E1 →</a></nav><h1>D12 아이템 모델 정의 심화: 조건, 겹치기, 숫자로 고르기, 색 입히기</h1>
+<ul>
+<li>구간: D. 데이터팩 심화 + 리소스팩 (보충)</li>
+<li>교재: 구라스마스 (원본 26.3), 커맨드 대소동 (원본 26.3)</li>
+<li>이번에 새로 배우는 것: 아이템 모델 정의의 종류 <code>minecraft:condition</code>(<code>on_true</code>/<code>on_false</code>), <code>minecraft:range_dispatch</code>(<code>entries</code>/<code>threshold</code>, <code>scale</code>), <code>minecraft:composite</code>(<code>models</code>), <code>minecraft:empty</code>; 조건으로 쓰는 속성 <code>custom_model_data</code>(<code>flags</code>)·<code>keybind_down</code>(<code>keybind</code>); 고르는 속성 <code>display_context</code>·<code>main_hand</code>; <code>custom_model_data</code> 컴포넌트의 나머지 칸 <code>floats</code>·<code>flags</code>·<code>colors</code> 와 <code>index</code>; 색 입히기 <code>tints</code>(<code>constant</code>, <code>custom_model_data</code>); 파일 맨 위의 <code>hand_animation_on_swap</code></li>
+<li>미리 알아야 하는 것: D1(<code>dc:tick</code>), D3(<code>item_name</code>), D4(가짜 플레이어 점수 <code>#tool dc.up</code>), C3(<code>execute store result storage</code>, <code>data modify ... set from storage</code>), D6(리소스팩 <code>dclass_rp</code>, <code>items/*.json</code> 의 <code>minecraft:model</code>·<code>minecraft:select</code>·<code>cases</code>/<code>when</code>·<code>fallback</code>, <code>item_model</code>, <code>custom_model_data={strings:[...]}</code>, 게임 기본 모델 재사용, F3+T), D5(<code>item_display</code>), D7(<code>keybind</code> 글자 조각의 키 이름)</li>
+</ul>
+<h2>1. 개념</h2>
+<h3>1-1. 모델 정의는 &quot;가지치기 나무&quot;다</h3>
+<p>D6에서 아이템 모델 정의(<code>assets/&lt;네임스페이스&gt;/items/*.json</code>)의 두 종류를 배웠습니다. <code>minecraft:model</code>(모델 하나를 그린다)과 <code>minecraft:select</code>(글자 값으로 여럿 중 하나를 고른다)입니다. 종류는 더 있고, <strong>서로 안에 넣을 수 있습니다.</strong> 고르는 종류 안에 또 고르는 종류를 넣어 가지를 치고, 가지 끝에는 반드시 &quot;그리는&quot; 종류가 옵니다.</p>
+<table>
+<thead>
+<tr>
+<th>종류</th>
+<th>하는 일</th>
+<th>주요 항목</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>minecraft:model</code></td>
+<td>모델 하나를 그림 (가지 끝)</td>
+<td><code>model</code>, <code>tints</code></td>
+</tr>
+<tr>
+<td><code>minecraft:empty</code></td>
+<td><strong>아무것도 안 그림</strong> (가지 끝)</td>
+<td>없음</td>
+</tr>
+<tr>
+<td><code>minecraft:composite</code></td>
+<td>여러 개를 <strong>겹쳐</strong> 그림</td>
+<td><code>models: [...]</code></td>
+</tr>
+<tr>
+<td><code>minecraft:select</code></td>
+<td>글자 값으로 고름 (D6)</td>
+<td><code>property</code>, <code>cases</code>, <code>fallback</code></td>
+</tr>
+<tr>
+<td><code>minecraft:condition</code></td>
+<td>참/거짓으로 둘 중 하나</td>
+<td><code>property</code>, <code>on_true</code>, <code>on_false</code></td>
+</tr>
+<tr>
+<td><code>minecraft:range_dispatch</code></td>
+<td>숫자 크기로 고름</td>
+<td><code>property</code>, <code>entries</code>, <code>fallback</code></td>
+</tr>
+</tbody>
+</table>
+<h3>1-2. <code>custom_model_data</code> 의 네 칸</h3>
+<p>D6에서는 <code>custom_model_data={strings:[&quot;gold&quot;]}</code> 만 썼습니다. 이 컴포넌트에는 목록이 네 개 있고, 모델 정의의 종류마다 읽는 칸이 정해져 있습니다.</p>
+<table>
+<thead>
+<tr>
+<th>칸</th>
+<th>값</th>
+<th>읽는 쪽</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>strings</code></td>
+<td>글자</td>
+<td><code>select</code></td>
+</tr>
+<tr>
+<td><code>flags</code></td>
+<td><code>true</code>/<code>false</code></td>
+<td><code>condition</code></td>
+</tr>
+<tr>
+<td><code>floats</code></td>
+<td>숫자</td>
+<td><code>range_dispatch</code></td>
+</tr>
+<tr>
+<td><code>colors</code></td>
+<td>색</td>
+<td><code>tints</code></td>
+</tr>
+</tbody>
+</table>
+<pre><code>custom_model_data={floats:[2.0], flags:[true,false], strings:[&quot;gold&quot;], colors:[16733525]}
+</code></pre>
+<p>모델 정의 쪽의 <code>&quot;index&quot;: 1</code> 은 &quot;그 목록의 1번(둘째) 값을 본다&quot;는 뜻입니다. 안 쓰면 0번입니다. 목록에 그 번호가 없으면 <code>flags</code> 는 거짓, <code>floats</code> 는 0으로 칩니다.</p>
+<h3>1-3. <code>condition</code>: 참이면 이것, 거짓이면 저것</h3>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:condition&quot;,
+  &quot;property&quot;: &quot;minecraft:custom_model_data&quot;,
+  &quot;index&quot;: 0,
+  &quot;on_true&quot;:  { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/glowstone_dust&quot; },
+  &quot;on_false&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/gunpowder&quot; }
+}
+</code></pre>
+<p><code>property</code> 에 쓸 수 있는 것 중 이번에 쓰는 두 가지:</p>
+<ul>
+<li><code>minecraft:custom_model_data</code>: <code>flags</code> 의 <code>index</code> 번 값.</li>
+<li><code>minecraft:keybind_down</code> + <code>&quot;keybind&quot;: &quot;key.sneak&quot;</code>: 그 키를 <strong>누르고 있는 동안</strong> 참. 키 이름은 D7의 <code>keybind</code> 글자 조각과 같습니다. 이 검사는 화면을 보고 있는 사람의 컴퓨터에서 합니다. 서버(데이터팩)는 키가 눌렸는지 모릅니다. 겉모습만 바뀌는 것입니다.</li>
+</ul>
+<p>그 밖에 <code>minecraft:using_item</code>(사용 중), <code>minecraft:selected</code>(핫바에서 선택됨), <code>minecraft:damaged</code>(내구도가 닳음), <code>minecraft:broken</code>, <code>minecraft:carried</code>(마우스로 집고 있음), <code>minecraft:has_component</code> 등이 있습니다.</p>
+<h3>1-4. <code>range_dispatch</code>: 숫자로 고르기</h3>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;minecraft:range_dispatch&quot;,
+  &quot;property&quot;: &quot;minecraft:custom_model_data&quot;,
+  &quot;index&quot;: 0,
+  &quot;entries&quot;: [
+    { &quot;threshold&quot;: 1, &quot;model&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/iron_ingot&quot; } },
+    { &quot;threshold&quot;: 2, &quot;model&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/gold_ingot&quot; } }
+  ],
+  &quot;fallback&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/coal&quot; }
+}
+</code></pre>
+<ul>
+<li>값이 <code>threshold</code>(문턱) <strong>이상인 항목 중 문턱이 가장 높은 것</strong>이 뽑힙니다. 값이 1.5면 문턱 1, 값이 7이면 문턱 2.</li>
+<li>어느 문턱에도 못 미치면 <code>fallback</code>.</li>
+<li><code>&quot;scale&quot;: 10</code> 을 쓰면 값에 10을 곱한 뒤 비교합니다.</li>
+<li><code>property</code> 로 <code>minecraft:custom_model_data</code>(<code>floats</code>) 말고도 <code>minecraft:damage</code>(내구도), <code>minecraft:count</code>(개수), <code>minecraft:cooldown</code>, <code>minecraft:use_duration</code> 등을 쓸 수 있습니다. 활이 당길수록 모양이 변하는 것이 이 방식입니다.</li>
+</ul>
+<h3>1-5. <code>composite</code> 와 <code>empty</code></h3>
+<ul>
+<li><code>composite</code> 는 <code>models</code> 목록의 것을 <strong>같은 자리에 모두</strong> 그립니다. 몸통 + 장식처럼 부품을 나눠 두고 조합할 수 있습니다. 목록 안에 <code>condition</code> 을 넣으면 &quot;이 부품은 조건이 참일 때만&quot;이 됩니다.</li>
+<li><code>empty</code> 는 아무것도 그리지 않습니다. <code>condition</code> 의 한쪽에 두면 &quot;조건이 참이면 숨기기&quot;가 됩니다.</li>
+</ul>
+<h3>1-6. <code>select</code> 의 새 속성: <code>display_context</code>, <code>main_hand</code></h3>
+<p>D6의 <code>select</code> 는 <code>custom_model_data</code> 의 글자를 봤습니다. 다른 속성도 볼 수 있습니다.</p>
+<ul>
+<li><code>minecraft:display_context</code>: 아이템이 <strong>어디에 그려지고 있는지.</strong> 값: <code>gui</code>(인벤토리·핫바 칸), <code>firstperson_righthand</code>·<code>firstperson_lefthand</code>(1인칭 손), <code>thirdperson_righthand</code>·<code>thirdperson_lefthand</code>(남이 보는 손), <code>head</code>(머리 칸), <code>ground</code>(바닥에 떨어짐), <code>fixed</code>(액자), <code>on_shelf</code>(선반), <code>none</code>.</li>
+<li><code>minecraft:main_hand</code>: 보는 사람의 주 손 설정. 값: <code>left</code>, <code>right</code>.</li>
+</ul>
+<p><code>&quot;when&quot;: [&quot;ground&quot;, &quot;fixed&quot;]</code> 처럼 목록을 쓰면 &quot;이 중 하나면&quot;입니다. 인벤토리에서는 납작한 아이콘, 손에 들면 입체 모델로 보이는 아이템을 이렇게 만듭니다.</p>
+<h3>1-7. <code>tints</code>: 색 입히기</h3>
+<p><code>minecraft:model</code> 에 <code>tints</code> 목록을 붙이면 모델에 색을 곱해 입힙니다. 흰 그림일수록 색이 그대로 나옵니다.</p>
+<pre><code class="language-json">{ &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/paper&quot;,
+  &quot;tints&quot;: [ { &quot;type&quot;: &quot;minecraft:constant&quot;, &quot;value&quot;: 16733525 } ] }
+</code></pre>
+<ul>
+<li><code>minecraft:constant</code>: 정해진 색 <code>value</code>.</li>
+<li><code>minecraft:custom_model_data</code>: 아이템의 <code>colors</code> 목록 <code>index</code> 번 색. 없으면 <code>default</code>. <strong>그림 한 장으로 색만 다른 아이템을 얼마든지</strong> 만들 수 있습니다.</li>
+<li>색은 <code>빨강×65536 + 초록×256 + 파랑</code>(각 0~255) 정수입니다. 16733525 는 빨강 255, 초록 85, 파랑 85. 흰색은 16777215.</li>
+<li><code>tints</code> 의 첫째 항목은 모델의 첫째 층(<code>layer0</code>)에, 둘째 항목은 <code>layer1</code> 에 적용됩니다.</li>
+</ul>
+<h3>1-8. 한 줄로 알아 두기</h3>
+<ul>
+<li>파일 맨 위(<code>&quot;model&quot;</code> 과 같은 높이)에 <code>&quot;hand_animation_on_swap&quot;: false</code> 를 쓰면, 들고 있는 아이템이 같은 종류의 다른 아이템으로 바뀔 때 손이 내려갔다 올라오는 동작을 하지 않습니다. 명령어로 아이템을 계속 갈아 끼워 움직이게 할 때 씁니다.</li>
+<li>블록의 겉모습도 리소스팩으로 바꿀 수 있습니다. <code>assets/minecraft/blockstates/&lt;블록&gt;.json</code> 이 &quot;블록 상태마다 어느 모델을 쓸지&quot;를 정하고, <code>assets/&lt;네임스페이스&gt;/models/block/*.json</code> 이 모델입니다. 아이템의 <code>items/</code> → <code>models/item/</code> 관계와 같습니다. 이 수업에서는 만들지 않습니다(2-4에서 읽기만).</li>
+</ul>
+<h2>2. 원본 코드 풀이</h2>
+<h3>2-1. 조건 안의 조건, 그리고 숨기기</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — 리소스팩 <code>assets/gun/items/fp/mag.json</code> (전체. 파일은 한 줄입니다), <strong>커맨드 대소동 (26.3 버전 코드)</strong> — 리소스팩 <code>assets/map_r6/items/empty.json</code> (전체)</p>
+<pre><code>{&quot;model&quot;:{&quot;type&quot;:&quot;minecraft:condition&quot;,&quot;property&quot;:&quot;minecraft:custom_model_data&quot;,&quot;index&quot;:1,&quot;on_true&quot;:{&quot;type&quot;:&quot;minecraft:model&quot;,&quot;model&quot;:&quot;gun:item/fp/mag&quot;},&quot;on_false&quot;:{&quot;type&quot;:&quot;minecraft:condition&quot;,&quot;property&quot;:&quot;minecraft:keybind_down&quot;,&quot;keybind&quot;:&quot;key.sneak&quot;,&quot;on_true&quot;:{&quot;type&quot;:&quot;minecraft:empty&quot;},&quot;on_false&quot;:{&quot;type&quot;:&quot;minecraft:condition&quot;,&quot;property&quot;:&quot;minecraft:custom_model_data&quot;,&quot;index&quot;:0,&quot;on_true&quot;:{&quot;type&quot;:&quot;minecraft:empty&quot;},&quot;on_false&quot;:{&quot;type&quot;:&quot;minecraft:model&quot;,&quot;model&quot;:&quot;gun:item/fp/mag&quot;}}}}}
+{&quot;model&quot;:{&quot;type&quot;:&quot;minecraft:empty&quot;}}
+</code></pre>
+<p><strong>풀이:</strong> 첫 줄은 총의 탄창 부품입니다. 들여 써 보면 세 번 가지를 칩니다.</p>
+<pre><code>flags[1] 이 참?
+├ 참  → 탄창을 그림
+└ 거짓 → 웅크리기 키를 누르는 중?
+        ├ 참  → 안 그림 (empty)
+        └ 거짓 → flags[0] 이 참?
+                ├ 참  → 안 그림 (empty)
+                └ 거짓 → 탄창을 그림
+</code></pre>
+<ul>
+<li><code>flags[1]</code> 은 &quot;무조건 보이기&quot;, <code>flags[0]</code> 은 &quot;숨기기&quot; 스위치이고, 그 사이에 &quot;웅크리기 키를 누르는 동안 숨기기&quot;가 끼어 있습니다. 데이터팩이 아이템의 <code>flags</code> 를 바꾸면 탄창이 나타났다 사라집니다. 이 맵은 웅크리기를 조준 동작으로 쓰기 때문에, 조준하는 동안에는 이 부품을 숨기고 다른 조준용 모델을 보여 줍니다.</li>
+<li>이 폴더(<code>fp/</code>)의 파일 49개 중 47개가 같은 틀입니다.</li>
+<li>둘째 줄(커맨드 대소동)은 가장 짧은 모델 정의입니다. <code>item_model</code> 로 이것을 가리키면 그 아이템은 <strong>보이지 않습니다.</strong> 손에 든 아이템을 숨기거나, <code>item_display</code> 를 잠깐 안 보이게 할 때 씁니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>condition</code>·<code>empty</code>·<code>keybind_down</code>(<code>keybind</code>)·<code>custom_model_data</code> 의 <code>index</code>(조건에서는 <code>flags</code> 를 봄)는 위키 &quot;Items model definition&quot; 문서로 확인했습니다. (확인) 아이템 모델 정의 자체는 1.21.4부터입니다. (확인)</li>
+<li>실습은 26.4 리소스팩 형식 104로 만듭니다. 원본은 26.3(97.1)용이지만 이 파일들의 형식은 같습니다.</li>
+</ul>
+<h3>2-2. 손, 시점, 숫자 순으로 고르기</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — 리소스팩 <code>assets/gun/items/core/grip.json</code> (파일 전체가 아주 긴 한 줄입니다. 그 맨 앞부분과, 바로 이어지는 부분에서 한 토막)</p>
+<pre><code>{&quot;hand_animation_on_swap&quot;:false,&quot;model&quot;:{&quot;type&quot;:&quot;minecraft:condition&quot;,&quot;property&quot;:&quot;minecraft:custom_model_data&quot;,&quot;index&quot;:5,&quot;on_true&quot;:{&quot;type&quot;:&quot;minecraft:empty&quot;},&quot;on_false&quot;:{&quot;type&quot;:&quot;minecraft:condition&quot;,&quot;property&quot;:&quot;minecraft:keybind_down&quot;,&quot;keybind&quot;:&quot;key.sneak&quot;,&quot;on_true&quot;:{&quot;type&quot;:&quot;minecraft:select&quot;,&quot;property&quot;:&quot;minecraft:main_hand&quot;,&quot;cases&quot;:[{&quot;when&quot;:&quot;right&quot;,&quot;model&quot;:{&quot;type&quot;:&quot;minecraft:select&quot;,&quot;property&quot;:&quot;minecraft:display_context&quot;,&quot;cases&quot;:[{&quot;when&quot;:&quot;firstperson_righthand&quot;,&quot;model&quot;:{…
+{&quot;type&quot;:&quot;minecraft:range_dispatch&quot;,&quot;property&quot;:&quot;minecraft:custom_model_data&quot;,&quot;index&quot;:0,&quot;entries&quot;:[{&quot;threshold&quot;:0,&quot;model&quot;:{&quot;type&quot;:&quot;minecraft:composite&quot;,&quot;models&quot;:[{&quot;type&quot;:&quot;minecraft:model&quot;,&quot;model&quot;:&quot;gun:item/fp/held/part/g_arm_r_frame_mag_mag_release_trigger_88c3d534a7&quot;,…
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>D3 보충에서 본 &quot;손잡이&quot; 아이템(<code>item_model=&quot;gun:core/grip&quot;</code>)의 모델 정의입니다. 파일 하나가 90MB가 넘습니다. 사람이 쓴 것이 아니라 도구가 만들어 낸 파일입니다.</li>
+<li>맨 위에 <code>hand_animation_on_swap:false</code> 가 있습니다. 데이터팩이 손잡이의 <code>custom_model_data</code> 를 계속 바꾸는데, 그때마다 손이 들썩이지 않게 한 것입니다.</li>
+<li>가지 순서: <code>flags[5]</code> 가 참이면 숨김 → 아니면 웅크리기 키 → 주 손이 오른쪽인지(<code>main_hand</code>) → 1인칭 오른손으로 그려지는 중인지(<code>display_context</code>) → … → <code>floats[0]</code> 의 숫자로 <code>range_dispatch</code>.</li>
+<li>둘째 토막: <code>range_dispatch</code> 의 문턱 0 항목이 <code>composite</code> 이고, 그 안에 팔·총몸 부품 모델이 들어 있습니다. 문턱 0, 2, … 로 이어지는 항목마다 부품의 위치가 조금씩 다릅니다. 데이터팩이 <code>floats[0]</code> 의 숫자를 올려 가면 <strong>장면이 한 장씩 넘어가는 애니메이션</strong>이 됩니다. 총을 쏘고 장전하는 1인칭 동작을 이렇게 만들었습니다.</li>
+<li>줄인 부분(<code>…</code>)에는 <code>&quot;transformation&quot;</code> 이 있습니다. 모델을 옮기고 돌리고 키우는 값입니다. 값을 적는 방법은 E2에서 배우는 디스플레이 개체의 <code>transformation</code> 과 같습니다. 모델 정의 안에 넣는 것은 이 과정에서 실습하지 않습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>select</code> 의 <code>main_hand</code>(값 <code>left</code>/<code>right</code>)·<code>display_context</code>(값 목록은 1-6), <code>range_dispatch</code> 의 <code>entries</code>/<code>threshold</code>/<code>scale</code>/<code>fallback</code> 과 &quot;값 이하인 문턱 중 가장 높은 것&quot;을 고르는 규칙, <code>composite</code> 의 <code>models</code>, 맨 위의 <code>hand_animation_on_swap</code>(기본 <code>true</code>)은 위키로 확인했습니다. (확인)</li>
+<li>모델 정의 안의 <code>transformation</code> 은 26.1에서 추가되었습니다. (확인) 그래서 이 파일은 26.1 이전 버전에서는 읽히지 않습니다. <code>display_context</code> 의 <code>on_shelf</code> 값은 선반이 추가된 1.21.9부터입니다. (기억에 의존 — 미확인)</li>
+</ul>
+<h3>2-3. 색 입히기와 겹치기</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — 리소스팩 <code>assets/gunfx/items/affmesh_triangle.json</code> (전체), <code>assets/gunfx/items/packed/b_p2_bolt_hit/0.json</code> (한 줄짜리 파일의 앞부분)</p>
+<pre><code>{&quot;model&quot;:{&quot;type&quot;:&quot;minecraft:model&quot;,&quot;model&quot;:&quot;gunfx:item/affmesh_triangle&quot;,&quot;tints&quot;:[{&quot;type&quot;:&quot;minecraft:custom_model_data&quot;,&quot;index&quot;:0,&quot;default&quot;:16777215}]}}
+{&quot;model&quot;:{&quot;type&quot;:&quot;minecraft:composite&quot;,&quot;models&quot;:[{&quot;type&quot;:&quot;minecraft:model&quot;,&quot;model&quot;:&quot;gunfx:item/affmesh_triangle&quot;,&quot;tints&quot;:[{&quot;type&quot;:&quot;minecraft:constant&quot;,&quot;value&quot;:8377599}],…
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li>첫 줄: 흰 삼각형 모델 하나에 <code>tints</code> 를 붙였습니다. 색은 아이템의 <code>colors[0]</code> 에서 가져오고, 없으면 흰색(16777215)입니다. 데이터팩 쪽 소환 함수들은 <code>&quot;minecraft:custom_model_data&quot;:{colors:[16760628]}</code> 처럼 색만 바꿔 <code>item_display</code> 를 소환합니다. 삼각형 그림 한 장으로 온갖 색의 조각을 만들어 폭발·섬광 효과를 그립니다.</li>
+<li>둘째 줄: 같은 삼각형 모델을 <code>composite</code> 로 여러 장 겹칩니다. 이번에는 색을 <code>constant</code> 로 파일에 박아 넣었습니다(8377599 = 빨강 127, 초록 212, 파랑 255, 하늘색). 삼각형마다 <code>transformation</code>(값 표기는 E2의 디스플레이 개체 것과 같음. 모델 정의 안에 넣는 것은 이 과정에서 실습하지 않음)으로 위치를 달리해 번개 모양 하나를 만든 것입니다. 개체 하나로 삼각형 여러 장을 그리므로 개체 수를 줄일 수 있습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>tints</code> 종류 <code>constant</code>(<code>value</code>)·<code>custom_model_data</code>(<code>index</code>, <code>default</code>)·<code>dye</code>·<code>firework</code>·<code>grass</code>·<code>potion</code>·<code>team</code> 은 위키로 확인했습니다. (확인) <code>map_color</code> 종류는 26.3에서 없어졌습니다. (확인)</li>
+<li><code>custom_model_data</code> 가 숫자 하나에서 지금의 네 목록(<code>floats</code>, <code>flags</code>, <code>strings</code>, <code>colors</code>)으로 바뀐 것은 1.21.4부터입니다(D6). (확인)</li>
+</ul>
+<h3>2-4. 블록 겉모습 바꾸기 (읽기만)</h3>
+<p><strong>원본: 구라스마스 (26.3 버전 코드)</strong> — 리소스팩 <code>assets/minecraft/blockstates/petrified_oak_slab.json</code> (전체)</p>
+<pre><code>{&quot;variants&quot;:{&quot;type=bottom&quot;:{&quot;model&quot;:&quot;minecraft:block/petrified_oak_slab&quot;},&quot;type=double&quot;:{&quot;model&quot;:&quot;minecraft:block/gun_wool_slab_double&quot;},&quot;type=top&quot;:{&quot;model&quot;:&quot;minecraft:block/petrified_oak_slab_top&quot;}}}
+</code></pre>
+<p><strong>풀이:</strong></p>
+<ul>
+<li><code>petrified_oak_slab</code>(석화된 참나무 반 블록)은 서바이벌에서 얻을 수 없는, 거의 쓰이지 않는 블록입니다. 제작자는 이 블록의 겉모습을 덮어써서 <strong>자기 맵 전용 블록</strong>으로 씁니다. 다른 블록의 모습을 망가뜨리지 않으려고 안 쓰이는 블록을 고른 것입니다.</li>
+<li><code>variants</code> 는 &quot;블록 상태 → 모델&quot; 표입니다. 반 블록의 상태 <code>type</code> 이 <code>bottom</code>/<code>top</code>/<code>double</code> 일 때 쓸 모델을 각각 정했습니다. <code>double</code> 은 이 팩이 새로 넣은 <code>gun_wool_slab_double</code> 모델을 씁니다. 모델 파일은 <code>assets/minecraft/models/block/</code> 에 있습니다.</li>
+</ul>
+<p><strong>버전 메모</strong></p>
+<ul>
+<li><code>blockstates</code> 파일의 <code>variants</code> 형식은 1.8~1.9부터 이어지는 것으로 알고 있습니다. 이번 수업에서는 위키로 확인하지 않았습니다. (미확인) 실습에서는 쓰지 않습니다.</li>
+</ul>
+<h2>3. 따라 만들기</h2>
+<p>D6~D8의 리소스팩 <code>dclass_rp</code> 에 모델 정의 파일 네 개를 더합니다. D9를 D1의 세계에서 했다면 D10 3절 첫머리의 되돌리기 명령어(<code>dclass</code> 팩 다시 켜기)을 먼저 해 둡니다. 모두 <code>dclass_rp/assets/dc/items/</code> 에 만들고, 게임 기본 모델만 빌려 쓰므로 그림은 그리지 않습니다. 파일을 만든 뒤 F3+T.</p>
+<p><strong>1단계. 숫자로 고르기(<code>range_dispatch</code>).</strong> <code>gauge.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;model&quot;: {
+    &quot;type&quot;: &quot;minecraft:range_dispatch&quot;,
+    &quot;property&quot;: &quot;minecraft:custom_model_data&quot;,
+    &quot;index&quot;: 0,
+    &quot;entries&quot;: [
+      { &quot;threshold&quot;: 1, &quot;model&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/iron_ingot&quot; } },
+      { &quot;threshold&quot;: 2, &quot;model&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/gold_ingot&quot; } },
+      { &quot;threshold&quot;: 3, &quot;model&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/diamond&quot; } }
+    ],
+    &quot;fallback&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/coal&quot; }
+  }
+}
+</code></pre>
+<pre><code>/give @s paper[item_model=&quot;dc:gauge&quot;]
+/give @s paper[item_model=&quot;dc:gauge&quot;,custom_model_data={floats:[1.0]}]
+/give @s paper[item_model=&quot;dc:gauge&quot;,custom_model_data={floats:[2.5]}]
+/give @s paper[item_model=&quot;dc:gauge&quot;,custom_model_data={floats:[99.0]}]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 차례로 석탄, 철 주괴, 금 주괴, 다이아몬드 모양의 종이가 들어옵니다. 2.5는 문턱 2와 3 사이라 금, 99는 가장 높은 문턱 3이라 다이아몬드입니다.</li>
+</ul>
+<p><strong>2단계. 참/거짓으로 고르기(<code>condition</code> + <code>flags</code>).</strong> <code>lamp.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;model&quot;: {
+    &quot;type&quot;: &quot;minecraft:condition&quot;,
+    &quot;property&quot;: &quot;minecraft:custom_model_data&quot;,
+    &quot;index&quot;: 0,
+    &quot;on_true&quot;:  { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/glowstone_dust&quot; },
+    &quot;on_false&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/gunpowder&quot; }
+  }
+}
+</code></pre>
+<pre><code>/give @s paper[item_model=&quot;dc:lamp&quot;,custom_model_data={flags:[true]}]
+/give @s paper[item_model=&quot;dc:lamp&quot;,custom_model_data={flags:[false]}]
+/give @s paper[item_model=&quot;dc:lamp&quot;]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 첫째는 발광석 가루, 둘째와 셋째는 화약 모양입니다. <code>flags</code> 가 아예 없어도 거짓으로 칩니다.</li>
+</ul>
+<p><strong>3단계. 색 입히기(<code>tints</code> + <code>colors</code>).</strong> <code>tinted.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;model&quot;: {
+    &quot;type&quot;: &quot;minecraft:model&quot;,
+    &quot;model&quot;: &quot;minecraft:item/paper&quot;,
+    &quot;tints&quot;: [
+      { &quot;type&quot;: &quot;minecraft:custom_model_data&quot;, &quot;index&quot;: 0, &quot;default&quot;: 16777215 }
+    ]
+  }
+}
+</code></pre>
+<pre><code>/give @s paper[item_model=&quot;dc:tinted&quot;]
+/give @s paper[item_model=&quot;dc:tinted&quot;,custom_model_data={colors:[16733525]}]
+/give @s paper[item_model=&quot;dc:tinted&quot;,custom_model_data={colors:[5635925]}]
+/give @s paper[item_model=&quot;dc:tinted&quot;,custom_model_data={colors:[5592575]}]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 흰 종이, 빨간 종이, 초록 종이, 파란 종이가 들어옵니다. 모델 파일도 그림도 새로 만들지 않았습니다.</li>
+<li>색 계산 연습: 5635925 = 85×65536 + 255×256 + 85 (빨강 85, 초록 255, 파랑 85).</li>
+</ul>
+<p><strong>4단계. 시점·키·겹치기·숨기기를 한 파일에.</strong> <code>wand.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;hand_animation_on_swap&quot;: false,
+  &quot;model&quot;: {
+    &quot;type&quot;: &quot;minecraft:select&quot;,
+    &quot;property&quot;: &quot;minecraft:display_context&quot;,
+    &quot;cases&quot;: [
+      {
+        &quot;when&quot;: &quot;gui&quot;,
+        &quot;model&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/stick&quot; }
+      },
+      {
+        &quot;when&quot;: [&quot;ground&quot;, &quot;fixed&quot;],
+        &quot;model&quot;: { &quot;type&quot;: &quot;minecraft:empty&quot; }
+      }
+    ],
+    &quot;fallback&quot;: {
+      &quot;type&quot;: &quot;minecraft:condition&quot;,
+      &quot;property&quot;: &quot;minecraft:keybind_down&quot;,
+      &quot;keybind&quot;: &quot;key.sneak&quot;,
+      &quot;on_true&quot;: {
+        &quot;type&quot;: &quot;minecraft:composite&quot;,
+        &quot;models&quot;: [
+          { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/blaze_rod&quot; },
+          { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/nether_star&quot; }
+        ]
+      },
+      &quot;on_false&quot;: { &quot;type&quot;: &quot;minecraft:model&quot;, &quot;model&quot;: &quot;minecraft:item/blaze_rod&quot; }
+    }
+  }
+}
+</code></pre>
+<pre><code>/give @s paper[item_model=&quot;dc:wand&quot;,item_name={text:&quot;요술 지팡이&quot;,color:&quot;yellow&quot;}]
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공:
+<ul>
+<li>인벤토리·핫바 칸에서는 <strong>막대기</strong> 그림입니다(<code>gui</code>).</li>
+<li>손에 들면 <strong>블레이즈 막대</strong>로 보입니다(F5로 3인칭에서도 확인).</li>
+<li>든 채로 웅크리기 키(기본 왼쪽 Shift)를 누르고 있으면 막대 위에 <strong>네더의 별이 겹쳐</strong> 보이고, 떼면 사라집니다.</li>
+<li>Q로 바닥에 버리면 <strong>아무것도 안 보입니다</strong>(<code>ground</code> → <code>empty</code>). 그 자리를 지나가면 다시 주워집니다. 잃어버렸다면 <code>/give</code> 로 다시 받습니다.</li>
+</ul>
+</li>
+<li>가지를 따라가 봅니다: 그려지는 곳이 <code>gui</code> 도 <code>ground</code>·<code>fixed</code> 도 아니면 <code>fallback</code> 으로 내려가 키를 검사합니다.</li>
+</ul>
+<p><strong>5단계. 데이터팩에서 숫자를 바꿔 모양 바꾸기.</strong> 1단계의 <code>gauge</code> 를 <code>item_display</code> 로 세우고 점수로 모양을 바꿉니다. 채팅에 입력합니다(첫 줄은 길면 명령 블록에 넣습니다).</p>
+<pre><code>/summon item_display 6.5 -59 4.5 {Tags:[&quot;dc_gauge&quot;],item:{id:&quot;minecraft:paper&quot;,count:1,components:{&quot;minecraft:item_model&quot;:&quot;dc:gauge&quot;,&quot;minecraft:custom_model_data&quot;:{floats:[0.0f]}}}}
+/data modify entity @e[type=item_display,tag=dc_gauge,limit=1] item.components.&quot;minecraft:custom_model_data&quot;.floats[0] set value 2.0f
+/execute store result storage dc:tmp gauge float 1 run scoreboard players get #tool dc.up
+/data modify entity @e[type=item_display,tag=dc_gauge,limit=1] item.components.&quot;minecraft:custom_model_data&quot;.floats[0] set from storage dc:tmp gauge
+</code></pre>
+<ul>
+<li>이렇게 보이면 성공: 처음에는 석탄이 떠 있고, 둘째 줄 뒤 금 주괴로 바뀝니다. 셋째 줄은 지금 도구 강화 단계(<code>#tool dc.up</code>)를 저장소 <code>dc:tmp</code> 의 <code>gauge</code> 에 실수로 적고(C3의 <code>execute store result storage</code>), 넷째 줄이 그 값을 디스플레이의 <code>floats[0]</code> 으로 복사합니다(C3의 <code>set from storage</code>). 넷째 줄 뒤에는 강화 단계에 맞는 모양(0단계 석탄, 1단계 철, 2단계 금, 3단계 이상 다이아몬드)으로 바뀝니다. 셋째·넷째 줄을 <code>dc:tick</code> 에 넣으면(앞의 <code>/</code> 는 뺍니다) 강화할 때마다 저절로 바뀝니다.</li>
+<li>저장소를 거치는 이유: 점수는 명령어 결과로만 꺼낼 수 있고, <code>data modify</code> 는 NBT에서 NBT로만 복사하기 때문입니다. 저장소가 둘 사이의 다리입니다.</li>
+<li>정리: <code>/kill @e[tag=dc_gauge]</code>.</li>
+</ul>
+<h2>4. 변형해 보기</h2>
+<ol>
+<li><code>lamp.json</code> 의 <code>property</code> 를 <code>minecraft:selected</code> 로 바꾸고 <code>index</code> 줄을 지웁니다. 핫바에서 그 칸을 골랐을 때만 발광석 가루로 보이는지 확인합니다. <code>minecraft:carried</code> 로도 바꿔, 인벤토리에서 마우스로 집었을 때 모양이 바뀌는지 봅니다.</li>
+<li><code>gauge.json</code> 의 <code>property</code> 를 <code>minecraft:count</code> 로 바꾸고 <code>index</code> 줄을 지운 뒤 <code>&quot;normalize&quot;: false</code> 를 <code>property</code> 옆에 넣습니다. <code>/give @s paper[item_model=&quot;dc:gauge&quot;] 3</code> 처럼 개수를 달리해 받으면, 겹친 개수(1개 철, 2개 금, 3개 이상 다이아몬드)에 따라 모양이 바뀝니다.</li>
+<li><code>wand.json</code> 의 <code>composite</code> 에서 네더의 별 쪽 모델에 <code>&quot;tints&quot;: [ { &quot;type&quot;: &quot;minecraft:constant&quot;, &quot;value&quot;: 16733525 } ]</code> 를 붙여 빨간 별로 만듭니다. 이어서 <code>constant</code> 를 <code>custom_model_data</code>(<code>index</code> 0, <code>default</code> 16777215)로 바꾸고 <code>/give</code> 에 <code>custom_model_data={colors:[5592575]}</code> 를 붙여, 아이템마다 별 색이 달라지게 합니다.</li>
+</ol>
+<h2>5. 확인 문제</h2>
+<ol>
+<li><code>custom_model_data={floats:[3.0],flags:[true]}</code> 인 아이템이 있습니다. <code>condition</code> 과 <code>range_dispatch</code> 는 각각 어느 값을 읽습니까?
+<ul>
+<li>정답: <code>condition</code> 은 <code>flags</code> 의 <code>true</code>, <code>range_dispatch</code> 는 <code>floats</code> 의 3.0. (<code>select</code> 는 <code>strings</code>, <code>tints</code> 는 <code>colors</code>)</li>
+</ul>
+</li>
+<li><code>range_dispatch</code> 의 문턱이 0, 5, 10 이고 값이 7이면 어느 항목이 뽑힙니까? 값이 -1이면?
+<ul>
+<li>정답: 7은 문턱 5(값 이하인 문턱 중 가장 높은 것). -1은 어느 문턱에도 못 미쳐 <code>fallback</code>.</li>
+</ul>
+</li>
+<li>인벤토리 칸에서는 그림 A, 손에 들었을 때는 모델 B로 보이게 하려면 어떤 종류와 속성을 씁니까?
+<ul>
+<li>정답: <code>minecraft:select</code> 에 <code>&quot;property&quot;: &quot;minecraft:display_context&quot;</code>, <code>&quot;when&quot;: &quot;gui&quot;</code> 인 경우에 A, <code>fallback</code> 에 B.</li>
+</ul>
+</li>
+<li><code>keybind_down</code> 으로 &quot;웅크리면 모양이 바뀌는 아이템&quot;을 만들었습니다. 이 조건으로 데이터팩의 함수를 실행시킬 수 있습니까?
+<ul>
+<li>정답: 없습니다. 모델 정의는 겉모습만 고르고, 키 검사는 보는 사람의 컴퓨터에서만 합니다. 서버에서 웅크림을 알아내려면 F3에서 배우는 프레디킷을 씁니다.</li>
+</ul>
+</li>
+</ol>
+<h2>6. 버전 메모 모음</h2>
+<ul>
+<li>아이템 모델 정의: 1.21.4부터. 종류 <code>model</code>·<code>composite</code>·<code>condition</code>·<code>select</code>·<code>range_dispatch</code>·<code>empty</code>, 맨 위의 <code>hand_animation_on_swap</code>·<code>oversized_in_gui</code>·<code>swap_animation_scale</code>. (확인: 위키 &quot;Items model definition&quot;)</li>
+<li>조건 속성 <code>custom_model_data</code>(<code>flags</code>, <code>index</code> 기본 0), <code>keybind_down</code>(<code>keybind</code>), <code>selected</code>, <code>carried</code>, <code>using_item</code>, <code>damaged</code>, <code>broken</code>, <code>has_component</code>: 위키로 확인. (확인)</li>
+<li><code>select</code> 속성 <code>display_context</code>(값 <code>none</code>, <code>thirdperson_lefthand</code>, <code>thirdperson_righthand</code>, <code>firstperson_lefthand</code>, <code>firstperson_righthand</code>, <code>head</code>, <code>gui</code>, <code>ground</code>, <code>fixed</code>, <code>on_shelf</code>), <code>main_hand</code>(<code>left</code>, <code>right</code>): 위키로 확인. (확인)</li>
+<li><code>range_dispatch</code> 속성 <code>custom_model_data</code>(<code>floats</code>), <code>count</code>(<code>normalize</code> 기본 <code>true</code>), <code>damage</code>, <code>cooldown</code>, <code>use_duration</code> 과 문턱 고르는 규칙: 위키로 확인. (확인)</li>
+<li><code>tints</code> 종류와 항목, <code>map_color</code> 삭제(26.3): 위키로 확인. (확인) <code>item/generated</code> 를 부모로 하는 기본 모델(<code>minecraft:item/paper</code> 등)에서 <code>tints</code> 첫 항목이 <code>layer0</code> 에 적용된다는 것은 실행으로 확인하지 못했습니다. (미확인 — 3단계에서 색이 안 입혀지면 이 점을 의심하십시오)</li>
+<li><code>colors</code> 칸에 정수 하나로 색을 쓰는 표기: 26.3 교재 맵(구라스마스)이 <code>colors:[16760628]</code> 꼴로 씁니다. (맵으로 확인, 26.4 실행은 미확인)</li>
+<li><code>keybind_down</code> 이 &quot;보는 사람 컴퓨터의 키 상태&quot;를 본다는 설명: 위키에는 &quot;키를 누르고 있는 동안 참&quot;으로만 적혀 있습니다. 다른 사람이 든 같은 아이템까지 함께 바뀌어 보이는지는 확인하지 못했습니다. (미확인)</li>
+<li>5단계의 <code>floats[0]</code> 을 <code>data modify ... set value|from storage</code> 로 바꾸는 명령어는 26.4에서 실행해 보지 못했습니다. (미확인 — <code>floats</code> 목록이 비어 있으면 <code>[0]</code> 경로가 없어 실패하므로 소환할 때 <code>floats:[0.0f]</code> 를 넣어 두었습니다. 저장소에 <code>float</code> 로 적어 목록의 숫자 종류와 맞췄습니다)</li>
+<li>실습이 빌려 쓰는 게임 기본 모델 이름(<code>minecraft:item/coal</code>, <code>iron_ingot</code>, <code>gold_ingot</code>, <code>diamond</code>, <code>glowstone_dust</code>, <code>gunpowder</code>, <code>paper</code>, <code>stick</code>, <code>blaze_rod</code>, <code>nether_star</code>)은 &quot;<code>minecraft:item/&lt;아이템 이름&gt;</code>&quot; 규칙에 따른 것입니다(D6과 같은 방식). (실행으로는 미확인)</li>
+<li>모델 정의 안의 <code>transformation</code>: 26.1부터. (확인) 값을 적는 방법은 E2에서 배우는 디스플레이 개체의 <code>transformation</code> 과 같습니다. 모델 정의 안에 넣는 것은 이 과정에서 실습하지 않습니다.</li>
+<li><code>blockstates</code>·<code>models/block</code> 형식: 이번 수업에서 확인하지 않음. (미확인)</li>
+</ul>
+<nav class="bottom"><a href="D11.html">← D11</a><a href="index.html">목차</a><a href="E1.html">E1 →</a></nav></main></body></html>
